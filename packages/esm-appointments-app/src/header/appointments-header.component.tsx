@@ -21,6 +21,8 @@ interface AppointmentHeaderProps {
   onProviderFilterChange?: (selectedProviderUuids: Array<string>) => void;
   selectedServiceUuids?: Array<string>;
   onServiceFilterChange?: (selectedServiceUuids: Array<string>) => void;
+  selectedLocationUuids?: Array<string>;
+  onLocationFilterChange?: (selectedLocationUuids: Array<string>) => void;
 }
 
 const AppointmentsHeader: React.FC<AppointmentHeaderProps> = ({
@@ -31,6 +33,8 @@ const AppointmentsHeader: React.FC<AppointmentHeaderProps> = ({
   onProviderFilterChange,
   selectedServiceUuids,
   onServiceFilterChange,
+  selectedLocationUuids,
+  onLocationFilterChange,
 }) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
