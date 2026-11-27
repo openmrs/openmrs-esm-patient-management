@@ -39,7 +39,10 @@ export const DobField: React.FC = () => {
   const {
     field: { value: yearsEstimatedValue, onChange: onYearsEstimatedChange, onBlur: onYearsEstimatedBlur },
     fieldState: { error: yearsEstimatedError, isTouched: yearsEstimatedTouched },
-  } = useController<FormValues, 'yearsEstimated'>({ name: 'yearsEstimated' });
+  } = useController<FormValues, 'yearsEstimated'>({
+    name: 'yearsEstimated',
+    rules: { deps: validationDeps.yearsEstimated },
+  });
   const {
     field: { value: monthsEstimatedValue, onChange: onMonthsEstimatedChange, onBlur: onMonthsEstimatedBlur },
     fieldState: { error: monthsEstimatedError, isTouched: monthsEstimatedTouched },

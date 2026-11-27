@@ -3,6 +3,7 @@ import classNames from 'classnames';
 import { useController } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { ComboBox, InlineLoading, Layer } from '@carbon/react';
+import { requiredRule, usePatternRule } from '../../validation/pattern-rules';
 import { useLocations } from './location-person-attribute-field.resource';
 import type { FieldPath } from 'react-hook-form';
 import type { FormValues, PersonAttributeTypeResponse } from '../../patient-registration.types';
@@ -34,9 +35,18 @@ export function LocationPersonAttributeField({
   const { t } = useTranslation();
   const fieldName = `attributes.${personAttributeType.uuid}`;
   const {
-    field: { value: fieldValue, onChange },
+    field: { value: fieldValue, onChange, onBlur },
+    fieldState: { error, isTouched },
   } = useController<FormValues>({ name: fieldName as FieldPath<FormValues> });
   const value = fieldValue as LocationAttributeValue;
+  const isInvalid = !!(isTouched && error);
+  usePatternRule(
+    requiredRule(
+      fieldName,
+      !!required,
+      t('fieldRequired', '{{fieldName}} is required', { fieldName: label ?? personAttributeType?.display }),
+    ),
+  );
   const [searchQuery, setSearchQuery] = useState('');
   const downshiftActions: React.ComponentProps<typeof ComboBox<LocationOption>>['downshiftActions'] = useRef(undefined);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -116,6 +126,12 @@ export function LocationPersonAttributeField({
       }}
       onPointerDownCapture={() => {
         enterPressedWithSearchText.current = false;
+      }}
+      onBlur={(event) => {
+        // Only when focus leaves the field, not when it moves to the field's own buttons
+        if (!event.currentTarget.contains(event.relatedTarget as Node)) {
+          onBlur();
+        }
       }}>
       <Layer>
         <ComboBox
@@ -127,6 +143,10 @@ export function LocationPersonAttributeField({
           placeholder={t('searchLocationPersonAttribute', 'Search location')}
           onInputChange={handleInputChange}
           required={required}
+          invalid={isInvalid}
+          invalidText={error?.message}
+          // Carbon does not mark the input itself invalid; the form focuses the first input marked invalid
+          inputProps={{ 'aria-invalid': isInvalid }}
           onChange={handleSelect}
           selectedItem={selectedItem}
           downshiftActions={downshiftActions}

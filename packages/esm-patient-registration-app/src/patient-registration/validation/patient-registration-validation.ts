@@ -1,9 +1,10 @@
 import dayjs from 'dayjs';
-import { z } from 'zod';
 import { toPath } from 'lodash-es';
-import { type RegistrationConfig } from '../../config-schema';
+import { z } from 'zod';
 import { getDatetime } from '../patient-registration.resource';
-import { findPatternViolations, type PatternRule } from './pattern-rules';
+import { findPatternViolations } from './pattern-rules';
+import type { RegistrationConfig } from '../../config-schema';
+import type { FormRule } from './pattern-rules';
 
 const deathTimePattern = /^(1[0-2]|0?[1-9]):([0-5]?[0-9])$/;
 
@@ -32,7 +33,7 @@ const dateFromString = <T extends z.ZodTypeAny>(schema: T) =>
 export function getValidationSchema(
   config: RegistrationConfig,
   t: (key: string, defaultValue: string) => string,
-  getPatternRules: () => Array<PatternRule> = () => [],
+  getPatternRules: () => Array<FormRule> = () => [],
 ): z.ZodType<unknown> {
   const genderValues = config.fieldConfigurations.gender.map((g) => g.value);
   const givenNameRequired = t('givenNameRequired', 'Given name is required');
@@ -57,7 +58,10 @@ export function getValidationSchema(
     });
 
   const relationshipSchema = z
-    .object({ relatedPersonUuid: requiredString('Required'), relationshipType: requiredString('Required') })
+    .object({
+      relatedPersonUuid: requiredString(t('relatedPersonRequired', 'Related person is required')),
+      relationshipType: requiredString(t('relationshipTypeRequired', 'Relationship type is required')),
+    })
     .passthrough();
 
   return z
@@ -77,9 +81,16 @@ export function getValidationSchema(
           .refine((date) => !isNaN(date.getTime()), 'Invalid date')
           .nullish(),
       ),
-      yearsEstimated: numberFromString(z.number().nullish()),
+      // Whole numbers, as the `min={0}` number inputs required before the form turned off native validation
+      yearsEstimated: numberFromString(
+        z.number().int(t('yearsEstimateWholeNumber', 'Estimated years must be a whole number')).nullish(),
+      ),
       monthsEstimated: numberFromString(
-        z.number().min(0, t('negativeMonths', 'Estimated months cannot be negative')).nullish(),
+        z
+          .number()
+          .int(t('monthsEstimateWholeNumber', 'Estimated months must be a whole number'))
+          .min(0, t('negativeMonths', 'Estimated months cannot be negative'))
+          .nullish(),
       ),
       deathDate: dateFromString(z.date().nullish()),
       deathTimeFormat: optionalString.refine(
@@ -130,6 +141,10 @@ export function getValidationSchema(
           addIssue('yearsEstimated', t('negativeYears', 'Estimated years cannot be negative'));
         } else if (yearsEstimated > 140) {
           addIssue('yearsEstimated', t('nonsensicalYears', 'Estimated years cannot be more than 140'));
+        }
+        // The months field is marked required while the years are empty or 0
+        if ((yearsEstimated == null || yearsEstimated === 0) && values.monthsEstimated == null) {
+          addIssue('monthsEstimated', t('monthsEstimateRequired', 'Estimated months required'));
         }
       }
 

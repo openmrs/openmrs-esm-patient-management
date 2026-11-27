@@ -457,23 +457,18 @@ describe('ObsField', () => {
       expect(vi.mocked(OpenmrsDatePicker).mock.lastCall[0].value).toBeUndefined();
     });
 
-    it("touches the blurred element's name, else its id, through the date picker's onBlur", async () => {
+    it("touches the date obs on the date picker's onBlur, whatever element lost focus", async () => {
       const { getTouched } = renderObsFieldInForm(dateFieldDef);
 
+      // In the browser the blurred element is a date segment, whose id is not a form path
       act(() =>
         vi
           .mocked(OpenmrsDatePicker)
-          .mock.lastCall[0].onBlur({ target: { name: 'obs.vaccination-date-uuid' } } as unknown as React.FocusEvent),
+          .mock.lastCall[0].onBlur({ target: { id: 'react-aria-segment-1' } } as unknown as React.FocusEvent),
       );
-      await waitFor(() => expect(getTouched().obs?.['vaccination-date-uuid']).toBe(true));
 
-      // A target with an id only touches that id.
-      act(() =>
-        vi
-          .mocked(OpenmrsDatePicker)
-          .mock.lastCall[0].onBlur({ target: { id: 'obs.other-uuid' } } as unknown as React.FocusEvent),
-      );
-      await waitFor(() => expect(getTouched().obs?.['other-uuid']).toBe(true));
+      await waitFor(() => expect(getTouched().obs?.['vaccination-date-uuid']).toBe(true));
+      expect(getTouched()['react-aria-segment-1']).toBeUndefined();
     });
 
     it('renders as required when configured', () => {
