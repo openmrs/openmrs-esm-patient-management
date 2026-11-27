@@ -7,6 +7,7 @@ import { useResourcesContext } from '../../../resources-context';
 import { useFormHelpers } from '../../form-adapter';
 import { usePatientRegistrationContext } from '../../patient-registration-context';
 import { Input } from '../../input/basic-input/input/input.component';
+import { requiredRule, usePatternRule } from '../../validation/pattern-rules';
 import { useOrderedAddressHierarchyLevels } from './address-hierarchy.resource';
 import AddressHierarchyLevels from './address-hierarchy-levels.component';
 import AddressSearchComponent from './address-search.component';
@@ -92,14 +93,7 @@ export const AddressComponent: React.FC = () => {
     return (
       <AddressComponentContainer>
         {addressLayout.map((attributes, index) => (
-          <Input
-            key={`combo_input_${index}`}
-            name={`address.${attributes.name}`}
-            labelText={t(attributes.label)}
-            id={attributes.name}
-            value={selected}
-            required={attributes.required}
-          />
+          <AddressInput key={`combo_input_${index}`} attributes={attributes} value={selected} />
         ))}
       </AddressComponentContainer>
     );
@@ -135,18 +129,25 @@ export const AddressComponent: React.FC = () => {
         <AddressHierarchyLevels orderedAddressFields={orderedAddressFields} />
       ) : (
         orderedAddressFields.map((attributes, index) => (
-          <Input
-            key={`combo_input_${index}`}
-            name={`address.${attributes.name}`}
-            labelText={t(attributes.label)}
-            id={attributes.name}
-            value={selected}
-            required={attributes.required}
-          />
+          <AddressInput key={`combo_input_${index}`} attributes={attributes} value={selected} />
         ))
       )}
     </AddressComponentContainer>
   );
+};
+
+const AddressInput: React.FC<{
+  attributes: { name: string; label: string; required: boolean };
+  value: string;
+}> = ({ attributes, value }) => {
+  const { t } = useTranslation();
+  const name = `address.${attributes.name}`;
+  const labelText = t(attributes.label);
+  usePatternRule(
+    requiredRule(name, attributes.required, t('fieldRequired', '{{fieldName}} is required', { fieldName: labelText })),
+  );
+
+  return <Input name={name} labelText={labelText} id={attributes.name} value={value} required={attributes.required} />;
 };
 
 const AddressComponentContainer = ({ children }) => {

@@ -6,7 +6,9 @@ import { type ConceptAnswers, type ConceptResponse } from '../patient-registrati
 export function useConcept(conceptUuid: string): { data: ConceptResponse; isLoading: boolean } {
   const shouldFetch = typeof conceptUuid === 'string' && conceptUuid !== '';
   const { data, error, isLoading } = useSWRImmutable<FetchResponse<ConceptResponse>, Error>(
-    shouldFetch ? `${restBaseUrl}/concept/${conceptUuid}` : null,
+    shouldFetch
+      ? `${restBaseUrl}/concept/${conceptUuid}?v=custom:(uuid,display,datatype:(uuid,display),allowDecimal)`
+      : null,
     openmrsFetch,
   );
   useEffect(() => {

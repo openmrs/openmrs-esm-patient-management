@@ -2,7 +2,7 @@ import React from 'react';
 import classNames from 'classnames';
 import { useTranslation } from 'react-i18next';
 import { Input } from '../../input/basic-input/input/input.component';
-import { usePatternRule } from '../../validation/pattern-rules';
+import { requiredRule, usePatternRule } from '../../validation/pattern-rules';
 import type { PersonAttributeTypeResponse } from '../../patient-registration.types';
 import type { PatternRule } from '../../validation/pattern-rules';
 import styles from './../field.scss';
@@ -31,10 +31,14 @@ export function TextPersonAttributeField({
       ? { path: fieldName, pattern: validationRegex, message: invalidInputMessage, onInvalidPattern: 'throw' }
       : null;
   usePatternRule(regexRule);
+  const labelText = label ?? personAttributeType?.display;
+  usePatternRule(
+    requiredRule(fieldName, !!required, t('fieldRequired', '{{fieldName}} is required', { fieldName: labelText })),
+  );
 
   return (
     <div className={classNames(styles.customField, styles.halfWidthInDesktopView)}>
-      <Input id={id} name={fieldName} labelText={label ?? personAttributeType?.display} required={required} />
+      <Input id={id} name={fieldName} labelText={labelText} required={required} />
     </div>
   );
 }

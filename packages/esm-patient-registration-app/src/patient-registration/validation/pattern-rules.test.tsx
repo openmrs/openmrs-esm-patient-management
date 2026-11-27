@@ -5,6 +5,7 @@ import {
   createPatternRuleRegistry,
   findPatternViolations,
   PatternRulesProvider,
+  requiredRule,
   usePatternRule,
   type PatternRule,
 } from './pattern-rules';
@@ -76,5 +77,27 @@ describe('findPatternViolations', () => {
 
   it('throws on an invalid pattern when told to throw', () => {
     expect(() => findPatternViolations({ obs: { x: 'ab' } }, [rule('(', 'throw')])).toThrow(SyntaxError);
+  });
+
+  it('reports an empty value for a required rule, as the native required attribute does', () => {
+    const required = requiredRule('attributes.x', true, 'X is required');
+
+    for (const empty of [undefined, null, '']) {
+      expect(findPatternViolations({ attributes: { x: empty } }, [required])).toEqual([
+        { path: 'attributes.x', message: 'X is required' },
+      ]);
+    }
+    expect(findPatternViolations({ attributes: {} }, [required])).toEqual([
+      { path: 'attributes.x', message: 'X is required' },
+    ]);
+    for (const present of ['a', ' ', 0, { uuid: 'location-uuid' }, new Date(2020, 1, 1)]) {
+      expect(findPatternViolations({ attributes: { x: present } }, [required])).toEqual([]);
+    }
+  });
+});
+
+describe('requiredRule', () => {
+  it('returns no rule for an optional field', () => {
+    expect(requiredRule('attributes.x', false, 'X is required')).toBeNull();
   });
 });

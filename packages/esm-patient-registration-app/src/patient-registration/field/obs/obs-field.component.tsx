@@ -1,17 +1,19 @@
 import React, { useMemo } from 'react';
 import classNames from 'classnames';
-import { useController, useWatch } from 'react-hook-form';
+import { get } from 'lodash-es';
+import { useController, useFormState, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { InlineNotification, Layer, Select, SelectItem } from '@carbon/react';
 import { OpenmrsDatePicker, useConfig } from '@openmrs/esm-framework';
-import { useFieldHandlers, useFormHelpers } from '../../form-adapter';
+import { getMessage, useFieldHandlers, useFormHelpers } from '../../form-adapter';
 import { Input } from '../../input/basic-input/input/input.component';
 import { useConcept, useConceptAnswers } from '../field.resource';
-import { usePatternRule } from '../../validation/pattern-rules';
+import { hasValue, requiredRule, usePatternRule } from '../../validation/pattern-rules';
+import { useDateFieldRules } from '../../validation/date-field-rules';
 import type { FieldPath } from 'react-hook-form';
 import type { ConceptResponse, FormValues } from '../../patient-registration.types';
 import type { FieldDefinition, RegistrationConfig } from '../../../config-schema';
-import type { PatternRule } from '../../validation/pattern-rules';
+import type { PatternRule, ValueRule } from '../../validation/pattern-rules';
 import styles from './../field.scss';
 
 export interface ObsFieldProps {
@@ -104,10 +106,14 @@ function TextObsField({ concept, validationRegex, label, required }: TextObsFiel
       ? { path: fieldName, pattern: validationRegex, message: invalidInputMessage, onInvalidPattern: 'throw' }
       : null;
   usePatternRule(regexRule);
+  const labelText = label ?? concept.display;
+  usePatternRule(
+    requiredRule(fieldName, !!required, t('fieldRequired', '{{fieldName}} is required', { fieldName: labelText })),
+  );
 
   return (
     <div className={classNames(styles.customField, styles.halfWidthInDesktopView)}>
-      <Input id={fieldName} name={fieldName} labelText={label ?? concept.display} required={required} />
+      <Input id={fieldName} name={fieldName} labelText={labelText} required={required} />
     </div>
   );
 }
@@ -119,11 +125,26 @@ interface NumericObsFieldProps {
 }
 
 function NumericObsField({ concept, label, required }: NumericObsFieldProps) {
+  const { t } = useTranslation();
   const fieldName = `obs.${concept.uuid}`;
+  const labelText = label ?? concept.display;
+  usePatternRule(
+    requiredRule(fieldName, !!required, t('fieldRequired', '{{fieldName}} is required', { fieldName: labelText })),
+  );
+  // Only when the concept says no decimals; a missing `allowDecimal` blocks nothing
+  const wholeNumberRule: ValueRule | null =
+    concept.allowDecimal === false
+      ? {
+          path: fieldName,
+          message: t('obsWholeNumber', '{{fieldName}} must be a whole number', { fieldName: labelText }),
+          isValid: (value) => !hasValue(value) || Number.isInteger(Number(value)),
+        }
+      : null;
+  usePatternRule(wholeNumberRule);
 
   return (
     <div className={classNames(styles.customField, styles.halfWidthInDesktopView)}>
-      <Input id={fieldName} name={fieldName} labelText={label ?? concept.display} required={required} type="number" />
+      <Input id={fieldName} name={fieldName} labelText={labelText} required={required} type="number" />
     </div>
   );
 }
@@ -137,14 +158,27 @@ interface DateObsFieldProps {
 }
 
 function DateObsField({ concept, label, required, allowPastDates, allowFutureDates }: DateObsFieldProps) {
+  const { t } = useTranslation();
   const fieldName = `obs.${concept.uuid}`;
   // Not `useController`: a cleared picker writes `undefined`, and `useController` would then show the date the field
   // had when it mounted, such as a saved date in edit mode.
   const value = useWatch<FormValues>({ name: fieldName as FieldPath<FormValues> });
+  const { errors, touchedFields } = useFormState<FormValues>({ name: fieldName as FieldPath<FormValues> });
+  const error = getMessage(get(errors, fieldName));
   const { onBlur } = useFieldHandlers(fieldName);
   const { setFieldValue } = useFormHelpers();
   const futureDatesAllowed = allowFutureDates ?? true;
   const pastDatesAllowed = allowPastDates ?? true;
+  const labelText = label ?? concept.display;
+  useDateFieldRules(
+    fieldName,
+    { required, allowPastDates, allowFutureDates },
+    {
+      required: t('fieldRequired', '{{fieldName}} is required', { fieldName: labelText }),
+      inThePast: t('dateInThePast', '{{fieldName}} cannot be in the past', { fieldName: labelText }),
+      inTheFuture: t('dateInTheFuture', '{{fieldName}} cannot be in the future', { fieldName: labelText }),
+    },
+  );
 
   const onDateChange = (date: Date) => {
     setFieldValue(fieldName, date);
@@ -156,12 +190,14 @@ function DateObsField({ concept, label, required, allowPastDates, allowFutureDat
         <OpenmrsDatePicker
           id={fieldName}
           name={fieldName}
-          onBlur={onBlur}
+          // Without the event, so the blur touches this field and not the blurred date segment
+          onBlur={() => onBlur()}
           isRequired={required}
           onChange={onDateChange}
-          labelText={label ?? concept.display}
-          // The form has no rule for this field. An empty text keeps react-aria's own range message hidden.
-          invalidText=""
+          labelText={labelText}
+          invalid={!!(get(touchedFields, fieldName) && error)}
+          // An empty text keeps react-aria's own range message hidden; the form shows its own.
+          invalidText={error ?? ''}
           value={value as Date}
           minDate={!pastDatesAllowed ? new Date() : undefined}
           maxDate={!futureDatesAllowed ? new Date() : undefined}
@@ -184,10 +220,20 @@ function CodedObsField({ concept, answerConceptSetUuid, label, required, customC
   const fieldName = `obs.${concept.uuid}`;
   const {
     field: { value, onChange, onBlur, ref },
+    fieldState: { error, isTouched },
   } = useController<FormValues>({ name: fieldName as FieldPath<FormValues> });
 
   const { data: conceptAnswers, isLoading: isLoadingConceptAnswers } = useConceptAnswers(
     customConceptAnswers.length ? '' : (answerConceptSetUuid ?? concept.uuid),
+  );
+  const labelText = label ?? concept?.display;
+  // Registered only while the select is shown, so the save is never blocked by a field the user cannot see
+  usePatternRule(
+    requiredRule(
+      fieldName,
+      !!required && !isLoadingConceptAnswers,
+      t('fieldRequired', '{{fieldName}} is required', { fieldName: labelText }),
+    ),
   );
 
   const answers = useMemo(
@@ -206,8 +252,10 @@ function CodedObsField({ concept, answerConceptSetUuid, label, required, customC
         <Layer>
           <Select
             id={fieldName}
-            labelText={label ?? concept?.display}
+            labelText={labelText}
             required={required}
+            invalid={!!(isTouched && error)}
+            invalidText={error?.message}
             name={fieldName}
             value={value as string}
             onChange={onChange}

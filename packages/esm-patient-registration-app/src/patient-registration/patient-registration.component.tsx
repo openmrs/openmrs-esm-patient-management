@@ -255,7 +255,9 @@ const PatientRegistrationFormContent: React.FC<PatientRegistrationFormContentPro
   const touchAllFields = () => {
     revalidation.pause();
     try {
-      for (const path of getLeafPaths(getValues())) {
+      // The rule paths include config fields that have no value yet, so they show their errors too
+      const paths = new Set([...getLeafPaths(getValues()), ...patternRules.getRules().map(({ path }) => path)]);
+      for (const path of paths) {
         const fieldPath = path as FieldPath<FormValues>;
         setValue(fieldPath, getValues(fieldPath), { shouldTouch: true });
       }
@@ -264,12 +266,15 @@ const PatientRegistrationFormContent: React.FC<PatientRegistrationFormContentPro
     }
   };
 
-  // Mark every field touched, then validate and save. Native validation can block the submit event; the button's
-  // click handler still marks the fields touched, validates and moves the focus.
+  // Mark every field touched, then validate and save. The form does not use native validation (`noValidate`), so the
+  // required checks are in the schema and every submit reaches this handler.
   const onSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     touchAllFields();
     // React Hook Form rethrows errors from the submit handler. Log them instead.
-    return handleSubmit(onFormSubmit)(event).catch((reason) => {
+    return handleSubmit(onFormSubmit, () =>
+      // After the render, so the fields that mark themselves invalid with `aria-invalid` show it
+      setTimeout(() => formRef.current && focusFirstInvalidField(formRef.current, getFieldState)),
+    )(event).catch((reason) => {
       console.warn('Warning: An unhandled error was caught from submitForm()', reason);
     });
   };
@@ -300,7 +305,7 @@ const PatientRegistrationFormContent: React.FC<PatientRegistrationFormContentPro
   };
 
   return (
-    <form className={styles.form} onSubmit={onSubmit} ref={formRef}>
+    <form className={styles.form} onSubmit={onSubmit} ref={formRef} noValidate>
       <UnsavedChangesPrompt
         baselineValues={baselineValuesRef}
         hasNewPhoto={Boolean(capturePhotoProps)}
@@ -322,19 +327,11 @@ const PatientRegistrationFormContent: React.FC<PatientRegistrationFormContentPro
             </div>
           ))}
           <hr className={styles.divider} />
-          {submitAttempted && <FormErrorNotification formRef={formRef} inEditMode={inEditMode} />}
+          {submitAttempted && <FormErrorNotification inEditMode={inEditMode} />}
           <Button
             className={styles.submitButton}
             type="submit"
-            onClick={() => {
-              setSubmitAttempted(true);
-              touchAllFields();
-              // After the click handlers, the browser runs native validation, and it or the date picker focuses the
-              // first natively invalid field. The timeout moves the focus after that.
-              trigger().then(() =>
-                setTimeout(() => formRef.current && focusFirstInvalidField(formRef.current, getFieldState)),
-              );
-            }}
+            onClick={() => setSubmitAttempted(true)}
             // Current session and identifiers are required for patient registration.
             // If currentSession or identifierTypes are not available, then the
             // user should be blocked to register the patient.
@@ -371,35 +368,19 @@ const PatientRegistrationFormContent: React.FC<PatientRegistrationFormContentPro
 };
 
 interface FormErrorNotificationProps {
-  formRef: React.RefObject<HTMLFormElement>;
   inEditMode: boolean | undefined;
 }
 
 /**
- * Shows the error notification while the form has an error. It watches the values and errors itself, so only this
- * component re-renders when a value changes, not the whole form.
+ * Shows the error notification while the form has an error. It watches the errors itself, so only this component
+ * re-renders when they change, not the whole form.
  */
-const FormErrorNotification: React.FC<FormErrorNotificationProps> = ({ formRef, inEditMode }) => {
+const FormErrorNotification: React.FC<FormErrorNotificationProps> = ({ inEditMode }) => {
   const { t } = useTranslation();
   const { control } = useFormContext<FormValues>();
   const { errors } = useFormState({ control });
-  const values = useStableFormValues();
-  // Some fields are required only through their native `required` attribute, not through the schema. The browser
-  // blocks the submit for them, so the form reads their state from the DOM.
-  const [hasNativeErrors, setHasNativeErrors] = useState(false);
 
-  useEffect(() => {
-    // Not `checkValidity()`: it fires `invalid` events, and the date picker takes the focus on them. A custom error is
-    // left out: the date picker sets one to show a schema error, which `errors` already has.
-    setHasNativeErrors(
-      Array.from(formRef.current.elements).some((element) => {
-        const { validity } = element as HTMLInputElement;
-        return validity?.valid === false && !validity.customError;
-      }),
-    );
-  }, [formRef, values]);
-
-  if (isEmpty(errors) && !hasNativeErrors) {
+  if (isEmpty(errors)) {
     return null;
   }
 
@@ -420,15 +401,14 @@ const FormErrorNotification: React.FC<FormErrorNotificationProps> = ({ formRef, 
 };
 
 /**
- * Focuses the first field in form order that shows itself invalid, fails native validation or has an error. Elements
+ * Focuses the first field in form order that shows itself invalid or has an error. Elements
  * that cannot take the focus, such as the hidden input of a date picker, are skipped.
  */
 function focusFirstInvalidField(form: HTMLFormElement, getFieldState: UseFormGetFieldState<FormValues>) {
   const candidates = form.querySelectorAll<HTMLElement>('input, select, textarea, [aria-invalid="true"]');
   for (const element of Array.from(candidates)) {
     const name = (element.getAttribute('name') || element.id) as FieldPath<FormValues>;
-    const isInvalid =
-      element.getAttribute('aria-invalid') === 'true' || element.matches(':invalid') || !!getFieldState(name).error;
+    const isInvalid = element.getAttribute('aria-invalid') === 'true' || !!getFieldState(name).error;
     if (isInvalid && !element.matches(':disabled')) {
       element.focus();
       if (element.ownerDocument.activeElement === element) {

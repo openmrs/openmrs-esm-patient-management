@@ -9,13 +9,30 @@ export interface PatternRule {
   onInvalidPattern: 'pass' | 'throw';
 }
 
+/** A rule that checks the whole value, for example that a required field has a value. */
+export interface ValueRule {
+  path: string;
+  message: string;
+  isValid(value: unknown): boolean;
+}
+
+export type FormRule = PatternRule | ValueRule;
+
+/** As the native `required` attribute: an empty string, `null` and `undefined` are empty. `0` and spaces are not. */
+export const hasValue = (value: unknown) => value != null && value !== '';
+
+/** The rule for a required field. Returns `null` for an optional field, so nothing is registered. */
+export function requiredRule(path: string, required: boolean, message: string): ValueRule | null {
+  return required ? { path, message, isValid: hasValue } : null;
+}
+
 export interface PatternRuleRegistry {
-  register(rule: PatternRule): () => void;
-  getRules(): Array<PatternRule>;
+  register(rule: FormRule): () => void;
+  getRules(): Array<FormRule>;
 }
 
 export function createPatternRuleRegistry(): PatternRuleRegistry {
-  const rules: Array<PatternRule> = [];
+  const rules: Array<FormRule> = [];
 
   return {
     register(rule) {
@@ -44,10 +61,10 @@ export const PatternRulesProvider: React.FC<{ registry: PatternRuleRegistry; chi
 }) => <PatternRulesContext.Provider value={registry}>{children}</PatternRulesContext.Provider>;
 
 /**
- * Registers a pattern rule while the calling component is mounted. The effect has no dependency array on purpose:
+ * Registers a rule while the calling component is mounted. The effect has no dependency array on purpose:
  * the rule is unregistered and registered again on every commit, so the rules follow the form order.
  */
-export function usePatternRule(rule: PatternRule | null): void {
+export function usePatternRule(rule: FormRule | null): void {
   const registry = useContext(PatternRulesContext);
 
   useEffect(() => {
@@ -60,12 +77,20 @@ export function usePatternRule(rule: PatternRule | null): void {
 
 export function findPatternViolations(
   values: object,
-  rules: Array<PatternRule>,
+  rules: Array<FormRule>,
 ): Array<{ path: string; message: string }> {
   const violations: Array<{ path: string; message: string }> = [];
 
-  for (const { path, pattern, message, onInvalidPattern } of rules) {
-    const value = get(values, path);
+  for (const rule of rules) {
+    const value = get(values, rule.path);
+    if ('isValid' in rule) {
+      if (!rule.isValid(value)) {
+        violations.push({ path: rule.path, message: rule.message });
+      }
+      continue;
+    }
+
+    const { path, pattern, message, onInvalidPattern } = rule;
     if (typeof value !== 'string' || value === '') {
       continue;
     }
