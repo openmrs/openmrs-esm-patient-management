@@ -323,6 +323,16 @@ const fillRequiredFields = async () => {
   await user.click(genderInput);
 };
 
+/** The form error notification. Carbon text inputs also have empty `alert` regions, so it is found by its text. */
+const queryErrorNotification = () =>
+  screen.queryAllByRole('alert').find((alert) => /review the highlighted fields/i.test(alert.textContent)) ?? null;
+const findErrorNotification = () =>
+  waitFor(() => {
+    const notification = queryErrorNotification();
+    expect(notification).not.toBeNull();
+    return notification;
+  });
+
 /** Asks the form to let the user leave the page, as single-spa does before a route change. */
 const navigateAway = () => {
   const cancelNavigation = vi.fn();
@@ -510,33 +520,123 @@ describe('Registering a new patient', () => {
     expect(mockSavePatientForm).not.toHaveBeenCalled();
   });
 
-  it('lists the fields with errors in a fixed order when an empty form is submitted', async () => {
+  it('shows an error notification above the register and cancel buttons when an empty form is submitted', async () => {
     const user = userEvent.setup();
-    const mockSavePatientForm = vi.fn();
 
-    renderWithContext(
-      <PatientRegistration savePatientForm={mockSavePatientForm} />,
-      ResourcesContextProvider,
-      mockResourcesContextValue,
-    );
+    renderWithContext(<PatientRegistration savePatientForm={vi.fn()} />, ResourcesContextProvider, {
+      ...mockResourcesContextValue,
+    });
+
+    await screen.findByRole('heading', { name: /create new patient/i });
+    expect(queryErrorNotification()).not.toBeInTheDocument();
+    const registerButton = screen.getByRole('button', { name: /register patient/i });
+    await user.click(registerButton);
+
+    const notification = await findErrorNotification();
+    expect(notification).toHaveTextContent('Review the highlighted fields before registering the patient');
+    const cancelButton = screen.getByRole('button', { name: /cancel/i });
+    expect(notification.compareDocumentPosition(registerButton) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(registerButton.compareDocumentPosition(cancelButton) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(mockShowSnackbar).not.toHaveBeenCalled();
+  });
+
+  it('shows the inline error of each invalid field when native validation blocks the submit', async () => {
+    const user = userEvent.setup();
+
+    renderWithContext(<PatientRegistration savePatientForm={vi.fn()} />, ResourcesContextProvider, {
+      ...mockResourcesContextValue,
+    });
 
     await screen.findByRole('heading', { name: /create new patient/i });
     await user.click(screen.getByRole('button', { name: /register patient/i }));
 
-    await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalled());
-    const { subtitle } = mockShowSnackbar.mock.calls.at(-1)[0];
-    render(<>{subtitle}</>);
-    expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toMatchInlineSnapshot(`
-      [
-        "givenName",
-        "familyName",
-        "gender",
-        "birthdate",
-      ]
-    `);
+    expect(await screen.findByText('Given name is required')).toBeInTheDocument();
+    expect(screen.getByText('Family name is required')).toBeInTheDocument();
+    expect(screen.getByText('Gender is required')).toBeInTheDocument();
+    expect(screen.getByText('Birthday is required')).toBeInTheDocument();
+    expect(screen.getByLabelText(/first name/i)).toHaveAttribute('aria-invalid', 'true');
   });
 
-  it('lists pattern errors in form order after schema errors', async () => {
+  it('shows the notification when only native validation blocks the submit', async () => {
+    const user = userEvent.setup();
+    const mockSavePatientForm = vi.fn();
+    const defaultConfig = getDefaultsFromConfigSchema<RegistrationConfig>(esmPatientRegistrationSchema);
+    mockUseConfig.mockReturnValue({
+      ...defaultConfig,
+      ...mockOpenmrsConfig,
+      sectionDefinitions: [
+        { id: 'demographics', name: 'Demographics', fields: ['name', 'gender', 'dob', 'mother name'] },
+      ],
+      fieldDefinitions: [
+        {
+          id: 'mother name',
+          type: 'person attribute',
+          label: 'Mother name',
+          uuid: 'mother-name-uuid',
+          placeholder: '',
+          validation: { required: true, matches: null },
+          answerConceptSetUuid: null,
+          customConceptAnswers: [],
+        },
+      ],
+    } as RegistrationConfig);
+    renderWithContext(<PatientRegistration savePatientForm={mockSavePatientForm} />, ResourcesContextProvider, {
+      ...mockResourcesContextValue,
+    });
+
+    act(() => personAttributeTypeGate.release());
+    await screen.findByRole('textbox', { name: /mother name/i });
+    await fillRequiredFields();
+    await user.click(screen.getByRole('button', { name: /register patient/i }));
+
+    expect(await findErrorNotification()).toHaveTextContent(
+      'Review the highlighted fields before registering the patient',
+    );
+    expect(mockSavePatientForm).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.getByRole('textbox', { name: /mother name/i })).toHaveFocus());
+
+    await user.type(screen.getByRole('textbox', { name: /mother name/i }), 'Mary');
+
+    await waitFor(() => expect(queryErrorNotification()).not.toBeInTheDocument());
+  });
+
+  it('does not show the notification when the form is valid', async () => {
+    const user = userEvent.setup();
+    const mockSavePatientForm = vi.fn();
+
+    renderWithContext(<PatientRegistration savePatientForm={mockSavePatientForm} />, ResourcesContextProvider, {
+      ...mockResourcesContextValue,
+    });
+
+    await fillRequiredFields();
+    await user.click(screen.getByRole('button', { name: /register patient/i }));
+
+    await waitFor(() => expect(mockSavePatientForm).toHaveBeenCalled());
+    expect(queryErrorNotification()).not.toBeInTheDocument();
+  });
+
+  it('hides the notification when the last error is fixed', async () => {
+    const user = userEvent.setup();
+
+    renderWithContext(<PatientRegistration savePatientForm={vi.fn()} />, ResourcesContextProvider, {
+      ...mockResourcesContextValue,
+    });
+
+    // Fill the natively required fields, so that the form submits, but leave the sex, which only the schema needs.
+    const demographicsSection = await screen.findByLabelText('Demographics Section');
+    await user.type(within(demographicsSection).getByLabelText(/first/i), 'Paul');
+    await user.type(within(demographicsSection).getByLabelText(/family/i), 'Gaihre');
+    await user.click(within(demographicsSection).getByLabelText(/date of birth/i));
+    await user.paste('1993-08-02');
+    await user.click(screen.getByRole('button', { name: /register patient/i }));
+    expect(await findErrorNotification()).toBeInTheDocument();
+
+    await user.click(within(demographicsSection).getByRole('radio', { name: /^male$/i }));
+
+    await waitFor(() => expect(queryErrorNotification()).not.toBeInTheDocument());
+  });
+
+  it('shows the attribute and identifier pattern errors inline after the submit click', async () => {
     const user = userEvent.setup();
     const defaultConfig = getDefaultsFromConfigSchema<RegistrationConfig>(esmPatientRegistrationSchema);
     mockUseConfig.mockReturnValue({
@@ -584,20 +684,12 @@ describe('Registering a new patient', () => {
     await user.type(await screen.findByRole('textbox', { name: /nickname/i }), 'abc');
     await user.click(screen.getByRole('button', { name: /register patient/i }));
 
-    await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalled());
-    const { subtitle } = mockShowSnackbar.mock.calls.at(-1)[0];
-    render(<>{subtitle}</>);
-    expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
-      'givenName',
-      'familyName',
-      'gender',
-      'birthdate',
-      'attributes',
-      'identifiers',
-    ]);
+    expect(await findErrorNotification()).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: /nickname/i })).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByRole('textbox', { name: /ssn/i })).toHaveAttribute('aria-invalid', 'true');
   });
 
-  it('lists obs pattern errors in form order with attribute and identifier errors, after schema errors', async () => {
+  it('shows the obs, attribute and identifier pattern errors inline after the submit click', async () => {
     const user = userEvent.setup();
     const defaultConfig = getDefaultsFromConfigSchema<RegistrationConfig>(esmPatientRegistrationSchema);
     mockUseConfig.mockReturnValue({
@@ -659,18 +751,10 @@ describe('Registering a new patient', () => {
     await user.type(await screen.findByRole('textbox', { name: /nickname/i }), 'abc');
     await user.click(screen.getByRole('button', { name: /register patient/i }));
 
-    await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalled());
-    const { subtitle } = mockShowSnackbar.mock.calls.at(-1)[0];
-    render(<>{subtitle}</>);
-    expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
-      'givenName',
-      'familyName',
-      'gender',
-      'birthdate',
-      'obs',
-      'attributes',
-      'identifiers',
-    ]);
+    expect(await findErrorNotification()).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: /chief complaint/i })).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByRole('textbox', { name: /nickname/i })).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByRole('textbox', { name: /ssn/i })).toHaveAttribute('aria-invalid', 'true');
   });
 
   it('shows the missing-value error as soon as an empty identifier is marked as preferred', async () => {
@@ -953,7 +1037,7 @@ describe('Registering a new patient', () => {
     expect(Object.keys(mockSavePatientForm.mock.calls[0][1].obs ?? {})).toEqual([]);
   });
 
-  it('does not mark fields touched when native validation blocks the submit', async () => {
+  it('arms the unsaved-changes prompt when native validation blocks the submit', async () => {
     const user = userEvent.setup();
     const mockSavePatientForm = vi.fn();
 
@@ -966,12 +1050,9 @@ describe('Registering a new patient', () => {
     await screen.findByRole('heading', { name: /create new patient/i });
     await user.click(screen.getByRole('button', { name: /register patient/i }));
 
-    await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalled());
-    expect(screen.getByLabelText(/first name/i)).not.toHaveAttribute('aria-invalid', 'true');
-    expect(screen.queryByText('Given name is required')).not.toBeInTheDocument();
-    expect(screen.queryByText('Gender is required')).not.toBeInTheDocument();
+    expect(await screen.findByText('Given name is required')).toBeInTheDocument();
     navigateAway();
-    expect(mockShowModal).not.toHaveBeenCalled();
+    expect(mockShowModal).toHaveBeenCalledWith('cancel-patient-edit-modal', expect.anything(), expect.anything());
     expect(mockSavePatientForm).not.toHaveBeenCalled();
   });
 
@@ -1000,8 +1081,7 @@ describe('Registering a new patient', () => {
     expect(mockSavePatientForm).not.toHaveBeenCalled();
   });
 
-  // No field is registered with React Hook Form, so this test cannot fail today; it guards against future focus logic.
-  it('does not move focus to the first error after a failed submit', async () => {
+  it('moves focus to the first radio of an invalid radio group after a failed submit', async () => {
     const user = userEvent.setup();
 
     renderWithContext(<PatientRegistration savePatientForm={vi.fn()} />, ResourcesContextProvider, {
@@ -1014,11 +1094,110 @@ describe('Registering a new patient', () => {
     const dateOfBirthInput = within(demographicsSection).getByLabelText(/date of birth/i);
     fireEvent.change(dateOfBirthInput, { target: { value: '1993-08-02' } });
     fireEvent.blur(dateOfBirthInput);
-    const registerButton = screen.getByRole('button', { name: /register patient/i });
-    await user.click(registerButton);
+    await user.click(screen.getByRole('button', { name: /register patient/i }));
 
     expect(await screen.findByText('Gender is required')).toBeInTheDocument();
-    expect(registerButton).toHaveFocus();
+    await waitFor(() => expect(within(demographicsSection).getAllByRole('radio')[0]).toHaveFocus());
+  });
+
+  it('moves focus to the related person search box of an empty relationship after a failed submit', async () => {
+    const user = userEvent.setup();
+    mockUseConfig.mockReturnValue({
+      ...getDefaultsFromConfigSchema<RegistrationConfig>(esmPatientRegistrationSchema),
+      ...mockOpenmrsConfig,
+      sections: ['demographics', 'contact', 'relationships'],
+    });
+
+    renderWithContext(<PatientRegistration savePatientForm={vi.fn()} />, ResourcesContextProvider, {
+      ...mockResourcesContextValue,
+    });
+
+    await fillRequiredFields();
+    await user.click(screen.getByRole('button', { name: /add relationship/i }));
+    await user.click(screen.getByRole('button', { name: /register patient/i }));
+
+    expect(await findErrorNotification()).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('searchbox', { name: /full name/i })).toHaveFocus());
+  });
+
+  it('moves focus to an invalid estimated age after a failed submit', async () => {
+    const user = userEvent.setup();
+
+    renderWithContext(<PatientRegistration savePatientForm={vi.fn()} />, ResourcesContextProvider, {
+      ...mockResourcesContextValue,
+    });
+
+    const demographicsSection = await screen.findByLabelText('Demographics Section');
+    await user.type(within(demographicsSection).getByLabelText(/first/i), 'Paul');
+    await user.type(within(demographicsSection).getByLabelText(/family/i), 'Gaihre');
+    await user.click(within(demographicsSection).getByRole('radio', { name: /^male$/i }));
+    const dobToggle = within(demographicsSection).getAllByRole('tablist')[1];
+    await user.click(within(dobToggle).getByRole('tab', { name: 'No' }));
+    const yearsInput = within(demographicsSection).getByLabelText(/estimated age in years/i);
+    await user.type(yearsInput, '200');
+    await user.click(screen.getByRole('button', { name: /register patient/i }));
+
+    expect(await screen.findByText('Estimated years cannot be more than 140')).toBeInTheDocument();
+    await waitFor(() => expect(yearsInput).toHaveFocus());
+  });
+
+  it('moves focus to the first invalid field in form order after a failed submit', async () => {
+    const user = userEvent.setup();
+    renderWithOptionalPreferredSsn(vi.fn(), { format: '^A-\\d+$', formatDescription: 'SSN must look like A-123' });
+
+    // The sex comes before the identifier in the form; the identifier is the last field typed into.
+    const demographicsSection = await screen.findByLabelText('Demographics Section');
+    await user.type(within(demographicsSection).getByLabelText(/first/i), 'Paul');
+    await user.type(within(demographicsSection).getByLabelText(/family/i), 'Gaihre');
+    await user.click(within(demographicsSection).getByLabelText(/date of birth/i));
+    await user.paste('1993-08-02');
+    const ssnInput = await screen.findByRole('textbox', { name: /ssn/i });
+    await user.type(ssnInput, 'B');
+    await user.click(screen.getByRole('button', { name: /register patient/i }));
+
+    expect(await findErrorNotification()).toBeInTheDocument();
+    expect(ssnInput).toHaveAttribute('aria-invalid', 'true');
+    await waitFor(() => expect(within(demographicsSection).getAllByRole('radio')[0]).toHaveFocus());
+  });
+
+  it('moves focus to an empty date of birth before a later invalid field after a failed submit', async () => {
+    const user = userEvent.setup();
+    renderWithOptionalPreferredSsn(vi.fn(), { format: '^A-\\d+$', formatDescription: 'SSN must look like A-123' });
+
+    const demographicsSection = await screen.findByLabelText('Demographics Section');
+    await user.type(within(demographicsSection).getByLabelText(/first/i), 'Paul');
+    await user.type(within(demographicsSection).getByLabelText(/family/i), 'Gaihre');
+    await user.click(within(demographicsSection).getByRole('radio', { name: /^male$/i }));
+    const ssnInput = await screen.findByRole('textbox', { name: /ssn/i });
+    await user.type(ssnInput, 'B');
+    await user.click(screen.getByRole('button', { name: /register patient/i }));
+
+    expect(await screen.findByText('Birthday is required')).toBeInTheDocument();
+    expect(ssnInput).toHaveAttribute('aria-invalid', 'true');
+    await waitFor(() => expect(within(demographicsSection).getByLabelText(/date of birth/i)).toHaveFocus());
+  });
+
+  it('moves focus to the first invalid field again on a second failed submit', async () => {
+    const user = userEvent.setup();
+
+    renderWithContext(<PatientRegistration savePatientForm={vi.fn()} />, ResourcesContextProvider, {
+      ...mockResourcesContextValue,
+    });
+
+    const demographicsSection = await screen.findByLabelText('Demographics Section');
+    await user.type(within(demographicsSection).getByLabelText(/first/i), 'Paul');
+    await user.type(within(demographicsSection).getByLabelText(/family/i), 'Gaihre');
+    await user.click(within(demographicsSection).getByLabelText(/date of birth/i));
+    await user.paste('1993-08-02');
+    const registerButton = screen.getByRole('button', { name: /register patient/i });
+    await user.click(registerButton);
+    const firstRadio = within(demographicsSection).getAllByRole('radio')[0];
+    await waitFor(() => expect(firstRadio).toHaveFocus());
+
+    // The click moves the focus to the button, so only a second focus pass brings it back to the radio.
+    await user.click(registerButton);
+
+    await waitFor(() => expect(firstRadio).toHaveFocus());
   });
 
   it('shows the error of an empty field after blur without typing', async () => {
@@ -1658,6 +1837,26 @@ describe('Updating an existing patient record', () => {
     await waitFor(() => expect(screen.getByLabelText(/first name/i)).toHaveValue(mockPatient.name[0].given[0]));
     navigateAway();
     expect(mockShowModal).not.toHaveBeenCalled();
+  });
+
+  it('shows the update notification when an edit fails validation', async () => {
+    const user = userEvent.setup();
+    const mockSavePatientForm = vi.fn();
+
+    renderWithContext(<PatientRegistration savePatientForm={mockSavePatientForm} />, ResourcesContextProvider, {
+      ...mockResourcesContextValue,
+    });
+
+    const givenNameInput = await screen.findByLabelText(/first name/i);
+    await waitFor(() => expect(givenNameInput).toHaveValue(mockPatient.name[0].given[0]));
+    await user.clear(givenNameInput);
+    await user.click(screen.getByRole('button', { name: /update patient/i }));
+
+    expect(await findErrorNotification()).toHaveTextContent(
+      'Review the highlighted fields before updating the patient',
+    );
+    expect(screen.getByText('Given name is required')).toBeInTheDocument();
+    expect(mockSavePatientForm).not.toHaveBeenCalled();
   });
 
   it('keeps a cleared field empty and shows its error after the patient data loads', async () => {

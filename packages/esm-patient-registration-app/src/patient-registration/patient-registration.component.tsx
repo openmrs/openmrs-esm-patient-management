@@ -1,10 +1,17 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import classNames from 'classnames';
-import { Button, InlineLoading, Link } from '@carbon/react';
+import { Button, InlineLoading, InlineNotification, Link } from '@carbon/react';
 import { XAxis } from '@carbon/react/icons';
 import { useLocation, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { FormProvider, type FieldPath, useForm, useFormContext, useFormState } from 'react-hook-form';
+import {
+  FormProvider,
+  type FieldPath,
+  type UseFormGetFieldState,
+  useForm,
+  useFormContext,
+  useFormState,
+} from 'react-hook-form';
 import { cloneDeep, has, isEmpty, isEqual, isPlainObject, set, uniq } from 'lodash-es';
 import {
   createErrorHandler,
@@ -17,7 +24,6 @@ import {
 import { builtInSections, type RegistrationConfig, type SectionDefinition } from '../config-schema';
 import { cancelRegistration, filterOutUndefinedPatientIdentifiers, scrollIntoView } from './patient-registration-utils';
 import { getValidationSchema } from './validation/patient-registration-validation';
-import { validateRegistrationForm } from './validation/validate-registration-form';
 import { createPatternRuleRegistry, PatternRulesProvider } from './validation/pattern-rules';
 import { DummyDataInput } from './input/dummy-data/dummy-data-input.component';
 import { useFormHelpers, useRevalidateOnChange, useStableFormValues } from './form-adapter';
@@ -62,7 +68,8 @@ const PatientRegistrationForm: React.FC<PatientRegistrationProps> = ({ savePatie
     defaultValues: initialFormValues,
     resolver: createRegistrationResolver(validationSchema),
     mode: 'all',
-    // Do not move the focus to the first invalid field on a failed submit.
+    // React Hook Form focuses only fields that pass the controller's `ref`, in registration order. The sex, date and
+    // address fields do not, so `focusFirstInvalidField` focuses the first invalid field in form order.
     shouldFocusError: false,
   });
   const { reset } = form;
@@ -102,7 +109,6 @@ const PatientRegistrationForm: React.FC<PatientRegistrationProps> = ({ savePatie
         setInitialFormValues={setInitialFormValues}
         baselineValuesRef={baselineValuesRef}
         patternRules={patternRules}
-        validationSchema={validationSchema}
       />
     </FormProvider>
   );
@@ -116,7 +122,6 @@ interface PatientRegistrationFormContentProps extends PatientRegistrationProps {
   setInitialFormValues: ReturnType<typeof useInitialFormValues>[1];
   baselineValuesRef: React.RefObject<FormValues | null>;
   patternRules: ReturnType<typeof createPatternRuleRegistry>;
-  validationSchema: ReturnType<typeof getValidationSchema>;
 }
 
 const PatientRegistrationFormContent: React.FC<PatientRegistrationFormContentProps> = ({
@@ -128,14 +133,14 @@ const PatientRegistrationFormContent: React.FC<PatientRegistrationFormContentPro
   setInitialFormValues,
   baselineValuesRef,
   patternRules,
-  validationSchema,
 }) => {
   const { t } = useTranslation();
   const { currentSession, identifierTypes } = useResourcesContext();
   const { search } = useLocation();
   const config = useConfig<RegistrationConfig>();
-  const { control, getValues, setValue, trigger, handleSubmit, reset } = useFormContext<FormValues>();
-  const { isSubmitting } = useFormState({ control });
+  const { control, getValues, setValue, getFieldState, trigger, handleSubmit, reset } = useFormContext<FormValues>();
+  const values = useStableFormValues();
+  const { isSubmitting, errors } = useFormState({ control });
   const revalidation = useRevalidateOnChange();
   const { setFieldValue, setFieldTouched } = useFormHelpers();
 
@@ -143,6 +148,11 @@ const PatientRegistrationFormContent: React.FC<PatientRegistrationFormContentPro
 
   const [target, setTarget] = useState<undefined | string>();
   const [capturePhotoProps, setCapturePhotoProps] = useState<CapturePhotoProps | null>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+  const [submitAttempted, setSubmitAttempted] = useState(false);
+  // Some fields are required only through their native `required` attribute, not through the schema. The browser
+  // blocks the submit for them, so the form reads their state from the DOM.
+  const [hasNativeErrors, setHasNativeErrors] = useState(false);
 
   // Adds a default that a field applies on mount to the baseline, so it does not count as a change by the user.
   const recordInitialFieldValue = useCallback(
@@ -246,30 +256,22 @@ const PatientRegistrationFormContent: React.FC<PatientRegistrationFormContentPro
     }
   };
 
-  const getDescription = (errors: Record<string, unknown>): React.JSX.Element => {
-    return (
-      <ul style={{ listStyle: 'inside' }}>
-        {Object.keys(errors).map((error, index) => {
-          return <li key={index}>{t(`${error}LabelText`, error)}</li>;
-        })}
-      </ul>
-    );
-  };
-
-  const displayErrors = (errors: Record<string, unknown>): void => {
-    if (errors && typeof errors === 'object' && !!Object.keys(errors).length) {
-      showSnackbar({
-        isLowContrast: true,
-        kind: 'warning',
-        title: t('fieldsWithErrors', 'The following fields have errors:'),
-        subtitle: <>{getDescription(errors)}</>,
-      });
+  useEffect(() => {
+    if (submitAttempted) {
+      // Not `checkValidity()`: it fires `invalid` events, and the date picker takes the focus on them. A custom error is
+      // left out: the date picker sets one to show a schema error, which `errors` already has.
+      setHasNativeErrors(
+        Array.from(formRef.current.elements).some((element) => {
+          const { validity } = element as HTMLInputElement;
+          return validity?.valid === false && !validity.customError;
+        }),
+      );
     }
-  };
+  }, [submitAttempted, values]);
 
-  // Mark every field touched, then validate and save. Native validation can block the
-  // submit event; the button's click handler still validates and lists the errors.
-  const onSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+  const showErrorNotification = submitAttempted && (!isEmpty(errors) || hasNativeErrors);
+
+  const touchAllFields = () => {
     revalidation.pause();
     try {
       for (const path of getLeafPaths(getValues())) {
@@ -279,6 +281,12 @@ const PatientRegistrationFormContent: React.FC<PatientRegistrationFormContentPro
     } finally {
       revalidation.resume();
     }
+  };
+
+  // Mark every field touched, then validate and save. Native validation can block the submit event; the button's
+  // click handler still marks the fields touched, validates and moves the focus.
+  const onSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    touchAllFields();
     // React Hook Form rethrows errors from the submit handler. Log them instead.
     return handleSubmit(onFormSubmit)(event).catch((reason) => {
       console.warn('Warning: An unhandled error was caught from submitForm()', reason);
@@ -311,7 +319,7 @@ const PatientRegistrationFormContent: React.FC<PatientRegistrationFormContentPro
   };
 
   return (
-    <form className={styles.form} onSubmit={onSubmit}>
+    <form className={styles.form} onSubmit={onSubmit} ref={formRef}>
       <UnsavedChangesPrompt
         baselineValues={baselineValuesRef}
         hasNewPhoto={Boolean(capturePhotoProps)}
@@ -333,12 +341,31 @@ const PatientRegistrationFormContent: React.FC<PatientRegistrationFormContentPro
             </div>
           ))}
           <hr className={styles.divider} />
+          {showErrorNotification && (
+            <InlineNotification
+              className={styles.errorNotification}
+              kind="error"
+              lowContrast
+              hideCloseButton
+              role="alert"
+              title={
+                inEditMode
+                  ? t('reviewFieldsBeforeUpdating', 'Review the highlighted fields before updating the patient')
+                  : t('reviewFieldsBeforeRegistering', 'Review the highlighted fields before registering the patient')
+              }
+            />
+          )}
           <Button
             className={styles.submitButton}
             type="submit"
-            onClick={async () => {
-              await trigger();
-              displayErrors(validateRegistrationForm(validationSchema, getValues()));
+            onClick={() => {
+              setSubmitAttempted(true);
+              touchAllFields();
+              // After the click handlers, the browser runs native validation, and it or the date picker focuses the
+              // first natively invalid field. The timeout moves the focus after that.
+              trigger().then(() =>
+                setTimeout(() => formRef.current && focusFirstInvalidField(formRef.current, getFieldState)),
+              );
             }}
             // Current session and identifiers are required for patient registration.
             // If currentSession or identifierTypes are not available, then the
@@ -374,6 +401,25 @@ const PatientRegistrationFormContent: React.FC<PatientRegistrationFormContentPro
     </form>
   );
 };
+
+/**
+ * Focuses the first field in form order that shows itself invalid, fails native validation or has an error. Elements
+ * that cannot take the focus, such as the hidden input of a date picker, are skipped.
+ */
+function focusFirstInvalidField(form: HTMLFormElement, getFieldState: UseFormGetFieldState<FormValues>) {
+  const candidates = form.querySelectorAll<HTMLElement>('input, select, textarea, [aria-invalid="true"]');
+  for (const element of Array.from(candidates)) {
+    const name = (element.getAttribute('name') || element.id) as FieldPath<FormValues>;
+    const isInvalid =
+      element.getAttribute('aria-invalid') === 'true' || element.matches(':invalid') || !!getFieldState(name).error;
+    if (isInvalid && !element.matches(':disabled')) {
+      element.focus();
+      if (element.ownerDocument.activeElement === element) {
+        return;
+      }
+    }
+  }
+}
 
 /**
  * The values without the blank ones: `undefined`, which React Hook Form stores for a field touched without a value,
