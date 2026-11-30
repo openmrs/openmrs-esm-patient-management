@@ -3,7 +3,7 @@ import { vi, describe, it, expect, beforeEach } from 'vitest';
 import { useFormState } from 'react-hook-form';
 import userEvent from '@testing-library/user-event';
 import { screen, waitFor } from '@testing-library/react';
-import { getDefaultsFromConfigSchema, useConfig } from '@openmrs/esm-framework';
+import { getDefaultsFromConfigSchema, openmrsFetch, showSnackbar, useConfig } from '@openmrs/esm-framework';
 import { type RegistrationConfig, esmPatientRegistrationSchema } from '../../../config-schema';
 import { useConceptAnswers } from '../field.resource';
 import { CauseOfDeathField } from './cause-of-death.component';
@@ -13,6 +13,8 @@ import type { FormValues } from '../../patient-registration.types';
 
 const mockUseConfig = vi.mocked(useConfig<RegistrationConfig>);
 const mockUseConceptAnswers = vi.mocked(useConceptAnswers);
+const mockOpenmrsFetch = vi.mocked(openmrsFetch);
+const mockShowSnackbar = vi.mocked(showSnackbar);
 
 vi.mock('../field.resource', async () => ({
   ...((await vi.importActual('../field.resource')) as object),
@@ -310,6 +312,36 @@ describe('CauseOfDeathField', () => {
       await waitFor(() =>
         expect(screen.getByRole('combobox', { name: /cause of death/i })).toHaveValue('pneumonia-uuid'),
       );
+    });
+  });
+
+  describe('Concept answers', () => {
+    it('loads the answers and shows their error snackbar once while the form validates', async () => {
+      const user = userEvent.setup();
+      const actual = (await vi.importActual('../field.resource')) as { useConceptAnswers: typeof useConceptAnswers };
+      mockUseConceptAnswers.mockImplementation(actual.useConceptAnswers);
+      mockOpenmrsFetch.mockRejectedValue(new Error('Concept answers failed'));
+      mockUseConfig.mockReturnValue({
+        ...getDefaultsFromConfigSchema(esmPatientRegistrationSchema),
+        fieldConfigurations: {
+          ...getDefaultsFromConfigSchema<RegistrationConfig>(esmPatientRegistrationSchema).fieldConfigurations,
+          causeOfDeath: { conceptUuid: 'cause-of-death-snackbar-uuid', required: true },
+        },
+        freeTextFieldConceptUuid: 'other-uuid',
+      } as RegistrationConfig);
+
+      renderWithValidation({ isDead: true });
+
+      await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalledTimes(1));
+
+      // Each click changes a value, so the whole form validates and the field re-renders.
+      for (let i = 0; i < 3; i++) {
+        await user.click(screen.getByRole('button', { name: 'Change another field' }));
+      }
+      await user.click(screen.getByRole('button', { name: 'Touch cause' }));
+
+      expect(mockOpenmrsFetch).toHaveBeenCalledTimes(1);
+      expect(mockShowSnackbar).toHaveBeenCalledTimes(1);
     });
   });
 });
