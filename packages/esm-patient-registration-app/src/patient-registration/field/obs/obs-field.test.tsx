@@ -300,7 +300,7 @@ describe('ObsField', () => {
       const textInput = screen.getByRole('textbox', { name: /chief complaint/i });
       await user.type(textInput, 'lowercase');
 
-      // Each change validates the whole form, so the error is in form state, but the field is not touched yet.
+      // Each change validates this field, so the error is in form state, but the field is not touched yet.
       await waitFor(() =>
         expect(screen.getByTestId('error-in-form-state')).toHaveAttribute('data-error', 'Invalid Input'),
       );
@@ -423,9 +423,11 @@ describe('ObsField', () => {
     });
 
     it('stores the picked date as a Date', async () => {
+      const user = userEvent.setup();
       const { getValues } = renderObsFieldInForm(dateFieldDef);
 
-      fireEvent.change(screen.getByLabelText(/vaccination date/i), { target: { value: '2020-01-15' } });
+      await user.click(screen.getByLabelText(/vaccination date/i));
+      await user.paste('2020-01-15');
 
       await waitFor(() => expect(getValues().obs['vaccination-date-uuid']).toEqual(new Date(2020, 0, 15)));
     });
@@ -440,6 +442,7 @@ describe('ObsField', () => {
       expect(props.name).toBe('obs.vaccination-date-uuid');
       expect(props.id).toBe('obs.vaccination-date-uuid');
       expect(props.isInvalid).toBeUndefined();
+      expect(props.invalidText).toBe('');
     });
 
     it('shows an empty date after a saved date is cleared', async () => {

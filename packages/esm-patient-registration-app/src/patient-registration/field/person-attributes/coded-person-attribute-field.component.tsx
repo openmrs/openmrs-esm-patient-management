@@ -1,10 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import classNames from 'classnames';
-import { useWatch } from 'react-hook-form';
+import { useController } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { Layer, Select, SelectItem } from '@carbon/react';
 import { reportError } from '@openmrs/esm-framework';
-import { useFieldHandlers } from '../../form-adapter';
 import { useConceptAnswers } from '../field.resource';
 import type { FieldPath } from 'react-hook-form';
 import type { FormValues, PersonAttributeTypeResponse } from '../../patient-registration.types';
@@ -33,10 +32,9 @@ export function CodedPersonAttributeField({
 
   const { t } = useTranslation();
   const fieldName = `attributes.${personAttributeType.uuid}`;
-  // Not `useController`: its error subscription would re-render this component, which also loads the answers,
-  // on every validation of the form.
-  const value = useWatch<FormValues>({ name: fieldName as FieldPath<FormValues> }) as string;
-  const handlers = useFieldHandlers(fieldName);
+  const {
+    field: { value, onChange, onBlur, ref },
+  } = useController<FormValues>({ name: fieldName as FieldPath<FormValues> });
   const [error, setError] = useState(false);
 
   useEffect(() => {
@@ -104,8 +102,10 @@ export function CodedPersonAttributeField({
             labelText={label ?? personAttributeType?.display}
             required={required}
             name={fieldName}
-            value={value}
-            {...handlers}>
+            value={value as string}
+            onChange={onChange}
+            onBlur={onBlur}
+            ref={ref}>
             <SelectItem value={''} text={t('selectAnOption', 'Select an option')} />
             {answers.map((answer) => (
               <SelectItem key={answer.uuid} value={answer.uuid} text={answer.label} />

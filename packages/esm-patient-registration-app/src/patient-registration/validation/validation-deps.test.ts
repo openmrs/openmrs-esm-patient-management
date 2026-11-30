@@ -230,6 +230,14 @@ const cases: Array<{
   { name: 'a date attribute', start: validValues, writes: { 'attributes.birthplace-uuid': '2020-06-15' } },
   { name: 'a cleared date attribute', start: validValues, writes: { 'attributes.birthplace-uuid': '' } },
   { name: 'a numeric obs', start: validValues, writes: { 'obs.weight-uuid': 70 } },
+  { name: 'a coded obs answer', start: validValues, writes: { 'obs.alcohol-uuid': 'never-uuid' } },
+  { name: 'a coded attribute answer', start: validValues, writes: { 'attributes.civil-status-uuid': 'married-uuid' } },
+  {
+    name: 'a location attribute',
+    start: validValues,
+    writes: { 'attributes.health-center-uuid': { uuid: 'clinic-uuid', display: 'Clinic' } },
+  },
+  { name: 'a cleared location attribute', start: validValues, writes: { 'attributes.health-center-uuid': null } },
 ];
 
 describe('validationDeps', () => {

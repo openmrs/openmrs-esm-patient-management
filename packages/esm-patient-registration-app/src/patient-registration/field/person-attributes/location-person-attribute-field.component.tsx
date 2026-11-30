@@ -1,9 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import classNames from 'classnames';
-import { useWatch } from 'react-hook-form';
+import { useController } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { ComboBox, InlineLoading, Layer } from '@carbon/react';
-import { useFormHelpers } from '../../form-adapter';
 import { useLocations } from './location-person-attribute-field.resource';
 import type { FieldPath } from 'react-hook-form';
 import type { FormValues, PersonAttributeTypeResponse } from '../../patient-registration.types';
@@ -34,8 +33,10 @@ export function LocationPersonAttributeField({
 }: LocationPersonAttributeFieldProps) {
   const { t } = useTranslation();
   const fieldName = `attributes.${personAttributeType.uuid}`;
-  const value = useWatch<FormValues>({ name: fieldName as FieldPath<FormValues> }) as LocationAttributeValue;
-  const { setFieldValue } = useFormHelpers();
+  const {
+    field: { value: fieldValue, onChange },
+  } = useController<FormValues>({ name: fieldName as FieldPath<FormValues> });
+  const value = fieldValue as LocationAttributeValue;
   const [searchQuery, setSearchQuery] = useState('');
   const downshiftActions: React.ComponentProps<typeof ComboBox<LocationOption>>['downshiftActions'] = useRef(undefined);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -90,7 +91,7 @@ export function LocationPersonAttributeField({
     ({ selectedItem: item }: { selectedItem: LocationOption | null }) => {
       if (item) {
         if (item.value !== savedUuid) {
-          setFieldValue(fieldName, { uuid: item.value, display: item.label });
+          onChange({ uuid: item.value, display: item.label });
         }
         return;
       }
@@ -101,9 +102,9 @@ export function LocationPersonAttributeField({
         return;
       }
 
-      setFieldValue(fieldName, null);
+      onChange(null);
     },
-    [savedUuid, selectedItem, setFieldValue, fieldName],
+    [savedUuid, selectedItem, onChange],
   );
 
   return (

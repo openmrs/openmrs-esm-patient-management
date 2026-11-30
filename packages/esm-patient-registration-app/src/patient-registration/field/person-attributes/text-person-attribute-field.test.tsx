@@ -57,6 +57,16 @@ const ErrorInFormState: React.FC<{ name: string }> = ({ name }) => {
   return <span data-testid="error-in-form-state" data-error={getMessage(get(errors, name)) ?? ''} />;
 };
 
+/** Writes `value` to `name` through the form, without focusing the field. */
+const SetValue: React.FC<{ name: string; value: string }> = ({ name, value }) => {
+  const { setFieldValue } = useFormHelpers();
+  return (
+    <button type="button" onClick={() => setFieldValue(name, value)}>
+      set value
+    </button>
+  );
+};
+
 /** Touches `name` as the registration form does for every field on submit. */
 const TouchAll: React.FC<{ name: string }> = ({ name }) => {
   const { setFieldTouched } = useFormHelpers();
@@ -165,6 +175,7 @@ describe('TextPersonAttributeField', () => {
           />
           <ErrorInFormState name={attributeName} />
           <TouchAll name={attributeName} />
+          <SetValue name={attributeName} value="abc" />
         </>,
         { initialValues: { attributes: {} }, withValidation: true, config: validationConfig },
       );
@@ -176,7 +187,7 @@ describe('TextPersonAttributeField', () => {
       const textbox = screen.getByRole('textbox', { name: /referred by/i });
       await user.type(textbox, 'abc');
 
-      // Each change validates the whole form, so the error is in form state, but the field is not touched yet.
+      // Each change validates this field, so the error is in form state, but the field is not touched yet.
       await waitFor(() =>
         expect(screen.getByTestId('error-in-form-state')).toHaveAttribute('data-error', 'Invalid Input'),
       );
@@ -193,7 +204,8 @@ describe('TextPersonAttributeField', () => {
       const user = userEvent.setup();
       renderWithProbe();
 
-      await user.type(screen.getByRole('textbox', { name: /referred by/i }), 'abc');
+      // The value is set through the form, so the textbox never has the focus and no blur touches it
+      await user.click(screen.getByRole('button', { name: /set value/i }));
       await waitFor(() =>
         expect(screen.getByTestId('error-in-form-state')).toHaveAttribute('data-error', 'Invalid Input'),
       );

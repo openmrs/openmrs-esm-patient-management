@@ -2,7 +2,6 @@ import React from 'react';
 import classNames from 'classnames';
 import dayjs from 'dayjs';
 import { type FieldPath, useController } from 'react-hook-form';
-import { useTranslation } from 'react-i18next';
 import { Layer } from '@carbon/react';
 import { OpenmrsDatePicker } from '@openmrs/esm-framework';
 import { useFormHelpers } from '../../form-adapter';
@@ -26,11 +25,9 @@ export function DatePersonAttributeField({
   allowPastDates,
   allowFutureDates,
 }: DatePersonAttributeFieldProps) {
-  const { t } = useTranslation();
   const fieldName = `attributes.${personAttributeType.uuid}`;
   const {
     field: { value, onChange },
-    fieldState: { error },
   } = useController<FormValues>({ name: fieldName as FieldPath<FormValues> });
   const { setFieldTouched } = useFormHelpers();
   const futureDatesAllowed = allowFutureDates ?? true;
@@ -50,7 +47,8 @@ export function DatePersonAttributeField({
             // The write above already validates, so marking the field touched needs no second validation.
             setFieldTouched(fieldName, true, false);
           }}
-          invalidText={t(error?.message)}
+          // The form has no rule for this field. An empty text keeps react-aria's own range message hidden.
+          invalidText=""
           minDate={!pastDatesAllowed ? new Date() : undefined}
           maxDate={!futureDatesAllowed ? new Date() : undefined}
         />
