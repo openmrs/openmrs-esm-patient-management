@@ -2,25 +2,62 @@ import dayjs from 'dayjs';
 import { type APIRequestContext, expect } from '@playwright/test';
 import { type QueueEntry } from './types';
 
-// Reference application metadata, as hardcoded in service-queues.spec.ts.
-const outpatientConsultationQueue = '13b656d3-e141-11ee-bad2-0242ac120002';
-const notUrgentPriority = 'f4620bfa-3625-4883-bd3f-84c2cce14470';
-const waitingStatus = '51ae5e4d-b72b-4912-bf31-a17efb690aeb';
+// Queues, priorities and statuses differ between backends, so rather than hardcoding their UUIDs we look them up. The
+// queue is any one at the login location that allows these priority and status, which the UI also shows by name.
+const priorityName = 'Not Urgent';
+const statusName = 'Waiting';
+
+interface TestQueue {
+  uuid: string;
+  name: string;
+  priority: { uuid: string; display: string };
+  status: { uuid: string; display: string };
+}
+
+/** Finds a queue at the login location that accepts the "Not Urgent" priority and the "Waiting" status. */
+export const findTestQueue = async (api: APIRequestContext): Promise<TestQueue> => {
+  const locationUuid = process.env.E2E_LOGIN_DEFAULT_LOCATION_UUID;
+  const queuesRes = await api.get(
+    'queue?v=custom:(uuid,name,location:(uuid),allowedPriorities:(uuid,display),allowedStatuses:(uuid,display))',
+  );
+  await expect(queuesRes.ok()).toBeTruthy();
+  const { results: queues } = (await queuesRes.json()) as {
+    results: Array<{
+      uuid: string;
+      name: string;
+      location: { uuid: string };
+      allowedPriorities: Array<{ uuid: string; display: string }>;
+      allowedStatuses: Array<{ uuid: string; display: string }>;
+    }>;
+  };
+
+  for (const queue of queues) {
+    const priority = queue.allowedPriorities.find((p) => p.display === priorityName);
+    const status = queue.allowedStatuses.find((s) => s.display === statusName);
+    if (queue.location?.uuid === locationUuid && priority && status) {
+      return { uuid: queue.uuid, name: queue.name, priority, status };
+    }
+  }
+
+  throw new Error(
+    `Expected a queue at location ${locationUuid} that allows the "${priorityName}" priority and the "${statusName}" status`,
+  );
+};
 
 /** Adds a patient to a queue. The visit must be active, otherwise the backend rejects the entry. */
 export const addQueueEntry = async (
   api: APIRequestContext,
   patientId: string,
   visitUuid: string,
-  queueUuid?: string,
 ): Promise<QueueEntry> => {
+  const queue = await findTestQueue(api);
   const queueEntryRes = await api.post('queue-entry', {
     data: {
-      queue: queueUuid || outpatientConsultationQueue,
+      queue: queue.uuid,
       patient: patientId,
       visit: visitUuid,
-      priority: notUrgentPriority,
-      status: waitingStatus,
+      priority: queue.priority.uuid,
+      status: queue.status.uuid,
       startedAt: dayjs().format('YYYY-MM-DDTHH:mm:ss.SSSZZ'),
     },
   });

@@ -14,8 +14,7 @@ import {
   usePatient,
 } from '@openmrs/esm-framework';
 import { type AppointmentStatus, type ConfigObject } from '../config-schema';
-import { serviceQueuesPatientVitalsWorkspace, serviceQueuesVisitNotesWorkspace } from '../constants';
-import { getEditEncounterHandler } from '../edit-encounter';
+import { serviceQueuesPatientEncounterWorkspace } from '../constants';
 import { type TodaysAppointment, useTodaysAppointments, useVisit } from './current-visit.resource';
 import styles from './current-visit.scss';
 
@@ -27,7 +26,7 @@ attach(visitSummarySlot, 'visit-summary');
 
 // External workspaces that don't share the useVisit SWR key, so we revalidate the visit when
 // they close rather than relying on the form to mutate it.
-const VISIT_REFRESHING_WORKSPACES = new Set([serviceQueuesVisitNotesWorkspace, serviceQueuesPatientVitalsWorkspace]);
+const VISIT_REFRESHING_WORKSPACES = new Set([serviceQueuesPatientEncounterWorkspace]);
 
 // Formats values the same way as `getAttributeValue` in openmrs-esm-patient-chart
 // (`patient-banner-tags/visit-attribute-tags.extension.tsx`), except that object values
@@ -169,12 +168,20 @@ const CurrentVisit: React.FC<CurrentVisitProps> = ({ patientUuid, visitUuid }) =
     !appointmentsError &&
     (appointments.length > 0 || !hasAppointmentsToday);
 
+  // The encounter workspace picks the form to host from `workspaceType`, which the apps owning the forms match on.
+  // This spares us from reading the encounter types from their configs, which only load once those apps have started.
+  const launchCreateEncounterWorkspace = (workspaceType: 'vitals' | 'visit-note') =>
+    launchWorkspace2(
+      serviceQueuesPatientEncounterWorkspace,
+      {},
+      { patient, patientUuid, visitContext: visit, workspaceType },
+    );
+
   const vitalsSlotState = {
     patientUuid,
     patient,
     visitContext: visit,
-    launchCustomVitalsForm: () =>
-      launchWorkspace2(serviceQueuesPatientVitalsWorkspace, { patientUuid, patient, visitContext: visit }),
+    launchCustomVitalsForm: () => launchCreateEncounterWorkspace('vitals'),
   };
 
   return (
@@ -193,14 +200,7 @@ const CurrentVisit: React.FC<CurrentVisitProps> = ({ patientUuid, visitUuid }) =
           kind="ghost"
           disabled={!patient}
           renderIcon={ArrowRight}
-          onClick={() =>
-            launchWorkspace2(serviceQueuesVisitNotesWorkspace, {
-              formContext: 'creating',
-              patientUuid,
-              patient,
-              visitContext: visit,
-            })
-          }>
+          onClick={() => launchCreateEncounterWorkspace('visit-note')}>
           {t('visitNoteForm', 'Visit note form')}
         </Button>
       </div>
@@ -231,10 +231,12 @@ const CurrentVisit: React.FC<CurrentVisitProps> = ({ patientUuid, visitUuid }) =
             visit,
             patientUuid,
             patient,
-            onEditEncounter: getEditEncounterHandler({ patient, patientUuid, visit, mutateVisit: mutate }),
-            // Deleting an encounter opens a modal rather than a workspace, so the workspace subscription
-            // above never fires for it and the extension has to revalidate us directly.
-            mutateVisitContext: mutate,
+            // Edit encounters in our own registration of the chart's encounter workspace, since the chart's
+            // belongs to its `patient-chart` workspace group, which is scoped to chart URLs.
+            encounterWorkspaceName: serviceQueuesPatientEncounterWorkspace,
+            // Called after an encounter is edited or deleted. Deleting opens a modal rather than a workspace,
+            // so the workspace subscription above never fires for it. The encounter argument must not reach `mutate`.
+            onEncounterSaved: () => mutate(),
           }}
         />
       </div>

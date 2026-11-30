@@ -1,10 +1,11 @@
 import { expect } from '@playwright/test';
-import { startVisit, getPatientIdentifierStr } from '../commands';
+import { findTestQueue, startVisit, getPatientIdentifierStr } from '../commands';
 import { test } from '../core';
 import { ServiceQueuesPage } from '../pages';
 
 test('Add patient with visit to queue', async ({ api, page, patient }) => {
   await startVisit(api, patient.uuid);
+  const queue = await findTestQueue(api);
   const serviceQueuesPage = new ServiceQueuesPage(page);
   const firstName = patient.person.display.split(' ')[0];
   const lastName = patient.person.display.split(' ')[1];
@@ -56,15 +57,14 @@ test('Add patient with visit to queue', async ({ api, page, patient }) => {
   });
 
   await test.step('When I fill out the form and submit', async () => {
+    const workspace = page.locator('#omrs-workspaces-container');
     await page
       .getByRole('group', { name: 'Queue Location' })
       .getByLabel('')
-      .selectOption('44c3efb0-2583-4c80-a79e-1f756a03c0a1');
-    await page
-      .getByRole('group', { name: 'Service' })
-      .getByLabel('')
-      .selectOption('13b656d3-e141-11ee-bad2-0242ac120002');
-    await page.locator('#omrs-workspaces-container').getByRole('button', { name: 'Add patient to queue' }).click();
+      .selectOption(process.env.E2E_LOGIN_DEFAULT_LOCATION_UUID);
+    await page.getByRole('group', { name: 'Service' }).getByLabel('').selectOption({ label: queue.name });
+    await workspace.getByRole('radio', { name: queue.priority.display }).check();
+    await workspace.getByRole('button', { name: 'Add patient to queue' }).click();
   });
 
   await test.step('Then I should see a success message and see the patient in the queue table', async () => {
@@ -72,20 +72,20 @@ test('Add patient with visit to queue', async ({ api, page, patient }) => {
     await expect(page.getByRole('link', { name: `${firstName} ${lastName}` })).toBeVisible();
   });
 
-  await test.step('Then the row with the patient name should contain "Not Urgent"', async () => {
+  await test.step('Then the row with the patient name should contain the selected priority', async () => {
     const patientRow = page
       .getByRole('row')
       .filter({ has: page.getByRole('link', { name: `${firstName} ${lastName}` }) });
-    await expect(patientRow).toContainText('Not Urgent');
+    await expect(patientRow).toContainText(queue.priority.display);
   });
 
   await test.step("When I click on the patient's chart", async () => {
     await page.getByRole('link', { name: `${firstName} ${lastName}` }).click();
   });
 
-  await test.step('Then "Outpatient Consultation" and "Not Urgent" should be present on the page', async () => {
-    await expect(page.getByText('Outpatient Consultation')).toBeVisible();
-    await expect(page.getByText('Not Urgent')).toBeVisible();
+  await test.step('Then the queue and its priority should be present on the page', async () => {
+    await expect(page.getByText(queue.name)).toBeVisible();
+    await expect(page.getByText(queue.priority.display)).toBeVisible();
   });
 });
 
@@ -118,7 +118,7 @@ test.describe('Manage queues tab', () => {
       const workspace = page.locator('#omrs-workspaces-container');
       await workspace.getByLabel(/queue name/i).fill(queueName);
       await workspace.getByLabel(/select a service type/i).selectOption({ index: 1 });
-      await workspace.getByLabel(/select a location/i).selectOption('44c3efb0-2583-4c80-a79e-1f756a03c0a1');
+      await workspace.getByLabel(/select a location/i).selectOption(process.env.E2E_LOGIN_DEFAULT_LOCATION_UUID);
       await workspace.getByLabel(/description/i).fill('Queue created in e2e test');
 
       const createQueuePromise = page.waitForResponse(

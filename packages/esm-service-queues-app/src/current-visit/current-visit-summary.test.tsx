@@ -13,11 +13,7 @@ import {
 } from '@openmrs/esm-framework';
 import { mockPastVisit } from '__mocks__';
 import { mockPatient } from 'tools';
-import {
-  serviceQueuesPatientFormEntryWorkspace,
-  serviceQueuesPatientVitalsWorkspace,
-  serviceQueuesVisitNotesWorkspace,
-} from '../constants';
+import { serviceQueuesPatientEncounterWorkspace } from '../constants';
 import { type ConfigObject, configSchema } from '../config-schema';
 import { type TodaysAppointment, useTodaysAppointments, useVisit } from './current-visit.resource';
 import CurrentVisit from './current-visit-summary.component';
@@ -296,41 +292,31 @@ describe('CurrentVisit', () => {
       visit,
       patientUuid,
       patient: mockPatient,
-      onEditEncounter: expect.any(Function),
-      mutateVisitContext: expect.any(Function),
+      encounterWorkspaceName: 'service-queues-patient-encounter-workspace',
+      onEncounterSaved: expect.any(Function),
     });
 
     const vitalsState = getSlotState(vitalsSlotName) as { launchCustomVitalsForm: () => void };
     vitalsState.launchCustomVitalsForm();
     expect(mockLaunchWorkspace2).toHaveBeenCalledWith(
-      serviceQueuesPatientVitalsWorkspace,
-      expect.objectContaining({ patientUuid, visitContext: visit }),
+      serviceQueuesPatientEncounterWorkspace,
+      {},
+      expect.objectContaining({ patientUuid, visitContext: visit, workspaceType: 'vitals' }),
     );
   });
 
-  it('edits encounters through the queues-owned workspaces rather than the chart-group ones', async () => {
+  it('revalidates the visit, without passing the saved encounter on, after an encounter is saved', async () => {
+    const mutate = vi.fn();
+    mockUseVisit.mockReturnValue({ visit: visit as any, error: null, isLoading: false, isValidating: false, mutate });
     render(<CurrentVisit patientUuid={patientUuid} visitUuid={visitUuid} />);
 
-    const { onEditEncounter } = getSlotState(visitSummarySlotName) as {
-      onEditEncounter: (encounter: Encounter, isVisitNote: boolean) => void;
+    const { onEncounterSaved } = getSlotState(visitSummarySlotName) as {
+      onEncounterSaved: (encounter?: Encounter) => void;
     };
+    onEncounterSaved({ uuid: 'encounter-1' } as Encounter);
 
-    // The notes form keys "editing" off the encounter it is handed, so it has to arrive unchanged.
-    const noteEncounter: Encounter = { uuid: 'encounter-1', encounterDatetime: '2026-08-12T10:00:00.000+0000' };
-    onEditEncounter(noteEncounter, true);
-    expect(mockLaunchWorkspace2).toHaveBeenCalledWith(
-      serviceQueuesVisitNotesWorkspace,
-      expect.objectContaining({ encounter: noteEncounter, formContext: 'editing', patientUuid, visitContext: visit }),
-    );
-
-    const form = { uuid: 'form-1' };
-    onEditEncounter({ uuid: 'encounter-2', form }, false);
-    expect(mockLaunchWorkspace2).toHaveBeenCalledWith(
-      serviceQueuesPatientFormEntryWorkspace,
-      { form, encounterUuid: 'encounter-2' },
-      // The exported form entry workspace reads the patient context from window props, not workspace props.
-      expect.objectContaining({ patientUuid, visitContext: visit }),
-    );
+    // SWR's mutate treats an argument as the new cache data, so it must be called bare
+    expect(mutate).toHaveBeenCalledWith();
   });
 
   it('launches the visit notes workspace from the visit note form button', async () => {
@@ -339,12 +325,16 @@ describe('CurrentVisit', () => {
 
     await user.click(screen.getByRole('button', { name: /visit note form/i }));
 
-    expect(mockLaunchWorkspace2).toHaveBeenCalledWith(serviceQueuesVisitNotesWorkspace, {
-      formContext: 'creating',
-      patientUuid,
-      patient: mockPatient,
-      visitContext: visit,
-    });
+    expect(mockLaunchWorkspace2).toHaveBeenCalledWith(
+      serviceQueuesPatientEncounterWorkspace,
+      {},
+      {
+        patientUuid,
+        patient: mockPatient,
+        visitContext: visit,
+        workspaceType: 'visit-note',
+      },
+    );
   });
 
   it('defers the vitals extension and visit note form until the patient has loaded', async () => {
