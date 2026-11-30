@@ -879,6 +879,19 @@ describe('Registering a new patient', () => {
       expect(mockShowModal).not.toHaveBeenCalled();
     });
 
+    it('does not open when a default identifier is added on load', async () => {
+      const user = userEvent.setup();
+      renderWithOptionalPreferredSsn();
+
+      await screen.findByRole('textbox', { name: /ssn/i });
+      await user.click(screen.getByLabelText(/first name/i));
+      await user.tab();
+
+      const cancelNavigation = navigateAway();
+      expect(cancelNavigation).not.toHaveBeenCalled();
+      expect(mockShowModal).not.toHaveBeenCalled();
+    });
+
     it('opens when a field value changes and disarms if the change is reverted', async () => {
       const user = userEvent.setup();
 

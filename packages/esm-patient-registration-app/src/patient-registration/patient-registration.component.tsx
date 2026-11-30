@@ -5,7 +5,7 @@ import { XAxis } from '@carbon/react/icons';
 import { useLocation, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { FormProvider, type FieldPath, useForm, useFormContext, useFormState } from 'react-hook-form';
-import { cloneDeep, isEqual, set } from 'lodash-es';
+import { cloneDeep, has, isEqual, set } from 'lodash-es';
 import {
   createErrorHandler,
   interpolateUrl,
@@ -145,7 +145,7 @@ const PatientRegistrationFormContent: React.FC<PatientRegistrationFormContentPro
   }
 
   const recordInitialFieldValue = useCallback((field: string, value: unknown) => {
-    if (baselineValuesRef.current) {
+    if (baselineValuesRef.current && !has(baselineValuesRef.current, field)) {
       set(baselineValuesRef.current, field, cloneDeep(value));
     }
   }, []);
