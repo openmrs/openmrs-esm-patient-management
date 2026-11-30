@@ -55,8 +55,9 @@ export interface FieldFormProps extends FormHelpers {
 const skipRevalidation = new WeakSet<Control<FormValues>>();
 
 /**
- * Validates the whole form after each `setValue` or field array write, which the fields that do not use React Hook
- * Form directly make. `pause` and `resume` let a caller make many changes and then validate once.
+ * Validates the whole form after each direct `setValue` or field array write. Writes through `useFormHelpers` skip it
+ * and validate themselves, so `pause` does not cover them. `pause` and `resume` let a caller make many direct
+ * `setValue` writes and then validate once.
  */
 export function useRevalidateOnChange(): { pause(): void; resume(): void } {
   const { watch, trigger, control } = useFormContext<FormValues>();

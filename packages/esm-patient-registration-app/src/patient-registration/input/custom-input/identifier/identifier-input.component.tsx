@@ -1,11 +1,11 @@
 import React, { useState, useCallback, useMemo } from 'react';
 import classNames from 'classnames';
-import { type FieldPath, useController } from 'react-hook-form';
+import { type FieldPath, useController, useFormContext } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { Button, RadioButton } from '@carbon/react';
 import { TrashCan, Edit, Reset } from '@carbon/react/icons';
 import { showModal, useConfig, userHasAccess, UserHasAccess, useSession } from '@openmrs/esm-framework';
-import { useFormHelpers, useStableFormValues } from '../../../form-adapter';
+import { useFormHelpers } from '../../../form-adapter';
 import { deleteIdentifierType, setIdentifierSource } from '../../../field/id/id-field.component';
 import { Input } from '../../basic-input/input/input.component';
 import { usePatientRegistrationContext } from '../../../patient-registration-context';
@@ -62,7 +62,7 @@ const IdentifierInput: React.FC<IdentifierInputProps> = ({ patientIdentifier, fi
   const allowPreferredSelection = Boolean(fieldConfigurations?.identifier?.allowPreferredSelection);
   const { identifierTypes } = useResourcesContext();
   const { initialFormValues, inEditMode } = usePatientRegistrationContext();
-  const values = useStableFormValues();
+  const { getValues } = useFormContext<FormValues>();
   const { setFieldValue, setFieldTouched } = useFormHelpers();
   const session = useSession();
   const canEditIdentifiers = userHasAccess('Edit Patient Identifiers', session?.user);
@@ -130,7 +130,7 @@ const IdentifierInput: React.FC<IdentifierInputProps> = ({ patientIdentifier, fi
     setFieldValue(
       'identifiers',
       Object.fromEntries(
-        Object.entries(values.identifiers).map(([identifierFieldName, identifier]) => [
+        Object.entries(getValues('identifiers')).map(([identifierFieldName, identifier]) => [
           identifierFieldName,
           { ...identifier, preferred: identifierFieldName === fieldName },
         ]),
@@ -142,7 +142,7 @@ const IdentifierInput: React.FC<IdentifierInputProps> = ({ patientIdentifier, fi
   };
 
   const deleteIdentifier = () => {
-    const remainingIdentifiers = deleteIdentifierType(values.identifiers, fieldName);
+    const remainingIdentifiers = deleteIdentifierType(getValues('identifiers'), fieldName);
     // For an existing patient, saving the promoted fallback needs the edit privilege. Without it, leave the choice
     // to the backend, which picks a new preferred identifier when the deleted one is purged.
     const canPromoteFallback = !inEditMode || canEditIdentifiers;

@@ -354,7 +354,7 @@ describe('IdentifierInput component', () => {
 
     it('marks the selected identifier as the only preferred identifier', async () => {
       const user = userEvent.setup();
-      const ssn = { ...openmrsID, identifierName: 'SSN', preferred: false };
+      const ssn = { ...openmrsID, identifierName: 'SSN', preferred: false, identifierValue: '' };
       enablePreferredSelection();
       const { getValues, getTouched } = renderWithRegistrationForm(
         <ResourcesContextProvider value={mockResourcesContextValue}>
