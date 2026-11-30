@@ -33,7 +33,7 @@ export function CodedPersonAttributeField({
 
   const { t } = useTranslation();
   const fieldName = `attributes.${personAttributeType.uuid}`;
-  // Not `useRegistrationField`: its error subscription would re-render this component, which also loads the answers,
+  // Not `useController`: its error subscription would re-render this component, which also loads the answers,
   // on every validation of the form.
   const value = useWatch<FormValues>({ name: fieldName as FieldPath<FormValues> }) as string;
   const handlers = useFieldHandlers(fieldName);
