@@ -21,7 +21,7 @@ export class PatientSearchPage {
   /** Header of the tablet overlay. The desktop page has no such header. */
   readonly overlayHeader = () => this.page.getByText('Search results', { exact: true });
   readonly overlayCloseButton = () =>
-    this.page.getByRole('banner', { name: 'Close overlay' }).getByRole('button', { name: 'Close', exact: true });
+    this.page.getByRole('banner', { name: 'Search results' }).getByRole('button', { name: 'Close', exact: true });
 
   async goto(query: string) {
     await this.page.goto(`search?query=${encodeURIComponent(query)}`);
