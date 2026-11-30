@@ -1,10 +1,11 @@
 import React, { useState, useCallback, useMemo } from 'react';
 import classNames from 'classnames';
+import { type FieldPath, useController } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { Button, RadioButton } from '@carbon/react';
 import { TrashCan, Edit, Reset } from '@carbon/react/icons';
 import { showModal, useConfig, userHasAccess, UserHasAccess, useSession } from '@openmrs/esm-framework';
-import { useFormHelpers, useRegistrationField, useStableFormValues } from '../../../form-adapter';
+import { useFieldHandlers, useFormHelpers, useStableFormValues } from '../../../form-adapter';
 import { deleteIdentifierType, setIdentifierSource } from '../../../field/id/id-field.component';
 import { Input } from '../../basic-input/input/input.component';
 import { usePatientRegistrationContext } from '../../../patient-registration-context';
@@ -76,7 +77,12 @@ const IdentifierInput: React.FC<IdentifierInputProps> = ({ patientIdentifier, fi
     ?.manualEntryEnabled;
   const [hideInputField, setHideInputField] = useState(autoGeneration || initialValue === identifierValue);
   const name = `identifiers.${fieldName}.identifierValue`;
-  const { field: identifierField, error, touched } = useRegistrationField(name);
+  const {
+    field: { value: identifierFieldValue },
+    fieldState: { error: identifierError, isTouched: touched },
+  } = useController<FormValues>({ name: name as FieldPath<FormValues> });
+  const identifierField = { name, value: identifierFieldValue as string, ...useFieldHandlers(name) };
+  const error = identifierError?.message;
 
   const defaultPatientIdentifierTypesMap = useMemo(() => {
     const map = {};
