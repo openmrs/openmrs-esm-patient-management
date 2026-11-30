@@ -1,7 +1,6 @@
 import React, { useMemo } from 'react';
 import classNames from 'classnames';
-import { get } from 'lodash-es';
-import { useFormState, useWatch } from 'react-hook-form';
+import { useController, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { InlineNotification, Layer, Select, SelectItem } from '@carbon/react';
 import { OpenmrsDatePicker, useConfig } from '@openmrs/esm-framework';
@@ -138,13 +137,10 @@ interface DateObsFieldProps {
 }
 
 function DateObsField({ concept, label, required, allowPastDates, allowFutureDates }: DateObsFieldProps) {
-  const { t } = useTranslation();
   const fieldName = `obs.${concept.uuid}`;
   // Not `useController`: a cleared picker writes `undefined`, and `useController` would then show the date the field
   // had when it mounted, such as a saved date in edit mode.
   const value = useWatch<FormValues>({ name: fieldName as FieldPath<FormValues> });
-  const { errors } = useFormState<FormValues>({ name: fieldName as FieldPath<FormValues> });
-  const error = get(errors, fieldName);
   const { onBlur } = useFieldHandlers(fieldName);
   const { setFieldValue } = useFormHelpers();
   const futureDatesAllowed = allowFutureDates ?? true;
@@ -164,7 +160,8 @@ function DateObsField({ concept, label, required, allowPastDates, allowFutureDat
           isRequired={required}
           onChange={onDateChange}
           labelText={label ?? concept.display}
-          invalidText={t(error?.message)}
+          // The form has no rule for this field. An empty text keeps react-aria's own range message hidden.
+          invalidText=""
           value={value as Date}
           minDate={!pastDatesAllowed ? new Date() : undefined}
           maxDate={!futureDatesAllowed ? new Date() : undefined}
@@ -185,10 +182,9 @@ interface CodedObsFieldProps {
 function CodedObsField({ concept, answerConceptSetUuid, label, required, customConceptAnswers }: CodedObsFieldProps) {
   const { t } = useTranslation();
   const fieldName = `obs.${concept.uuid}`;
-  // Not `useController`: its error subscription would re-render this component, which also loads the answers,
-  // on every validation of the form.
-  const value = useWatch<FormValues>({ name: fieldName as FieldPath<FormValues> }) as string;
-  const handlers = useFieldHandlers(fieldName);
+  const {
+    field: { value, onChange, onBlur, ref },
+  } = useController<FormValues>({ name: fieldName as FieldPath<FormValues> });
 
   const { data: conceptAnswers, isLoading: isLoadingConceptAnswers } = useConceptAnswers(
     customConceptAnswers.length ? '' : (answerConceptSetUuid ?? concept.uuid),
@@ -213,8 +209,10 @@ function CodedObsField({ concept, answerConceptSetUuid, label, required, customC
             labelText={label ?? concept?.display}
             required={required}
             name={fieldName}
-            value={value}
-            {...handlers}>
+            value={value as string}
+            onChange={onChange}
+            onBlur={onBlur}
+            ref={ref}>
             <SelectItem
               key={`no-answer-select-item-${fieldName}`}
               value={''}

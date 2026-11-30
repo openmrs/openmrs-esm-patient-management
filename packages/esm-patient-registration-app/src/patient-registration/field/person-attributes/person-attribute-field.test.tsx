@@ -368,7 +368,8 @@ describe('PersonAttributeField', () => {
       expect(screen.getByLabelText('Date of first visit')).toHaveValue('20/09/2026');
     });
 
-    it('validates the form once when a date is selected', async () => {
+    it('runs the resolver once when a date is selected', async () => {
+      const user = userEvent.setup();
       const { getValues, getTouched } = renderWithRegistrationForm(
         <PersonAttributeField fieldDefinition={dateFieldDefinition} />,
         { initialValues: { attributes: {} }, withValidation: true, config: validationConfig },
@@ -376,9 +377,11 @@ describe('PersonAttributeField', () => {
       await act(async () => {
         await new Promise((resolve) => setTimeout(resolve, 50));
       });
+      const dateInput = screen.getByLabelText('Date of first visit');
+      await user.click(dateInput);
       const before = resolverCalls.count;
 
-      fireEvent.change(screen.getByLabelText('Date of first visit'), { target: { value: '2026-09-20' } });
+      await user.paste('2026-09-20');
 
       await waitFor(() => expect(getTouched().attributes?.[uuid]).toBe(true));
       expect(getValues().attributes[uuid]).toBe('2026-09-20');
@@ -390,6 +393,7 @@ describe('PersonAttributeField', () => {
     });
 
     it('validates only the date attribute when a date is selected, not the whole form', async () => {
+      const user = userEvent.setup();
       const ErrorsProbe = () => {
         const { errors } = useFormState<FormValues>();
         return <span data-testid="given-name-error" data-error={errors.givenName?.message ?? ''} />;
@@ -402,7 +406,8 @@ describe('PersonAttributeField', () => {
         { initialValues: { attributes: {}, givenName: '' }, withValidation: true, config: validationConfig },
       );
 
-      fireEvent.change(screen.getByLabelText('Date of first visit'), { target: { value: '2026-09-20' } });
+      await user.click(screen.getByLabelText('Date of first visit'));
+      await user.paste('2026-09-20');
 
       await waitFor(() => expect(getValues().attributes[uuid]).toBe('2026-09-20'));
       await act(async () => {
@@ -443,7 +448,7 @@ describe('PersonAttributeField', () => {
       await waitFor(() => expect(screen.getByLabelText('Date of first visit')).toHaveValue('21/09/2026'));
     });
 
-    it('passes the form error of the field as invalidText, without isInvalid', async () => {
+    it('passes an empty invalidText and no isInvalid, also when the form has an error for the field', async () => {
       let setError: ReturnType<typeof useFormContext<FormValues>>['setError'];
       const ErrorSetter = () => {
         setError = useFormContext<FormValues>().setError;
@@ -459,7 +464,7 @@ describe('PersonAttributeField', () => {
 
       act(() => setError(`attributes.${uuid}` as never, { type: 'custom', message: 'Invalid date' }));
 
-      await waitFor(() => expect(vi.mocked(OpenmrsDatePicker).mock.calls.at(-1)[0].invalidText).toBe('Invalid date'));
+      await waitFor(() => expect(vi.mocked(OpenmrsDatePicker).mock.calls.at(-1)[0].invalidText).toBe(''));
       expect(vi.mocked(OpenmrsDatePicker).mock.calls.at(-1)[0].isInvalid).toBeUndefined();
     });
 

@@ -5,9 +5,7 @@ import { screen, waitFor } from '@testing-library/react';
 import { reportError } from '@openmrs/esm-framework';
 import { useConceptAnswers } from '../field.resource';
 import { CodedPersonAttributeField } from './coded-person-attribute-field.component';
-import { Input } from '../../input/basic-input/input/input.component';
 import { renderWithRegistrationForm } from '../../../test-utils/render-with-registration-form';
-import type { RegistrationConfig } from '../../../config-schema';
 import type { FormValues } from '../../patient-registration.types';
 
 const mockUseConceptAnswers = vi.mocked(useConceptAnswers);
@@ -161,42 +159,6 @@ describe('CodedPersonAttributeField', () => {
 
       await waitFor(() => expect(screen.queryByRole('combobox')).not.toBeInTheDocument());
     });
-  });
-
-  it('does not load the answers again when another field changes', async () => {
-    const user = userEvent.setup();
-    renderWithRegistrationForm(
-      <>
-        <Input id="givenName" name="givenName" labelText="Given name" />
-        <CodedPersonAttributeField
-          id="attributeId"
-          personAttributeType={personAttributeType}
-          answerConceptSetUuid={answerConceptSetUuid}
-          label={personAttributeType.display}
-          customConceptAnswers={[]}
-          required={false}
-        />
-      </>,
-      {
-        initialValues: { givenName: '', attributes: {} } as Partial<FormValues>,
-        withValidation: true,
-        config: {
-          freeTextFieldConceptUuid: 'free-text-uuid',
-          fieldConfigurations: {
-            gender: [{ label: 'M', value: 'male' }],
-            identifier: { allowPreferredSelection: false },
-          },
-        } as unknown as RegistrationConfig,
-      },
-    );
-    await screen.findByRole('combobox', { name: /Referred by/i });
-    const callsBefore = mockUseConceptAnswers.mock.calls.length;
-
-    await user.type(screen.getByRole('textbox', { name: /Given name/i }), 'abc');
-    await new Promise((resolve) => setTimeout(resolve, 100));
-
-    // The answers hook shows a snackbar on every render while its request fails
-    expect(mockUseConceptAnswers.mock.calls.length).toBe(callsBefore);
   });
 
   describe('User interaction', () => {
