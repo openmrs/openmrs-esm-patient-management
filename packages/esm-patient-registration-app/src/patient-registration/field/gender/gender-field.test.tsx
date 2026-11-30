@@ -22,6 +22,16 @@ const TouchGenderButton: React.FC = () => {
   );
 };
 
+/** Changes `givenName` on click, which validates the whole form. */
+const ChangeOtherFieldButton: React.FC = () => {
+  const { setFieldValue } = useFormHelpers();
+  return (
+    <button type="button" onClick={() => setFieldValue('givenName', 'John')}>
+      Change another field
+    </button>
+  );
+};
+
 /**
  * Helper to render GenderField in a registration form for state-dependent tests.
  */
@@ -236,9 +246,12 @@ describe('GenderField', () => {
         <>
           <GenderField />
           <TouchGenderButton />
+          <ChangeOtherFieldButton />
         </>,
         { initialValues: { gender: '' }, withValidation: true },
       );
+
+      await user.click(screen.getByRole('button', { name: 'Change another field' }));
 
       expect(screen.queryByText('Gender is required')).not.toBeInTheDocument();
 

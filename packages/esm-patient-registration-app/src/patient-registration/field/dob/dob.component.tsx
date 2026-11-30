@@ -1,9 +1,9 @@
 import React, { useCallback } from 'react';
-import { useWatch } from 'react-hook-form';
+import { useController, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { ContentSwitcher, Layer, Switch, TextInput } from '@carbon/react';
 import { OpenmrsDatePicker, useConfig } from '@openmrs/esm-framework';
-import { useRegistrationField } from '../../form-adapter';
+import { useFieldHandlers } from '../../form-adapter';
 import { usePatientRegistrationContext } from '../../patient-registration-context';
 import type { FormValues } from '../../patient-registration.types';
 import type { RegistrationConfig } from '../../../config-schema';
@@ -29,17 +29,24 @@ export const DobField: React.FC = () => {
   } = useConfig<RegistrationConfig>();
   const allowEstimatedBirthDate = dateOfBirth?.allowEstimatedDateOfBirth;
   const dobUnknown = useWatch<FormValues, 'birthdateEstimated'>({ name: 'birthdateEstimated' });
-  const { field: birthdate, error: birthdateError, touched: birthdateTouched } = useRegistrationField('birthdate');
   const {
-    field: yearsEstimated,
-    error: yearsEstimatedError,
-    touched: yearsEstimatedTouched,
-  } = useRegistrationField('yearsEstimated');
+    field: { value: birthdateValue },
+    fieldState: { error: birthdateError, isTouched: birthdateTouched },
+  } = useController<FormValues, 'birthdate'>({ name: 'birthdate' });
   const {
-    field: monthsEstimated,
-    error: monthsEstimatedError,
-    touched: monthsEstimatedTouched,
-  } = useRegistrationField('monthsEstimated');
+    field: { value: yearsEstimatedValue },
+    fieldState: { error: yearsEstimatedError, isTouched: yearsEstimatedTouched },
+  } = useController<FormValues, 'yearsEstimated'>({ name: 'yearsEstimated' });
+  const {
+    field: { value: monthsEstimatedValue },
+    fieldState: { error: monthsEstimatedError, isTouched: monthsEstimatedTouched },
+  } = useController<FormValues, 'monthsEstimated'>({ name: 'monthsEstimated' });
+  const yearsEstimated = { name: 'yearsEstimated', value: yearsEstimatedValue, ...useFieldHandlers('yearsEstimated') };
+  const monthsEstimated = {
+    name: 'monthsEstimated',
+    value: monthsEstimatedValue,
+    ...useFieldHandlers('monthsEstimated'),
+  };
   const { setFieldValue, setFieldTouched } = usePatientRegistrationContext();
   const today = new Date();
 
@@ -93,14 +100,14 @@ export const DobField: React.FC = () => {
             <OpenmrsDatePicker
               id="birthdate"
               data-testid="birthdate"
-              {...birthdate}
+              name="birthdate"
               onChange={onDateChange}
               onBlur={() => setFieldTouched('birthdate', true, false)}
               maxDate={today}
               labelText={t('dateOfBirthLabelText', 'Date of birth')}
               isInvalid={!!(birthdateTouched && birthdateError)}
-              invalidText={t(birthdateError)}
-              value={birthdate.value}
+              invalidText={t(birthdateError?.message)}
+              value={birthdateValue}
             />
           </div>
         ) : (
@@ -112,7 +119,7 @@ export const DobField: React.FC = () => {
                 name={yearsEstimated.name}
                 labelText={t('estimatedAgeInYearsLabelText', 'Estimated age in years')}
                 invalid={!!(yearsEstimatedTouched && yearsEstimatedError)}
-                invalidText={yearsEstimatedError && t(yearsEstimatedError)}
+                invalidText={yearsEstimatedError && t(yearsEstimatedError.message)}
                 value={yearsEstimated.value}
                 min={0}
                 required
@@ -131,7 +138,7 @@ export const DobField: React.FC = () => {
                 name={monthsEstimated.name}
                 labelText={t('estimatedAgeInMonthsLabelText', 'Estimated age in months')}
                 invalid={!!(monthsEstimatedTouched && monthsEstimatedError)}
-                invalidText={monthsEstimatedError && t(monthsEstimatedError)}
+                invalidText={monthsEstimatedError && t(monthsEstimatedError.message)}
                 value={monthsEstimated.value}
                 min={0}
                 {...monthsEstimated}

@@ -10,8 +10,8 @@ import { keepUnchangedObjects } from './form-values-utils';
  * and `useRevalidateOnChange` validates the whole form after every change, as Formik's validateOnChange and
  * validateOnBlur did.
  *
- * It also holds the helpers that fields reading React Hook Form directly use: `useRegistrationField` (field state
- * with Formik's change and blur handlers), `useFormHelpers` and `useRevalidateOnChange`. The Formik-shaped parts
+ * It also holds the helpers that fields reading React Hook Form directly use: `useFieldHandlers` (Formik's change
+ * and blur handlers), `useFormHelpers` and `useRevalidateOnChange`. The Formik-shaped parts
  * (`useField`, `Field` and `useFormikContext`) go when no field uses them.
  */
 
@@ -154,26 +154,6 @@ export function useFieldHandlers(name: string): Pick<FieldInputProps, 'onChange'
   );
 
   return useMemo(() => ({ onChange, onBlur }), [onChange, onBlur]);
-}
-
-/**
- * The state of the field `name` read from React Hook Form, with Formik's change and blur handlers. The field is not
- * registered: a registered field shows its value from mount once its value becomes undefined, and writes that value
- * back into the form after a reset.
- */
-export function useRegistrationField<V = any>(
-  name: string,
-): { field: FieldInputProps<V>; error?: string; touched: boolean } {
-  const path = name as FieldPath<FormValues>;
-  const value = useWatch<FormValues>({ name: path }) as V;
-  const { errors, touchedFields } = useFormState<FormValues>({ name: path });
-  const handlers = useFieldHandlers(name);
-
-  return {
-    field: { name, value, ...handlers },
-    error: getMessage(get(errors, name)),
-    touched: !!get(touchedFields, name),
-  };
 }
 
 export function useField<V = any>(name: string): [FieldInputProps<V>, FieldMetaProps<V>, FieldHelperProps<V>] {

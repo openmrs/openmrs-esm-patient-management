@@ -1,7 +1,9 @@
 import React from 'react';
+import { type FieldPath, useController } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { Layer, Select, SelectItem } from '@carbon/react';
-import { useRegistrationField } from '../../../form-adapter';
+import { useFieldHandlers } from '../../../form-adapter';
+import type { FormValues } from '../../../patient-registration.types';
 
 interface SelectInputProps {
   name: string;
@@ -11,7 +13,10 @@ interface SelectInputProps {
 }
 
 export const SelectInput: React.FC<SelectInputProps> = ({ name, options, label, required }) => {
-  const { field } = useRegistrationField<string | undefined>(name);
+  const {
+    field: { value },
+  } = useController<FormValues>({ name: name as FieldPath<FormValues> });
+  const { onChange, onBlur } = useFieldHandlers(name);
   const { t } = useTranslation();
   const selectOptions = [
     <SelectItem disabled hidden text={`Select ${label}`} key="" value="" />,
@@ -23,7 +28,13 @@ export const SelectInput: React.FC<SelectInputProps> = ({ name, options, label, 
   return (
     <div style={{ marginBottom: '1rem' }}>
       <Layer>
-        <Select id="identifier" {...field} labelText={labelText}>
+        <Select
+          id="identifier"
+          name={name}
+          value={value as string | undefined}
+          onChange={onChange}
+          onBlur={onBlur}
+          labelText={labelText}>
           {selectOptions}
         </Select>
       </Layer>

@@ -1,7 +1,9 @@
 import React, { useMemo } from 'react';
+import { type FieldPath, useController } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { Layer, TextInput } from '@carbon/react';
-import { useRegistrationField } from '../../../form-adapter';
+import { useFieldHandlers } from '../../../form-adapter';
+import type { FormValues } from '../../../patient-registration.types';
 
 export type TextInputProps = React.ComponentProps<typeof TextInput>;
 
@@ -12,7 +14,11 @@ interface InputProps extends TextInputProps {
 }
 
 export const Input: React.FC<InputProps> = ({ checkWarning, hideOptionalLabel, ...props }) => {
-  const { field, error, touched } = useRegistrationField(props.name);
+  const {
+    field: { value: fieldValue },
+    fieldState: { error, isTouched },
+  } = useController<FormValues>({ name: props.name as FieldPath<FormValues> });
+  const { onChange, onBlur } = useFieldHandlers(props.name);
   const { t } = useTranslation();
 
   /*
@@ -35,8 +41,8 @@ export const Input: React.FC<InputProps> = ({ checkWarning, hideOptionalLabel, .
     t('nonCodedCauseOfDeathRequiredWhenSelected', 'Non-coded cause of death is required')
   */
 
-  const value = field.value || '';
-  const invalidText = error || '';
+  const value = (fieldValue as any) || '';
+  const invalidText = error?.message || '';
   const warnText = useMemo(() => {
     if (!invalidText && typeof checkWarning === 'function') {
       const warning = checkWarning(value);
@@ -54,9 +60,11 @@ export const Input: React.FC<InputProps> = ({ checkWarning, hideOptionalLabel, .
       <Layer>
         <TextInput
           {...props}
-          {...field}
+          name={props.name}
+          onChange={onChange}
+          onBlur={onBlur}
           labelText={labelText}
-          invalid={!!(touched && error)}
+          invalid={!!(isTouched && error)}
           invalidText={invalidText}
           warn={!!warnText}
           warnText={warnText}

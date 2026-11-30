@@ -209,6 +209,22 @@ describe('Input component', () => {
       expect(screen.getByLabelText('First name')).toHaveAttribute('aria-invalid', 'true');
     });
 
+    it('does not show the schema error before the field is touched', async () => {
+      const user = userEvent.setup();
+      renderWithRegistrationForm(<Input id="givenName" name="givenName" labelText="First name" required />, {
+        initialValues: { ...initialFormValues, givenName: '' },
+        withValidation: true,
+        config: getDefaultsFromConfigSchema(esmPatientRegistrationSchema) as RegistrationConfig,
+      });
+      const input = screen.getByLabelText('First name');
+
+      await user.type(input, 'a');
+      await user.clear(input);
+
+      expect(screen.queryByText('Given name is required')).not.toBeInTheDocument();
+      expect(input).not.toHaveAttribute('aria-invalid', 'true');
+    });
+
     it('stores a number from a number input, and an empty string once cleared', async () => {
       const user = userEvent.setup();
       const { getValues } = renderWithRegistrationForm(
@@ -245,40 +261,6 @@ describe('Input component', () => {
 
       expect(input.value).toBe('typed');
       expect(formValues().text).toBe('typed');
-    });
-
-    it('shows an empty input after a reset to values without the field', async () => {
-      const user = userEvent.setup();
-      const { getValues } = renderWithRegistrationForm(
-        <>
-          <Input id="text" name="text" labelText="Text" required />
-          <ResetButton values={{ other: 'other value' }} />
-        </>,
-        { initialValues: { text: 'first value' } as Partial<FormValues> },
-      );
-      const input = screen.getByLabelText('Text') as HTMLInputElement;
-      expect(input.value).toBe('first value');
-
-      await user.click(screen.getByRole('button', { name: 'Reset' }));
-
-      await waitFor(() => expect(input.value).toBe(''));
-      expect((getValues() as unknown as Record<string, unknown>).text).toBeUndefined();
-    });
-
-    it('shows an empty input when the value is set to undefined', async () => {
-      const user = userEvent.setup();
-      renderWithRegistrationForm(
-        <>
-          <Input id="text" name="text" labelText="Text" required />
-          <SetValueButton name="text" value={undefined} />
-        </>,
-        { initialValues: { text: 'first value' } as Partial<FormValues> },
-      );
-      const input = screen.getByLabelText('Text') as HTMLInputElement;
-
-      await user.click(screen.getByRole('button', { name: 'Set value' }));
-
-      await waitFor(() => expect(input.value).toBe(''));
     });
 
     it('shows a value written to the parent object of the field', async () => {

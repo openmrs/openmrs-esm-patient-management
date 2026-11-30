@@ -1,9 +1,10 @@
 import React from 'react';
+import { useController } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { RadioButton, RadioButtonGroup } from '@carbon/react';
 import { useConfig } from '@openmrs/esm-framework';
-import { useRegistrationField } from '../../form-adapter';
 import { usePatientRegistrationContext } from '../../patient-registration-context';
+import type { FormValues } from '../../patient-registration.types';
 import type { RegistrationConfig } from '../../../config-schema';
 import styles from '../field.scss';
 
@@ -11,7 +12,10 @@ export const GenderField: React.FC = () => {
   const { t } = useTranslation();
   const { fieldConfigurations } = useConfig<RegistrationConfig>();
   const { setFieldValue, setFieldTouched } = usePatientRegistrationContext();
-  const { field, error, touched } = useRegistrationField<string>('gender');
+  const {
+    field: { value },
+    fieldState: { error, isTouched },
+  } = useController<FormValues, 'gender'>({ name: 'gender' });
   const fieldConfigs = fieldConfigurations?.gender;
 
   const setGender = (gender: string) => {
@@ -35,7 +39,7 @@ export const GenderField: React.FC = () => {
           legendText={t('genderLabelText', 'Sex')}
           orientation="vertical"
           onChange={setGender}
-          valueSelected={field.value}>
+          valueSelected={value}>
           {fieldConfigs.map((option) => (
             <RadioButton
               id={`gender-option-${option.value}`}
@@ -45,7 +49,7 @@ export const GenderField: React.FC = () => {
             />
           ))}
         </RadioButtonGroup>
-        {touched && error && <div className={styles.radioFieldError}>{t(error, 'Gender is required')}</div>}
+        {isTouched && error && <div className={styles.radioFieldError}>{t(error.message, 'Gender is required')}</div>}
       </div>
     </div>
   );
