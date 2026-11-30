@@ -1,11 +1,12 @@
 import React from 'react';
 import classNames from 'classnames';
 import dayjs from 'dayjs';
+import { type FieldPath, useController } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { Layer } from '@carbon/react';
 import { OpenmrsDatePicker } from '@openmrs/esm-framework';
-import { useFormHelpers, useRegistrationField } from '../../form-adapter';
-import type { PersonAttributeTypeResponse } from '../../patient-registration.types';
+import { useFormHelpers } from '../../form-adapter';
+import type { FormValues, PersonAttributeTypeResponse } from '../../patient-registration.types';
 import styles from './../field.scss';
 
 export interface DatePersonAttributeFieldProps {
@@ -29,8 +30,8 @@ export function DatePersonAttributeField({
   const fieldName = `attributes.${personAttributeType.uuid}`;
   const {
     field: { value },
-    error,
-  } = useRegistrationField<string>(fieldName);
+    fieldState: { error },
+  } = useController<FormValues>({ name: fieldName as FieldPath<FormValues> });
   const { setFieldValue, setFieldTouched } = useFormHelpers();
   const futureDatesAllowed = allowFutureDates ?? true;
   const pastDatesAllowed = allowPastDates ?? true;
@@ -42,13 +43,13 @@ export function DatePersonAttributeField({
           id={id}
           isRequired={required}
           labelText={label ?? personAttributeType?.display}
-          value={value ? dayjs(value).toDate() : null}
+          value={value ? dayjs(value as string).toDate() : null}
           onChange={(date: Date) => {
             // Date attributes are saved in the YYYY-MM-DD format
             setFieldValue(fieldName, date ? dayjs(date).format('YYYY-MM-DD') : '');
             setFieldTouched(fieldName, true, false);
           }}
-          invalidText={t(error)}
+          invalidText={t(error?.message)}
           minDate={!pastDatesAllowed ? new Date() : undefined}
           maxDate={!futureDatesAllowed ? new Date() : undefined}
         />

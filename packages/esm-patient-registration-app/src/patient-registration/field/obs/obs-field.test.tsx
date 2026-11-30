@@ -442,6 +442,18 @@ describe('ObsField', () => {
       expect(props.isInvalid).toBeUndefined();
     });
 
+    it('shows an empty date after a saved date is cleared', async () => {
+      const date = new Date(2021, 5, 1);
+      const { getValues } = renderObsFieldInForm(dateFieldDef, {
+        obs: { 'vaccination-date-uuid': date } as unknown as FormValues['obs'],
+      });
+
+      act(() => vi.mocked(OpenmrsDatePicker).mock.lastCall[0].onChange(undefined));
+
+      await waitFor(() => expect(getValues().obs['vaccination-date-uuid']).toBeUndefined());
+      expect(vi.mocked(OpenmrsDatePicker).mock.lastCall[0].value).toBeUndefined();
+    });
+
     it("touches the blurred element's name, else its id, through the date picker's onBlur", async () => {
       const { getTouched } = renderObsFieldInForm(dateFieldDef);
 

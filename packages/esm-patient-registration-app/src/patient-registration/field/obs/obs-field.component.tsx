@@ -1,10 +1,11 @@
 import React, { useMemo } from 'react';
 import classNames from 'classnames';
-import { useWatch } from 'react-hook-form';
+import { get } from 'lodash-es';
+import { useFormState, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { InlineNotification, Layer, Select, SelectItem } from '@carbon/react';
 import { OpenmrsDatePicker, useConfig } from '@openmrs/esm-framework';
-import { useFieldHandlers, useFormHelpers, useRegistrationField } from '../../form-adapter';
+import { useFieldHandlers, useFormHelpers } from '../../form-adapter';
 import { Input } from '../../input/basic-input/input/input.component';
 import { useConcept, useConceptAnswers } from '../field.resource';
 import { usePatternRule } from '../../validation/pattern-rules';
@@ -139,7 +140,12 @@ interface DateObsFieldProps {
 function DateObsField({ concept, label, required, allowPastDates, allowFutureDates }: DateObsFieldProps) {
   const { t } = useTranslation();
   const fieldName = `obs.${concept.uuid}`;
-  const { field, error } = useRegistrationField<Date>(fieldName);
+  // Not `useController`: a cleared picker writes `undefined`, and `useController` would then show the date the field
+  // had when it mounted, such as a saved date in edit mode.
+  const value = useWatch<FormValues>({ name: fieldName as FieldPath<FormValues> });
+  const { errors } = useFormState<FormValues>({ name: fieldName as FieldPath<FormValues> });
+  const error = get(errors, fieldName);
+  const { onBlur } = useFieldHandlers(fieldName);
   const { setFieldValue } = useFormHelpers();
   const futureDatesAllowed = allowFutureDates ?? true;
   const pastDatesAllowed = allowPastDates ?? true;
@@ -153,13 +159,13 @@ function DateObsField({ concept, label, required, allowPastDates, allowFutureDat
       <div className={styles.dobField}>
         <OpenmrsDatePicker
           id={fieldName}
-          name={field.name}
-          onBlur={field.onBlur}
+          name={fieldName}
+          onBlur={onBlur}
           isRequired={required}
           onChange={onDateChange}
           labelText={label ?? concept.display}
-          invalidText={t(error)}
-          value={field.value}
+          invalidText={t(error?.message)}
+          value={value as Date}
           minDate={!pastDatesAllowed ? new Date() : undefined}
           maxDate={!futureDatesAllowed ? new Date() : undefined}
         />
@@ -179,7 +185,7 @@ interface CodedObsFieldProps {
 function CodedObsField({ concept, answerConceptSetUuid, label, required, customConceptAnswers }: CodedObsFieldProps) {
   const { t } = useTranslation();
   const fieldName = `obs.${concept.uuid}`;
-  // Not `useRegistrationField`: its error subscription would re-render this component, which also loads the answers,
+  // Not `useController`: its error subscription would re-render this component, which also loads the answers,
   // on every validation of the form.
   const value = useWatch<FormValues>({ name: fieldName as FieldPath<FormValues> }) as string;
   const handlers = useFieldHandlers(fieldName);

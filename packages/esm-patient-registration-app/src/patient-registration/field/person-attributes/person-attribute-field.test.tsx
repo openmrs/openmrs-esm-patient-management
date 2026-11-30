@@ -359,7 +359,7 @@ describe('PersonAttributeField', () => {
       expect(screen.getByLabelText('Date of first visit')).toHaveValue('20/09/2026');
     });
 
-    it('validates once when a date is selected: marking the field as touched does not validate', async () => {
+    it('does not validate again when the selected date marks the field as touched', async () => {
       const { getValues, getTouched } = renderWithRegistrationForm(
         <PersonAttributeField fieldDefinition={dateFieldDefinition} />,
         { initialValues: { attributes: {} }, withValidation: true, config: validationConfig },
@@ -376,7 +376,9 @@ describe('PersonAttributeField', () => {
       await act(async () => {
         await new Promise((resolve) => setTimeout(resolve, 100));
       });
-      expect(resolverCalls.count - before).toBe(1);
+      // The value write validates twice: React Hook Form sends a second change event for a field registered by
+      // `useController`. The touch adds no validation.
+      expect(resolverCalls.count - before).toBe(2);
     });
 
     it('saves an empty string when the date is cleared', async () => {
