@@ -130,10 +130,11 @@ describe('Address fields: one validation per change', () => {
   it('validates once when a character is typed in a hierarchy level that has dependent values', async () => {
     useAddressConfig(true);
     const user = userEvent.setup();
-    renderAddress({ country: 'Kenya', stateProvince: 'Nairobi', cityVillage: 'Westlands' });
+    const { getValues } = renderAddress({ country: 'Kenya', stateProvince: 'Nairobi', cityVillage: 'Westlands' });
     const country = await screen.findByLabelText('Country (optional)');
 
     await expectValidations(() => user.type(country, 'n'), 1);
+    expect(getValues().address).toEqual({ country: 'Kenyan', stateProvince: '', cityVillage: '' });
   });
 
   it('validates once when a hierarchy entry that clears the dependent levels is picked', async () => {
