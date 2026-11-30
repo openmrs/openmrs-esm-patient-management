@@ -110,7 +110,7 @@ export function useAddressEntries(fetchResults, searchString) {
 export function useAddressEntryFetchConfig(addressField: string) {
   const { orderedFields, isLoadingFieldOrder } = useOrderedAddressHierarchyLevels();
   const { setFieldValue } = useFormHelpers();
-  const addressValues = useWatch<FormValues>({ name: 'address' });
+  const addressValues = useWatch<FormValues, 'address'>({ name: 'address' });
 
   const index = useMemo(
     () => (!isLoadingFieldOrder ? (orderedFields?.findIndex((field) => field === addressField) ?? -1) : -1),
