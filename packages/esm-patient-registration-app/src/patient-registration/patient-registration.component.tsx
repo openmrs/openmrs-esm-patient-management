@@ -1,11 +1,11 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import classNames from 'classnames';
 import { Button, InlineLoading, Link } from '@carbon/react';
 import { XAxis } from '@carbon/react/icons';
 import { useLocation, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { FormProvider, type FieldPath, useForm, useFormContext, useFormState } from 'react-hook-form';
-import { isEqual } from 'lodash-es';
+import { cloneDeep, isEqual, set } from 'lodash-es';
 import {
   createErrorHandler,
   interpolateUrl,
@@ -126,7 +126,7 @@ const PatientRegistrationFormContent: React.FC<PatientRegistrationFormContentPro
   const config = useConfig<RegistrationConfig>();
   const { control, getValues, setValue, trigger, handleSubmit, reset } = useFormContext<FormValues>();
   const values = useStableFormValues();
-  const { touchedFields, isSubmitting } = useFormState({ control });
+  const { isSubmitting } = useFormState({ control });
   const revalidation = useRevalidateOnChange();
   const { setFieldValue, setFieldTouched } = useFormHelpers();
 
@@ -134,6 +134,21 @@ const PatientRegistrationFormContent: React.FC<PatientRegistrationFormContentPro
 
   const [target, setTarget] = useState<undefined | string>();
   const [capturePhotoProps, setCapturePhotoProps] = useState<CapturePhotoProps | null>(null);
+
+  // Tracks the form's baseline values (including mount-time defaults applied by child sections)
+  // so BeforeSavePrompt only arms when the user actually changes data, not on focus/blur alone.
+  const baselineValuesRef = useRef<FormValues | null>(null);
+  const previousInitialValuesRef = useRef<FormValues | null>(null);
+  if (baselineValuesRef.current === null || !isEqual(previousInitialValuesRef.current, initialFormValues)) {
+    previousInitialValuesRef.current = initialFormValues;
+    baselineValuesRef.current = cloneDeep(initialFormValues);
+  }
+
+  const recordInitialFieldValue = useCallback((field: string, value: unknown) => {
+    if (baselineValuesRef.current) {
+      set(baselineValuesRef.current, field, cloneDeep(value));
+    }
+  }, []);
 
   const location = currentSession?.sessionLocation?.uuid;
   const inEditMode = isLoadingPatientToEdit ? undefined : !!(uuidOfPatientToEdit && patientToEdit);
@@ -282,11 +297,19 @@ const PatientRegistrationFormContent: React.FC<PatientRegistrationFormContentPro
     currentPhoto: photo?.imageSrc,
     initialFormValues,
     setInitialFormValues,
+    recordInitialFieldValue,
   };
 
   return (
     <form className={styles.form} onSubmit={onSubmit}>
-      <BeforeSavePrompt when={Object.keys(touchedFields).length > 0} redirect={target} />
+      <BeforeSavePrompt
+        // React Hook Form stores `undefined` for a field touched without a value, so compare without those keys.
+        when={
+          !isEqual(removeUndefinedLeaves(baselineValuesRef.current), removeUndefinedLeaves(values)) ||
+          Boolean(capturePhotoProps)
+        }
+        redirect={target}
+      />
       <div className={styles.formContainer}>
         {/* Navigation Sidebar */}
         <div className={styles.stickyColumn}>
