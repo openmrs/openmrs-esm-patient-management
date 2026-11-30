@@ -142,6 +142,15 @@ describe('DateAndTimeOfDeathField', () => {
       expect(await screen.findByText('Death date is required')).toBeInTheDocument();
     });
 
+    it('shows no date after a date set at mount is cleared', async () => {
+      const { getValues } = renderWithOutsideButtons({ isDead: true, deathDate: new Date(2020, 0, 15) });
+
+      act(() => vi.mocked(OpenmrsDatePicker).mock.lastCall[0].onChange(null));
+
+      await waitFor(() => expect(vi.mocked(OpenmrsDatePicker).mock.lastCall[0].value).toBeUndefined());
+      expect(getValues().deathDate).toBeUndefined();
+    });
+
     it('passes the field name, value and blur handler, and isDead as isRequired, to the date picker', async () => {
       const user = userEvent.setup();
       const deathDate = new Date(2020, 0, 15);

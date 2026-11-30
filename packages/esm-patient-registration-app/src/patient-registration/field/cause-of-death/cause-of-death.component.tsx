@@ -1,10 +1,12 @@
 import React, { useMemo } from 'react';
 import classNames from 'classnames';
+import { useController } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { InlineNotification, Layer, Select, SelectItem, SelectSkeleton, TextInput } from '@carbon/react';
 import { useConfig } from '@openmrs/esm-framework';
-import { useRegistrationField } from '../../form-adapter';
+import { useFieldHandlers } from '../../form-adapter';
 import { useConceptAnswers } from '../field.resource';
+import type { FormValues } from '../../patient-registration.types';
 import type { RegistrationConfig } from '../../../config-schema';
 import styles from '../field.scss';
 
@@ -12,15 +14,19 @@ export const CauseOfDeathField: React.FC = () => {
   const { t } = useTranslation();
   const { fieldConfigurations, freeTextFieldConceptUuid } = useConfig<RegistrationConfig>();
   const {
-    field: deathCauseField,
-    error: deathCauseError,
-    touched: deathCauseTouched,
-  } = useRegistrationField<string>('deathCause');
+    field: { value: deathCause },
+    fieldState: { error: deathCauseError, isTouched: deathCauseTouched },
+  } = useController<FormValues, 'deathCause'>({ name: 'deathCause' });
   const {
-    field: nonCodedCauseOfDeathField,
-    error: nonCodedCauseOfDeathError,
-    touched: nonCodedCauseOfDeathTouched,
-  } = useRegistrationField<string>('nonCodedCauseOfDeath');
+    field: { value: nonCodedCauseOfDeath },
+    fieldState: { error: nonCodedCauseOfDeathError, isTouched: nonCodedCauseOfDeathTouched },
+  } = useController<FormValues, 'nonCodedCauseOfDeath'>({ name: 'nonCodedCauseOfDeath' });
+  const deathCauseField = { name: 'deathCause', value: deathCause, ...useFieldHandlers('deathCause') };
+  const nonCodedCauseOfDeathField = {
+    name: 'nonCodedCauseOfDeath',
+    value: nonCodedCauseOfDeath,
+    ...useFieldHandlers('nonCodedCauseOfDeath'),
+  };
 
   const conceptUuid = fieldConfigurations?.causeOfDeath?.conceptUuid;
   const required = fieldConfigurations?.causeOfDeath?.required;
@@ -75,7 +81,7 @@ export const CauseOfDeathField: React.FC = () => {
               ))}
             </Select>
           </Layer>
-          {deathCauseField.value === freeTextFieldConceptUuid && (
+          {deathCause === freeTextFieldConceptUuid && (
             <div className={styles.nonCodedCauseOfDeath}>
               <Layer>
                 <TextInput
