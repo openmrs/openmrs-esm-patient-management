@@ -77,8 +77,7 @@ export const CauseOfDeathField: React.FC = () => {
               {...deathCauseField}
               id="deathCause"
               invalid={!!(deathCauseError && deathCauseTouched)}
-              // Kept as before: no message shows here, because the Formik code read `.message` of a string error.
-              invalidText={undefined}
+              invalidText={deathCauseError?.message}
               labelText={t('causeOfDeathInputLabel', 'Cause of death')}
               name="deathCause"
               required={required}>
@@ -95,8 +94,7 @@ export const CauseOfDeathField: React.FC = () => {
                   {...nonCodedCauseOfDeathField}
                   id="nonCodedCauseOfDeath"
                   invalid={!!(nonCodedCauseOfDeathError && nonCodedCauseOfDeathTouched)}
-                  // Kept as before: no message shows here, because the Formik code read `.message` of a string error.
-                  invalidText={undefined}
+                  invalidText={nonCodedCauseOfDeathError?.message}
                   labelText={t('nonCodedCauseOfDeath', 'Non-coded cause of death')}
                   placeholder={t('enterNonCodedCauseOfDeath', 'Enter non-coded cause of death')}
                 />

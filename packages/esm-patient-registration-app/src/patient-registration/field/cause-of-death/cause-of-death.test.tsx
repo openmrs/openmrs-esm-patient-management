@@ -256,7 +256,7 @@ describe('CauseOfDeathField', () => {
   });
 
   describe('Form state', () => {
-    it('marks an empty required cause invalid once touched, without showing the message', async () => {
+    it('shows the required error of an empty cause once touched', async () => {
       const user = userEvent.setup();
       renderWithValidation({ isDead: true });
 
@@ -267,15 +267,15 @@ describe('CauseOfDeathField', () => {
         expect(screen.getByRole('status', { name: 'Fields with errors' })).toHaveTextContent('deathCause'),
       );
       expect(select).not.toHaveAttribute('aria-invalid');
+      expect(screen.queryByText('Cause of death is required')).not.toBeInTheDocument();
 
       await user.click(screen.getByRole('button', { name: 'Touch cause' }));
 
       await waitFor(() => expect(select).toHaveAttribute('aria-invalid', 'true'));
-      // Kept as before: no message shows here, because the Formik code read `.message` of a string error.
-      expect(screen.queryByText('Cause of death is required')).not.toBeInTheDocument();
+      expect(screen.getByText('Cause of death is required')).toBeInTheDocument();
     });
 
-    it('marks an empty required non-coded cause invalid once touched, without showing the message', async () => {
+    it('shows the required error of an empty non-coded cause once touched', async () => {
       const user = userEvent.setup();
       renderWithValidation({ isDead: true, deathCause: 'other-uuid' });
 
@@ -285,11 +285,12 @@ describe('CauseOfDeathField', () => {
         expect(screen.getByRole('status', { name: 'Fields with errors' })).toHaveTextContent('nonCodedCauseOfDeath'),
       );
       expect(textInput).not.toHaveAttribute('aria-invalid');
+      expect(screen.queryByText('Non-coded cause of death is required')).not.toBeInTheDocument();
 
       await user.click(screen.getByRole('button', { name: 'Touch non-coded cause' }));
 
       await waitFor(() => expect(textInput).toHaveAttribute('aria-invalid', 'true'));
-      expect(screen.queryByText('Non-coded cause of death is required')).not.toBeInTheDocument();
+      expect(screen.getByText('Non-coded cause of death is required')).toBeInTheDocument();
     });
 
     it('touches deathCause on blur', async () => {
