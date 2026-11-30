@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { SWRConfig } from 'swr';
+import { useFormContext } from 'react-hook-form';
 import { getDefaultsFromConfigSchema, openmrsFetch, useConfig } from '@openmrs/esm-framework';
 import { mockSession } from '__mocks__';
 import { type RegistrationConfig, esmPatientRegistrationSchema } from '../../../config-schema';
@@ -289,5 +290,30 @@ describe('Address hierarchy: clearing dependent fields', () => {
     expect(mockOpenmrsFetch.mock.calls.length).toBe(fetchesBefore);
     expect(consoleError.mock.calls.length).toBe(errorsBefore);
     consoleError.mockRestore();
+  });
+
+  it('removes the value of a level when a reset removes it, and stores it when picked again', async () => {
+    function ResetAddress() {
+      const { reset } = useFormContext<FormValues>();
+      return <button onClick={() => reset({ address: {} } as FormValues, { keepIsValid: true })}>Reset address</button>;
+    }
+    const user = userEvent.setup();
+    const { getValues } = renderWithRegistrationForm(
+      <SWRConfig value={{ provider: () => new Map() }}>
+        <ResourcesContextProvider value={resources}>
+          <AddressComponent />
+          <ResetAddress />
+        </ResourcesContextProvider>
+      </SWRConfig>,
+      { initialValues: { address: { country: 'Kenya' } as FormValues['address'] } },
+    );
+    await screen.findByLabelText('Country (optional)');
+
+    await user.click(screen.getByRole('button', { name: 'Reset address' }));
+    await waitFor(() => expect(getValues().address).toEqual({}));
+    await user.click(screen.getByLabelText('Country (optional)'));
+    await user.click(await screen.findByText('Kenya'));
+
+    await waitFor(() => expect(getValues().address.country).toBe('Kenya'));
   });
 });

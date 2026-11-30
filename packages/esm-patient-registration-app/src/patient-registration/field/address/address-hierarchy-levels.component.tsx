@@ -1,8 +1,10 @@
 import React, { useCallback } from 'react';
+import { type FieldPath, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { useFormHelpers, useRegistrationField } from '../../form-adapter';
+import { useFieldHandlers, useFormHelpers } from '../../form-adapter';
 import ComboInput from '../../input/combo-input/combo-input.component';
 import { useAddressEntries, useAddressEntryFetchConfig } from './address-hierarchy.resource';
+import type { FormValues } from '../../patient-registration.types';
 
 interface AddressComboBoxProps {
   attribute: {
@@ -21,7 +23,10 @@ interface AddressHierarchyLevelsProps {
 const AddressComboBox: React.FC<AddressComboBoxProps> = ({ attribute }) => {
   const { t } = useTranslation();
   const fieldName = `address.${attribute.name}`;
-  const { field } = useRegistrationField<string>(fieldName);
+  // Not `useController`: it registers the field, and after a reset removes the value of a level (an edit-mode load can
+  // remove an address template default), the registered field writes its value from mount back into the form.
+  const value = useWatch<FormValues>({ name: fieldName as FieldPath<FormValues> }) as string;
+  const handlers = useFieldHandlers(fieldName);
   const { setFieldValue } = useFormHelpers();
   const { fetchEntriesForField, searchString, updateChildElements } = useAddressEntryFetchConfig(attribute.name);
   const { entries, isLoadingAddressEntries, errorFetchingAddressEntries } = useAddressEntries(
@@ -32,22 +37,22 @@ const AddressComboBox: React.FC<AddressComboBoxProps> = ({ attribute }) => {
 
   const handleInputChange = useCallback(
     (newValue) => {
-      if (field.value !== newValue) {
+      if (value !== newValue) {
         setFieldValue(fieldName, newValue);
         updateChildElements();
       }
     },
-    [field.value, fieldName, setFieldValue, updateChildElements],
+    [value, fieldName, setFieldValue, updateChildElements],
   );
 
   const handleSelection = useCallback(
     (selectedItem) => {
-      if (field.value !== selectedItem) {
+      if (value !== selectedItem) {
         setFieldValue(fieldName, selectedItem);
         updateChildElements();
       }
     },
-    [updateChildElements, field.value, fieldName, setFieldValue],
+    [updateChildElements, value, fieldName, setFieldValue],
   );
 
   return (
@@ -58,7 +63,9 @@ const AddressComboBox: React.FC<AddressComboBoxProps> = ({ attribute }) => {
       handleSelection={handleSelection}
       name={fieldName}
       fieldProps={{
-        ...field,
+        name: fieldName,
+        value,
+        ...handlers,
         id: attribute.name,
         labelText: label,
         required: attribute?.required,
