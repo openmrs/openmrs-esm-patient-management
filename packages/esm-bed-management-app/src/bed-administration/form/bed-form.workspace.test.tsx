@@ -153,6 +153,25 @@ describe('BedFormWorkspace', () => {
     expect(screen.getByDisplayValue('BED-001')).toBeInTheDocument();
   });
 
+  it('keeps changes made before the bed tags finish loading', async () => {
+    const user = userEvent.setup();
+    mockUseBedTagMappings.mockReturnValue({ bedTagMappings: [], isLoading: true, error: null });
+    const { rerender } = renderBedFormWorkspace({ bed: mockBedData });
+
+    const bedNumberInput = screen.getByLabelText(/bed number/i);
+    await user.clear(bedNumberInput);
+    await user.type(bedNumberInput, 'UPD-001');
+
+    mockUseBedTagMappings.mockReturnValue({
+      bedTagMappings: [{ uuid: 'tag-uuid-1', name: 'ICU' }] as any,
+      isLoading: false,
+      error: null,
+    });
+    rerender(<BedFormWorkspace {...createWorkspaceProps({ mutateBeds: mockMutateBeds, bed: mockBedData })} />);
+
+    expect(screen.getByLabelText(/bed number/i)).toHaveValue('UPD-001');
+  });
+
   it('calls closeWorkspace when cancel is clicked', async () => {
     const user = userEvent.setup();
     renderBedFormWorkspace();

@@ -146,7 +146,7 @@ const BedFormWorkspace: React.FC<Workspace2DefinitionProps<BedFormWorkspaceConfi
   useEffect(() => {
     if (isEditing && bedTagMappings.length > 0 && !isLoadingBedTags) {
       const updatedDefaults = getDefaultValues();
-      reset(updatedDefaults);
+      reset(updatedDefaults, { keepDirtyValues: true });
     }
   }, [bedTagMappings, getDefaultValues, isLoadingBedTags, isEditing, reset]);
 
