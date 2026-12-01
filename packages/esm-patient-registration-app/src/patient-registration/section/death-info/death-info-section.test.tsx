@@ -2,7 +2,7 @@ import React from 'react';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import { useFormState } from 'react-hook-form';
 import userEvent from '@testing-library/user-event';
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import { getDefaultsFromConfigSchema, useConfig } from '@openmrs/esm-framework';
 import { type RegistrationConfig, esmPatientRegistrationSchema } from '../../../config-schema';
 import { DeathInfoSection } from './death-info-section.component';
@@ -180,6 +180,20 @@ describe('Death info section', () => {
 
       await waitFor(() => expect(screen.queryByRole('heading', { name: /date of death/i })).not.toBeInTheDocument());
       expect(screen.getByRole('checkbox', { name: /is dead/i })).not.toBeChecked();
+    });
+  });
+
+  describe('Validation count', () => {
+    it('validates the box and its dependent fields once each when it is checked', async () => {
+      const user = userEvent.setup();
+      const resolver = vi.fn(async (values: FormValues) => ({ values, errors: {} }));
+      renderWithRegistrationForm(<DeathInfoSection fields={[]} />, { initialValues: { isDead: false }, resolver });
+
+      await user.click(screen.getByLabelText('Is dead'));
+      await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+
+      // The box, then its deps (the death fields) together.
+      expect(resolver).toHaveBeenCalledTimes(2);
     });
   });
 });

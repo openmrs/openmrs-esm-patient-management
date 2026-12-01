@@ -4,28 +4,35 @@ import { useController } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { InlineNotification, Layer, Select, SelectItem, SelectSkeleton, TextInput } from '@carbon/react';
 import { useConfig } from '@openmrs/esm-framework';
-import { useFieldHandlers } from '../../form-adapter';
+import { getChangeValue } from '../../form-adapter';
 import { useConceptAnswers } from '../field.resource';
 import type { FormValues } from '../../patient-registration.types';
 import type { RegistrationConfig } from '../../../config-schema';
+import { validationDeps } from '../../validation/validation-deps';
 import styles from '../field.scss';
 
 export const CauseOfDeathField: React.FC = () => {
   const { t } = useTranslation();
   const { fieldConfigurations, freeTextFieldConceptUuid } = useConfig<RegistrationConfig>();
   const {
-    field: { value: deathCause },
+    field: { value: deathCause, onChange: onDeathCauseChange, onBlur: onDeathCauseBlur },
     fieldState: { error: deathCauseError, isTouched: deathCauseTouched },
-  } = useController<FormValues, 'deathCause'>({ name: 'deathCause' });
+  } = useController<FormValues, 'deathCause'>({ name: 'deathCause', rules: { deps: validationDeps.deathCause } });
   const {
-    field: { value: nonCodedCauseOfDeath },
+    field: { value: nonCodedCauseOfDeath, onChange: onNonCodedCauseOfDeathChange, onBlur: onNonCodedCauseOfDeathBlur },
     fieldState: { error: nonCodedCauseOfDeathError, isTouched: nonCodedCauseOfDeathTouched },
   } = useController<FormValues, 'nonCodedCauseOfDeath'>({ name: 'nonCodedCauseOfDeath' });
-  const deathCauseField = { name: 'deathCause', value: deathCause, ...useFieldHandlers('deathCause') };
+  const deathCauseField = {
+    name: 'deathCause',
+    value: deathCause,
+    onChange: (event: React.ChangeEvent<HTMLSelectElement>) => onDeathCauseChange(getChangeValue(event)),
+    onBlur: onDeathCauseBlur,
+  };
   const nonCodedCauseOfDeathField = {
     name: 'nonCodedCauseOfDeath',
     value: nonCodedCauseOfDeath,
-    ...useFieldHandlers('nonCodedCauseOfDeath'),
+    onChange: (event: React.ChangeEvent<HTMLInputElement>) => onNonCodedCauseOfDeathChange(getChangeValue(event)),
+    onBlur: onNonCodedCauseOfDeathBlur,
   };
 
   const conceptUuid = fieldConfigurations?.causeOfDeath?.conceptUuid;

@@ -5,8 +5,9 @@ import { useController, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { Layer, SelectItem, TimePicker, TimePickerSelect } from '@carbon/react';
 import { OpenmrsDatePicker } from '@openmrs/esm-framework';
-import { useFieldHandlers, useFormHelpers } from '../../form-adapter';
+import { getChangeValue, useFieldHandlers } from '../../form-adapter';
 import type { FormValues } from '../../patient-registration.types';
+import { validationDeps } from '../../validation/validation-deps';
 import styles from '../field.scss';
 
 export const DateAndTimeOfDeathField: React.FC = () => {
@@ -25,24 +26,22 @@ export const DateAndTimeOfDeathField: React.FC = () => {
 
 function DeathDateField() {
   const isDead = useWatch<FormValues, 'isDead'>({ name: 'isDead' });
-  const { setFieldValue } = useFormHelpers();
-  // The value comes from `useWatch`: a cleared date is stored as `undefined`, and `useController` would then show the
-  // date the field had when it mounted.
-  const deathDateValue = useWatch<FormValues, 'deathDate'>({ name: 'deathDate' });
   const {
+    field: { value: deathDateValue, onChange },
     fieldState: { error, isTouched },
   } = useController<FormValues, 'deathDate'>({ name: 'deathDate' });
+  // The picker passes this to its date segments, which have no name. Formik's blur touches the blurred element's name
+  // (else its id), so a segment blur does not touch the death date and its error shows only after a submit.
   const { onBlur } = useFieldHandlers('deathDate');
   const { t } = useTranslation();
   const today = dayjs().hour(23).minute(59).second(59).toDate();
+  // A cleared date picker gives `undefined`, and `useController` keeps showing the previous date for `undefined`. So
+  // an empty death date is stored as an empty string, as the date of birth does.
   const onDateChange = useCallback(
-    (selectedDate: Date) => {
-      setFieldValue(
-        'deathDate',
-        selectedDate ? dayjs(selectedDate).hour(0).minute(0).second(0).millisecond(0).toDate() : undefined,
-      );
+    (selectedDate: Date | undefined) => {
+      onChange(selectedDate ? dayjs(selectedDate).hour(0).minute(0).second(0).millisecond(0).toDate() : '');
     },
-    [setFieldValue],
+    [onChange],
   );
 
   return (
@@ -66,17 +65,26 @@ function DeathDateField() {
 function DeathTimeField() {
   const { t } = useTranslation();
   const {
-    field: { value: deathTimeValue },
+    field: { value: deathTimeValue, onChange: onDeathTimeChange, onBlur: onDeathTimeBlur },
     fieldState: { error: deathTimeError, isTouched: deathTimeTouched },
-  } = useController<FormValues, 'deathTime'>({ name: 'deathTime' });
+  } = useController<FormValues, 'deathTime'>({ name: 'deathTime', rules: { deps: validationDeps.deathTime } });
   const {
-    field: { value: deathTimeFormatValue },
-  } = useController<FormValues, 'deathTimeFormat'>({ name: 'deathTimeFormat' });
-  const deathTimeField = { name: 'deathTime', value: deathTimeValue, ...useFieldHandlers('deathTime') };
+    field: { value: deathTimeFormatValue, onChange: onDeathTimeFormatChange, onBlur: onDeathTimeFormatBlur },
+  } = useController<FormValues, 'deathTimeFormat'>({
+    name: 'deathTimeFormat',
+    rules: { deps: validationDeps.deathTimeFormat },
+  });
+  const deathTimeField = {
+    name: 'deathTime',
+    value: deathTimeValue,
+    onChange: (event: React.ChangeEvent<HTMLInputElement>) => onDeathTimeChange(getChangeValue(event)),
+    onBlur: onDeathTimeBlur,
+  };
   const deathTimeFormatField = {
     name: 'deathTimeFormat',
     value: deathTimeFormatValue,
-    ...useFieldHandlers('deathTimeFormat'),
+    onChange: (event: React.ChangeEvent<HTMLSelectElement>) => onDeathTimeFormatChange(getChangeValue(event)),
+    onBlur: onDeathTimeFormatBlur,
   };
 
   return (

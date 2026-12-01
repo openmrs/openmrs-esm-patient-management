@@ -2,7 +2,7 @@ import React from 'react';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import { useFormState } from 'react-hook-form';
 import userEvent from '@testing-library/user-event';
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import { getDefaultsFromConfigSchema, openmrsFetch, showSnackbar, useConfig } from '@openmrs/esm-framework';
 import { type RegistrationConfig, esmPatientRegistrationSchema } from '../../../config-schema';
 import { useConceptAnswers } from '../field.resource';
@@ -342,6 +342,41 @@ describe('CauseOfDeathField', () => {
 
       expect(mockOpenmrsFetch).toHaveBeenCalledTimes(1);
       expect(mockShowSnackbar).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('Validation count', () => {
+    const mountWithResolver = (initialValues: Partial<FormValues>) => {
+      const resolver = vi.fn(async (values: FormValues) => ({ values, errors: {} }));
+      renderWithRegistrationForm(<CauseOfDeathField />, {
+        initialValues: { deathCause: '', nonCodedCauseOfDeath: '', ...initialValues },
+        resolver,
+      });
+      return resolver;
+    };
+
+    it('validates the cause and the non-coded cause once when a cause is selected', async () => {
+      const user = userEvent.setup();
+      const resolver = mountWithResolver({ isDead: true });
+
+      await user.selectOptions(screen.getByRole('combobox', { name: /cause of death/i }), 'pneumonia-uuid');
+      await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+
+      // The cause, then its deps (the non-coded cause).
+      expect(resolver).toHaveBeenCalledTimes(2);
+    });
+
+    it('validates the form once for a key press in the non-coded cause', async () => {
+      const user = userEvent.setup();
+      const resolver = mountWithResolver({ isDead: true, deathCause: 'other-uuid' });
+      const textInput = screen.getByRole('textbox', { name: /non-coded cause of death/i });
+
+      await user.click(textInput);
+      resolver.mockClear();
+      await user.keyboard('a');
+      await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+
+      expect(resolver).toHaveBeenCalledTimes(1);
     });
   });
 });
