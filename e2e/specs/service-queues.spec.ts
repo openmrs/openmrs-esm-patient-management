@@ -117,7 +117,7 @@ test.describe('Manage queues tab', () => {
     await test.step('And I fill out the queue form and submit', async () => {
       const workspace = page.locator('#omrs-workspaces-container');
       await workspace.getByLabel(/queue name/i).fill(queueName);
-      await workspace.getByLabel(/select a service type/i).selectOption('13b656d3-e141-11ee-bad2-0242ac120002');
+      await workspace.getByLabel(/select a service type/i).selectOption({ index: 1 });
       await workspace.getByLabel(/select a location/i).selectOption('44c3efb0-2583-4c80-a79e-1f756a03c0a1');
       await workspace.getByLabel(/description/i).fill('Queue created in e2e test');
 
