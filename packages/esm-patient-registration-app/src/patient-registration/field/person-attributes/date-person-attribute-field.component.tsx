@@ -29,10 +29,10 @@ export function DatePersonAttributeField({
   const { t } = useTranslation();
   const fieldName = `attributes.${personAttributeType.uuid}`;
   const {
-    field: { value },
+    field: { value, onChange },
     fieldState: { error },
   } = useController<FormValues>({ name: fieldName as FieldPath<FormValues> });
-  const { setFieldValue, setFieldTouched } = useFormHelpers();
+  const { setFieldTouched } = useFormHelpers();
   const futureDatesAllowed = allowFutureDates ?? true;
   const pastDatesAllowed = allowPastDates ?? true;
 
@@ -46,7 +46,8 @@ export function DatePersonAttributeField({
           value={value ? dayjs(value as string).toDate() : null}
           onChange={(date: Date) => {
             // Date attributes are saved in the YYYY-MM-DD format
-            setFieldValue(fieldName, date ? dayjs(date).format('YYYY-MM-DD') : '');
+            onChange(date ? dayjs(date).format('YYYY-MM-DD') : '');
+            // The write above already validates, so marking the field touched needs no second validation.
             setFieldTouched(fieldName, true, false);
           }}
           invalidText={t(error?.message)}

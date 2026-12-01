@@ -2,7 +2,7 @@ import React from 'react';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
-import { useFormContext } from 'react-hook-form';
+import { useFormContext, useFormState } from 'react-hook-form';
 import { OpenmrsDatePicker } from '@openmrs/esm-framework';
 import { usePersonAttributeType } from './person-attributes.resource';
 import { useConceptAnswers } from '../field.resource';
@@ -39,6 +39,15 @@ vi.mock('../../registration-resolver', async () => {
     },
   };
 });
+
+/** Waits for `count` validation runs in total, and checks that no other run follows. */
+async function expectValidations(count: number) {
+  await waitFor(() => expect(resolverCalls.count).toBe(count));
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  });
+  expect(resolverCalls.count).toBe(count);
+}
 
 const validationConfig = {
   freeTextFieldConceptUuid: 'free-text-uuid',
@@ -359,7 +368,7 @@ describe('PersonAttributeField', () => {
       expect(screen.getByLabelText('Date of first visit')).toHaveValue('20/09/2026');
     });
 
-    it('does not validate again when the selected date marks the field as touched', async () => {
+    it('validates the form once when a date is selected', async () => {
       const { getValues, getTouched } = renderWithRegistrationForm(
         <PersonAttributeField fieldDefinition={dateFieldDefinition} />,
         { initialValues: { attributes: {} }, withValidation: true, config: validationConfig },
@@ -376,9 +385,31 @@ describe('PersonAttributeField', () => {
       await act(async () => {
         await new Promise((resolve) => setTimeout(resolve, 100));
       });
-      // The value write validates twice: React Hook Form sends a second change event for a field registered by
-      // `useController`. The touch adds no validation.
-      expect(resolverCalls.count - before).toBe(2);
+      // The controller's write validates, and marking the field touched adds no validation.
+      expect(resolverCalls.count - before).toBe(1);
+    });
+
+    it('validates only the date attribute when a date is selected, not the whole form', async () => {
+      const ErrorsProbe = () => {
+        const { errors } = useFormState<FormValues>();
+        return <span data-testid="given-name-error" data-error={errors.givenName?.message ?? ''} />;
+      };
+      const { getValues } = renderWithRegistrationForm(
+        <>
+          <ErrorsProbe />
+          <PersonAttributeField fieldDefinition={dateFieldDefinition} />
+        </>,
+        { initialValues: { attributes: {}, givenName: '' }, withValidation: true, config: validationConfig },
+      );
+
+      fireEvent.change(screen.getByLabelText('Date of first visit'), { target: { value: '2026-09-20' } });
+
+      await waitFor(() => expect(getValues().attributes[uuid]).toBe('2026-09-20'));
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      });
+      // A whole-form validation would add the error of the empty given name
+      expect(screen.getByTestId('given-name-error')).toHaveAttribute('data-error', '');
     });
 
     it('saves an empty string when the date is cleared', async () => {
@@ -439,6 +470,67 @@ describe('PersonAttributeField', () => {
       const props = vi.mocked(OpenmrsDatePicker).mock.calls.at(-1)[0];
       expect(props.maxDate).toBeInstanceOf(Date);
       expect(props.minDate).toBeUndefined();
+    });
+  });
+
+  describe('Validation count', () => {
+    const fieldDefinition: FieldDefinition = {
+      id: 'referredby',
+      label: 'Referred by',
+      type: 'person attribute',
+      uuid: '4dd56a75-14ab-4148-8700-1f4f704dc5b0',
+      validation: { matches: '', required: false },
+      showHeading: true,
+    };
+
+    it('validates the form once for a typed character and once for a blur of a text attribute', async () => {
+      const user = userEvent.setup();
+      renderWithRegistrationForm(<PersonAttributeField fieldDefinition={fieldDefinition} />, {
+        initialValues: { attributes: {} },
+        withValidation: true,
+        config: validationConfig,
+      });
+      const input = screen.getByRole('textbox', { name: /referred by/i });
+      await user.click(input);
+      const validationsBefore = resolverCalls.count;
+
+      await user.type(input, 'a');
+      await expectValidations(validationsBefore + 1);
+
+      await user.tab();
+      await expectValidations(validationsBefore + 2);
+    });
+
+    it('validates the form once for a selected answer and once for a blur of a coded attribute', async () => {
+      const user = userEvent.setup();
+      mockUsePersonAttributeType.mockReturnValue({
+        data: { ...mockPersonAttributeType, format: 'org.openmrs.Concept' },
+        isLoading: false,
+        error: null,
+      });
+      mockUseConceptAnswers.mockReturnValue({
+        data: [
+          { uuid: '1', display: 'Option 1' },
+          { uuid: '2', display: 'Option 2' },
+        ],
+        error: null,
+        isLoading: false,
+      });
+      renderWithRegistrationForm(
+        <PersonAttributeField
+          fieldDefinition={{ ...fieldDefinition, answerConceptSetUuid: '6682d17f-0777-45e4-a39b-93f77eb3531c' }}
+        />,
+        { initialValues: { attributes: {} }, withValidation: true, config: validationConfig },
+      );
+      const select = screen.getByRole('combobox', { name: /referred by/i });
+      await user.click(select);
+      const validationsBefore = resolverCalls.count;
+
+      await user.selectOptions(select, '1');
+      await expectValidations(validationsBefore + 1);
+
+      await user.tab();
+      await expectValidations(validationsBefore + 2);
     });
   });
 });
