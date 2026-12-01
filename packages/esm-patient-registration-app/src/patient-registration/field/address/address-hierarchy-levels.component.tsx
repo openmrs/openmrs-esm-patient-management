@@ -1,5 +1,5 @@
 import React, { useCallback } from 'react';
-import { type FieldPath, useWatch } from 'react-hook-form';
+import { type FieldPath, useFormContext, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { useFieldHandlers, useFormHelpers } from '../../form-adapter';
 import ComboInput from '../../input/combo-input/combo-input.component';
@@ -28,6 +28,7 @@ const AddressComboBox: React.FC<AddressComboBoxProps> = ({ attribute }) => {
   const value = useWatch<FormValues>({ name: fieldName as FieldPath<FormValues> }) as string;
   const handlers = useFieldHandlers(fieldName);
   const { setFieldValue } = useFormHelpers();
+  const { trigger } = useFormContext<FormValues>();
   const { fetchEntriesForField, searchString, updateChildElements } = useAddressEntryFetchConfig(attribute.name);
   const { entries, isLoadingAddressEntries, errorFetchingAddressEntries } = useAddressEntries(
     fetchEntriesForField,
@@ -38,21 +39,25 @@ const AddressComboBox: React.FC<AddressComboBoxProps> = ({ attribute }) => {
   const handleInputChange = useCallback(
     (newValue) => {
       if (value !== newValue) {
-        setFieldValue(fieldName, newValue);
+        // One validation for the level and the dependent levels it clears.
+        setFieldValue(fieldName, newValue, false);
         updateChildElements();
+        trigger();
       }
     },
-    [value, fieldName, setFieldValue, updateChildElements],
+    [value, fieldName, setFieldValue, updateChildElements, trigger],
   );
 
   const handleSelection = useCallback(
     (selectedItem) => {
       if (value !== selectedItem) {
-        setFieldValue(fieldName, selectedItem);
+        // One validation for the level and the dependent levels it clears.
+        setFieldValue(fieldName, selectedItem, false);
         updateChildElements();
+        trigger();
       }
     },
-    [updateChildElements, value, fieldName, setFieldValue],
+    [updateChildElements, value, fieldName, setFieldValue, trigger],
   );
 
   return (

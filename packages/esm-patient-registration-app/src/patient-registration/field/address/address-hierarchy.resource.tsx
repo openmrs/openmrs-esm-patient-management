@@ -140,7 +140,8 @@ export function useAddressEntryFetchConfig(addressField: string) {
     }
     orderedFields?.slice(index + 1).forEach((fieldName) => {
       if (addressValues?.[fieldName]) {
-        setFieldValue(`address.${fieldName}`, '');
+        // The caller validates once after this write.
+        setFieldValue(`address.${fieldName}`, '', false);
       }
     });
   }, [index, isLoadingFieldOrder, orderedFields, addressValues, setFieldValue]);

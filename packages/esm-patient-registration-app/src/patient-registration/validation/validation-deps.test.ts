@@ -238,6 +238,13 @@ const cases: Array<{
     writes: { 'attributes.health-center-uuid': { uuid: 'clinic-uuid', display: 'Clinic' } },
   },
   { name: 'a cleared location attribute', start: validValues, writes: { 'attributes.health-center-uuid': null } },
+  { name: 'an address field', start: { ...validValues, address: {} }, writes: { 'address.cityVillage': 'Nairobi' } },
+  {
+    name: 'a cleared address field',
+    start: { ...validValues, address: { cityVillage: 'Nairobi' } },
+    writes: { 'address.cityVillage': '' },
+  },
+  { name: 'a custom address field', start: validValues, writes: { landmark: 'Next to the market' } },
 ];
 
 describe('validationDeps', () => {
