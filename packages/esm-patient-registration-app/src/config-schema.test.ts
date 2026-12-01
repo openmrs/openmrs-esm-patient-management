@@ -125,10 +125,29 @@ describe('esmPatientRegistrationSchema fieldDefinitions type validator', () => {
 });
 
 describe('duplicate patient check configuration', () => {
+  const [validateMaxSuggestions] = esmPatientRegistrationSchema.duplicatePatientCheck.maxSuggestions._validators;
+  const [validateDebounceDelay] = esmPatientRegistrationSchema.duplicatePatientCheck.debounceDelay._validators;
+
   it('defaults to disabled, five suggestions, and a 300 ms debounce', () => {
     const config = buildConfig();
 
     expect(config.duplicatePatientCheck).toEqual(defaultDuplicatePatientCheckConfig);
+  });
+
+  it.each([1, 5, 20])('accepts %i as a maximum suggestion count', (value) => {
+    expect(validateMaxSuggestions(value)).toBeUndefined();
+  });
+
+  it.each([0, -1, 1.5])('rejects %s as a maximum suggestion count', (value) => {
+    expect(validateMaxSuggestions(value)).toMatch(/positive integer/i);
+  });
+
+  it.each([0, 300, 1500])('accepts %i as a debounce delay', (value) => {
+    expect(validateDebounceDelay(value)).toBeUndefined();
+  });
+
+  it.each([-1, 1.5])('rejects %s as a debounce delay', (value) => {
+    expect(validateDebounceDelay(value)).toMatch(/non-negative integer/i);
   });
 
   it('accepts valid configured values', () => {
