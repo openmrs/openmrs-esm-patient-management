@@ -88,3 +88,52 @@ test('Add patient with visit to queue', async ({ api, page, patient }) => {
     await expect(page.getByText('Not Urgent')).toBeVisible();
   });
 });
+
+test.describe('Manage queues tab', () => {
+  let createdQueueUuid: string | undefined;
+
+  test.afterEach(async ({ api }) => {
+    if (createdQueueUuid) {
+      await api.delete(`queue/${createdQueueUuid}`);
+      createdQueueUuid = undefined;
+    }
+  });
+
+  test('Add a queue from the Manage queues tab', async ({ page }) => {
+    const serviceQueuesPage = new ServiceQueuesPage(page);
+    const queueName = `Test Queue ${Date.now()}`;
+
+    await test.step('When I go to the Service queues page and open the Manage queues tab', async () => {
+      await serviceQueuesPage.goto();
+      await page.getByRole('tab', { name: /manage queues/i }).click();
+      await expect(page.getByRole('heading', { name: 'Queues' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Queue rooms' })).toBeVisible();
+    });
+
+    await test.step('And I click the "Add queue" button', async () => {
+      await page.getByRole('button', { name: /^add queue$/i }).click();
+    });
+
+    await test.step('And I fill out the queue form and submit', async () => {
+      const workspace = page.locator('#omrs-workspaces-container');
+      await workspace.getByLabel(/queue name/i).fill(queueName);
+      await workspace.getByLabel(/select a service type/i).selectOption('13b656d3-e141-11ee-bad2-0242ac120002');
+      await workspace.getByLabel(/select a location/i).selectOption('44c3efb0-2583-4c80-a79e-1f756a03c0a1');
+      await workspace.getByLabel(/description/i).fill('Queue created in e2e test');
+
+      const createQueuePromise = page.waitForResponse(
+        (res) => res.url().includes('/ws/rest/v1/queue') && res.request().method() === 'POST',
+      );
+      await workspace.getByRole('button', { name: /^save$/i }).click();
+      const createQueueResponse = await createQueuePromise;
+      const createdQueue = await createQueueResponse.json();
+      expect(createdQueue.uuid, 'Expected queue POST response to include UUID').toBeTruthy();
+      createdQueueUuid = createdQueue.uuid;
+    });
+
+    await test.step('Then I should see a success message and the new queue in the table', async () => {
+      await expect(page.getByText(/queue created/i)).toBeVisible();
+      await expect(page.getByRole('table', { name: /queues/i })).toContainText(queueName);
+    });
+  });
+});

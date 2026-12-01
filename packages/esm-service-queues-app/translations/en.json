@@ -82,7 +82,7 @@
   "location": "Location",
   "locationRequired": "Location is required",
   "longestWait": "Longest wait",
-  "manageServiceQueues": "Manage Service Queues",
+  "manageQueues": "Manage queues",
   "moreProviders_one": "+{{count}} provider",
   "moreProviders_other": "+{{count}} providers",
   "move": "Move",

@@ -138,14 +138,6 @@ export const queueScreenLink = getAsyncLifecycle(() => import('./queue-screen/qu
   moduleName,
 });
 
-export const adminPageCardLink = getAsyncLifecycle(
-  () => import('./admin/admin-page-card-link/admin-page-card-link.extension'),
-  {
-    featureName: 'admin-page-card-link',
-    moduleName,
-  },
-);
-
 export const serviceQueuesAdminPage = getAsyncLifecycle(() => import('./admin/admin-page/admin-page.component'), {
   featureName: 'service-queues-admin-page',
   moduleName,

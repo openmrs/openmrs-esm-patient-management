@@ -176,10 +176,10 @@ export const configSchema = {
       _type: Type.String,
       _default: 'App: Service Queues Clinic Administrator',
       _description:
-        'The privilege that grants a clinic-wide monitoring tab on the Service Queues dashboard, opened ' +
-        'first, with the standard waiting list on a second tab. Users without the privilege see no tabs ' +
-        'and their dashboard is unchanged. Must match the privilege defined in your distribution content; ' +
-        'until it is attached to a role, only System Developers see the tab.',
+        'The privilege that grants the Clinic overview, Waiting list, and Manage queues tabs on the Service ' +
+        'Queues dashboard. Users without the privilege see no tabs and their dashboard shows only the waiting ' +
+        'list. Must match the privilege defined in your distribution content; until it is attached to a role, ' +
+        'only System Developers see the tabs.',
     },
   },
   concepts: {
