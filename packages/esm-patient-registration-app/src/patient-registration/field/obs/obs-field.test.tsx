@@ -582,6 +582,79 @@ describe('ObsField', () => {
     });
   });
 
+  describe('Validation count', () => {
+    function renderWithCountingResolver(fieldDefinition: FieldDefinition) {
+      const resolver = vi.fn(async (values: FormValues) => ({ values, errors: {} }));
+      const view = renderWithRegistrationForm(<ObsField fieldDefinition={fieldDefinition} />, {
+        initialValues: { obs: {} },
+        resolver,
+      });
+      return { ...view, resolver };
+    }
+
+    async function expectValidations(resolver: ReturnType<typeof vi.fn>, count: number) {
+      await waitFor(() => expect(resolver).toHaveBeenCalledTimes(count));
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      });
+      expect(resolver).toHaveBeenCalledTimes(count);
+    }
+
+    it('validates the form once for a typed character and once for a blur of a text obs', async () => {
+      const user = userEvent.setup();
+      const { resolver } = renderWithCountingResolver(textFieldDef);
+      const input = screen.getByRole('textbox', { name: /chief complaint/i });
+      await user.click(input);
+      const validationsBefore = resolver.mock.calls.length;
+
+      await user.type(input, 'a');
+      await expectValidations(resolver, validationsBefore + 1);
+
+      await user.tab();
+      await expectValidations(resolver, validationsBefore + 2);
+    });
+
+    it('validates the form once for a typed digit of a numeric obs', async () => {
+      const user = userEvent.setup();
+      const { resolver } = renderWithCountingResolver(numberFieldDef);
+      const input = screen.getByRole('spinbutton', { name: /weight/i });
+      await user.click(input);
+      const validationsBefore = resolver.mock.calls.length;
+
+      await user.type(input, '5');
+      await expectValidations(resolver, validationsBefore + 1);
+    });
+
+    it('validates the form once for a picked date and once for a blur of a date obs', async () => {
+      const { resolver } = renderWithCountingResolver(dateFieldDef);
+      const validationsBefore = resolver.mock.calls.length;
+
+      act(() => vi.mocked(OpenmrsDatePicker).mock.lastCall[0].onChange(new Date(2020, 0, 15)));
+      await expectValidations(resolver, validationsBefore + 1);
+
+      act(() =>
+        vi
+          .mocked(OpenmrsDatePicker)
+          .mock.lastCall[0].onBlur({ target: { name: 'obs.vaccination-date-uuid' } } as unknown as React.FocusEvent),
+      );
+      await expectValidations(resolver, validationsBefore + 2);
+    });
+
+    it('validates the form once for a selected answer and once for a blur of a coded obs', async () => {
+      const user = userEvent.setup();
+      const { resolver } = renderWithCountingResolver(codedFieldDef);
+      const select = screen.getByRole('combobox', { name: 'Nationality' });
+      await user.click(select);
+      const validationsBefore = resolver.mock.calls.length;
+
+      await user.selectOptions(select, 'usa');
+      await expectValidations(resolver, validationsBefore + 1);
+
+      await user.tab();
+      await expectValidations(resolver, validationsBefore + 2);
+    });
+  });
+
   describe('Error handling', () => {
     it('displays error for unknown datatype', () => {
       mockUseConcept.mockReturnValue({

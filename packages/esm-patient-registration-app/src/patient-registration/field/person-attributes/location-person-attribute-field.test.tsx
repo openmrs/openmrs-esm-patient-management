@@ -3,7 +3,7 @@ import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { SWRConfig } from 'swr';
-import { useFormContext } from 'react-hook-form';
+import { type Resolver, useFormContext } from 'react-hook-form';
 import { openmrsFetch } from '@openmrs/esm-framework';
 import { renderWithRegistrationForm } from '../../../test-utils/render-with-registration-form';
 import { LocationPersonAttributeField } from './location-person-attribute-field.component';
@@ -50,7 +50,7 @@ function locationsResponse(url: string) {
   return { data: { entry: matches.map((resource) => ({ resource })) } };
 }
 
-function renderField(initialValue: unknown = savedLocation) {
+function renderField(initialValue: unknown = savedLocation, resolver?: Resolver<FormValues>) {
   const utils = renderWithRegistrationForm(
     <SWRConfig value={{ provider: () => new Map() }}>
       <Writer />
@@ -62,7 +62,7 @@ function renderField(initialValue: unknown = savedLocation) {
       />
       <button type="button">Next field</button>
     </SWRConfig>,
-    { initialValues: { attributes: { [personAttributeType.uuid]: initialValue } } as Partial<FormValues> },
+    { initialValues: { attributes: { [personAttributeType.uuid]: initialValue } } as Partial<FormValues>, resolver },
   );
   getValues = utils.getValues;
   return utils;
@@ -176,6 +176,29 @@ describe('LocationPersonAttributeField', () => {
 
     await waitFor(() => expect(combobox).toHaveValue('Kitale Clinic'));
     expect(getAttributeValue()).toEqual(kitale);
+  });
+
+  it('validates the form once when another location is selected', async () => {
+    const user = userEvent.setup();
+    const resolver = vi.fn(async (values: FormValues) => ({ values, errors: {} }));
+    renderField(savedLocation, resolver);
+    const combobox = screen.getByRole('combobox', { name: /health center/i });
+    await waitFor(() => expect(combobox).toHaveValue('Kisumu Clinic'));
+    await user.clear(combobox);
+    await user.type(combobox, 'Kitale');
+    const option = await screen.findByRole('option', { name: 'Kitale Clinic' });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    const validationsBefore = resolver.mock.calls.length;
+
+    await user.click(option);
+
+    await waitFor(() => expect(getAttributeValue()).toEqual({ uuid: 'kitale-uuid', display: 'Kitale Clinic' }));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(resolver).toHaveBeenCalledTimes(validationsBefore + 1);
   });
 
   it('removes the value when the field is explicitly cleared', async () => {
