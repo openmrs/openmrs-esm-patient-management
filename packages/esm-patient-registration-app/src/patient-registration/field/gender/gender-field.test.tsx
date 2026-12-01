@@ -1,7 +1,7 @@
 import React from 'react';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import userEvent from '@testing-library/user-event';
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import { getDefaultsFromConfigSchema, useConfig } from '@openmrs/esm-framework';
 import { renderWithRegistrationForm } from '../../../test-utils/render-with-registration-form';
 import { initialFormValues } from '../../patient-registration.component';
@@ -272,6 +272,17 @@ describe('GenderField', () => {
 
       expect(getValues().gender).toBe('female');
       expect(getTouched().gender).toBe(true);
+    });
+
+    it('validates the form once when a sex is selected', async () => {
+      const user = userEvent.setup();
+      const resolver = vi.fn(async (values: FormValues) => ({ values, errors: {} }));
+      renderWithRegistrationForm(<GenderField />, { initialValues: { gender: '' }, resolver });
+
+      await user.click(screen.getByText(/female/i));
+      await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+
+      expect(resolver).toHaveBeenCalledTimes(1);
     });
 
     it('shows a value set from outside the field', async () => {

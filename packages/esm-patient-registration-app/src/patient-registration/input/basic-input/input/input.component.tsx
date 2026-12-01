@@ -1,8 +1,8 @@
 import React, { useMemo } from 'react';
-import { type FieldPath, useController } from 'react-hook-form';
+import { type FieldPath, useController, type UseControllerReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { Layer, TextInput } from '@carbon/react';
-import { useFieldHandlers } from '../../../form-adapter';
+import { getChangeValue } from '../../../form-adapter';
 import type { FormValues } from '../../../patient-registration.types';
 
 export type TextInputProps = React.ComponentProps<typeof TextInput>;
@@ -11,14 +11,31 @@ interface InputProps extends TextInputProps {
   checkWarning?(value: string): string;
   /** Omits the "(optional)" suffix from the label of a field that is not natively required. */
   hideOptionalLabel?: boolean;
+  /**
+   * The controller of the field, when a parent also writes the field. Without it, the input calls `useController`
+   * itself. A field must have only one controller.
+   */
+  controller?: UseControllerReturn<FormValues>;
 }
 
-export const Input: React.FC<InputProps> = ({ checkWarning, hideOptionalLabel, ...props }) => {
+export const Input: React.FC<InputProps> = ({ controller, ...props }) =>
+  controller ? <ControlledInput controller={controller} {...props} /> : <SelfControlledInput {...props} />;
+
+const SelfControlledInput: React.FC<Omit<InputProps, 'controller'>> = (props) => {
+  const controller = useController<FormValues>({ name: props.name as FieldPath<FormValues> });
+  return <ControlledInput controller={controller} {...props} />;
+};
+
+const ControlledInput: React.FC<InputProps & { controller: UseControllerReturn<FormValues> }> = ({
+  controller,
+  checkWarning,
+  hideOptionalLabel,
+  ...props
+}) => {
   const {
-    field: { value: fieldValue },
+    field: { value: fieldValue, onChange, onBlur, ref },
     fieldState: { error, isTouched },
-  } = useController<FormValues>({ name: props.name as FieldPath<FormValues> });
-  const { onChange, onBlur } = useFieldHandlers(props.name);
+  } = controller;
   const { t } = useTranslation();
 
   /*
@@ -61,8 +78,9 @@ export const Input: React.FC<InputProps> = ({ checkWarning, hideOptionalLabel, .
         <TextInput
           {...props}
           name={props.name}
-          onChange={onChange}
+          onChange={(event) => onChange(getChangeValue(event))}
           onBlur={onBlur}
+          ref={ref}
           labelText={labelText}
           invalid={!!(isTouched && error)}
           invalidText={invalidText}

@@ -1,7 +1,7 @@
 import React from 'react';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import userEvent from '@testing-library/user-event';
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import { ExtensionSlot, getDefaultsFromConfigSchema, useConfig } from '@openmrs/esm-framework';
 import { type RegistrationConfig, esmPatientRegistrationSchema } from '../../../config-schema';
 import { NameField, unidentifiedPatientAttributeTypeUuid } from './name-field.component';
@@ -239,8 +239,6 @@ describe('NameField', () => {
   });
 
   describe('Name-known toggle writes', () => {
-    const attributePath = `attributes.${unidentifiedPatientAttributeTypeUuid}`;
-
     it('sets the defaults and the attribute, and touches the three paths, when the toggle goes to no', async () => {
       const user = userEvent.setup();
       const { getValues, getTouched } = renderNameFieldInForm({ givenName: 'John', familyName: 'Doe' });
@@ -273,36 +271,43 @@ describe('NameField', () => {
       expect(getTouched().attributes?.[unidentifiedPatientAttributeTypeUuid]).toBe(true);
     });
 
-    it('writes and touches through the context in the same order and with the same arguments', async () => {
+    it('validates each written field once when the toggle changes', async () => {
       const user = userEvent.setup();
-      const calls: Array<unknown[]> = [];
+      const resolver = vi.fn(async (values: FormValues) => ({ values, errors: {} }));
       renderWithRegistrationForm(<NameField />, {
         initialValues: {
           givenName: 'John',
           familyName: 'Doe',
           attributes: { [unidentifiedPatientAttributeTypeUuid]: 'false' },
         },
-        contextValues: {
-          setFieldValue: (...args) => {
-            calls.push(['value', ...args]);
-          },
-          setFieldTouched: (...args) => {
-            calls.push(['touched', ...args]);
-          },
-        },
+        resolver,
       });
 
       await user.click(screen.getByRole('tab', { name: /no/i }));
+      await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
 
-      await waitFor(() => expect(calls.length).toBeGreaterThan(0));
-      // The attribute write goes through the form helpers, not the context, so the spy does not see it.
-      expect(calls).toEqual([
-        ['value', 'givenName', 'UNKNOWN'],
-        ['value', 'familyName', 'UNKNOWN'],
-        ['touched', 'givenName', true],
-        ['touched', 'familyName', true],
-        ['touched', attributePath, true, false],
-      ]);
+      // The given name, the family name and the unidentified patient attribute: one validation each.
+      expect(resolver).toHaveBeenCalledTimes(3);
+    });
+  });
+
+  describe('Name inputs with controllers from the name field', () => {
+    it('validates the form once for each key press in the first name and stores the text', async () => {
+      const user = userEvent.setup();
+      const resolver = vi.fn(async (values: FormValues) => ({ values, errors: {} }));
+      const { getValues } = renderWithRegistrationForm(<NameField />, {
+        initialValues: { givenName: '', familyName: '', attributes: {} },
+        resolver,
+      });
+      const firstName = screen.getByLabelText('First Name');
+
+      await user.click(firstName);
+      resolver.mockClear();
+      await user.keyboard('Jo');
+      await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+
+      expect(resolver).toHaveBeenCalledTimes(2);
+      expect(getValues().givenName).toBe('Jo');
     });
   });
 

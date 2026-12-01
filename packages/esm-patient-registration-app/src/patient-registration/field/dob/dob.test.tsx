@@ -2,6 +2,7 @@ import React from 'react';
 import { vi, describe, it, expect, test, beforeEach } from 'vitest';
 import { act, screen, waitFor, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useFormState } from 'react-hook-form';
 import { getDefaultsFromConfigSchema, OpenmrsDatePicker, useConfig } from '@openmrs/esm-framework';
 import { type RegistrationConfig, esmPatientRegistrationSchema } from '../../../config-schema';
 import { initialFormValues } from '../../patient-registration.component';
@@ -478,15 +479,117 @@ describe('Dob', () => {
       expect(props.value).toBe('');
     });
 
-    it('shows no error when the date picker is blurred before any change', async () => {
+    it('shows an empty date picker after the user clears the birthdate', async () => {
+      const { getValues } = renderDobFieldInForm({ birthdate: new Date(1990, 0, 1) as any, birthdateEstimated: false });
+
+      const props = mockOpenmrsDatePicker.mock.lastCall[0] as { onChange(value: Date | undefined): void };
+      act(() => props.onChange(undefined));
+
+      await waitFor(() => expect((mockOpenmrsDatePicker.mock.lastCall[0] as { value: unknown }).value).toBe(''));
+      expect(getValues().birthdate).toBe('');
+    });
+
+    it('updates the death date error when the birthdate changes', async () => {
+      const DeathDateError: React.FC = () => {
+        const { errors } = useFormState<FormValues>({ name: 'deathDate' });
+        return <span data-testid="death-date-error">{String(errors.deathDate?.message ?? '')}</span>;
+      };
+      renderWithRegistrationForm(
+        <>
+          <DobField />
+          <DeathDateError />
+        </>,
+        {
+          initialValues: {
+            birthdate: new Date(1990, 0, 1) as any,
+            birthdateEstimated: false,
+            yearsEstimated: 0,
+            monthsEstimated: 0,
+            deathDate: new Date(2000, 0, 1) as any,
+          },
+          withValidation: true,
+          config: getDefaultsFromConfigSchema(esmPatientRegistrationSchema) as RegistrationConfig,
+        },
+      );
+      const changeBirthdate = (date: Date) =>
+        act(() => (mockOpenmrsDatePicker.mock.lastCall[0] as { onChange(value: Date): void }).onChange(date));
+
+      changeBirthdate(new Date(2010, 0, 1));
+      await waitFor(() =>
+        expect(screen.getByTestId('death-date-error')).toHaveTextContent(
+          'Death date and time cannot be before the birthday',
+        ),
+      );
+
+      changeBirthdate(new Date(1985, 0, 1));
+      await waitFor(() => expect(screen.getByTestId('death-date-error')).toBeEmptyDOMElement());
+    });
+
+    it('validates each written field once when toggled to unknown', async () => {
+      const user = userEvent.setup();
+      const resolver = vi.fn(async (values: FormValues) => ({ values, errors: {} }));
+      renderWithRegistrationForm(<DobField />, {
+        initialValues: { birthdate: '', birthdateEstimated: false, yearsEstimated: 0, monthsEstimated: 0 },
+        resolver,
+      });
+
+      await user.click(screen.getByRole('tab', { name: /no/i }));
+      await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+
+      // Four written fields, plus the deps of birthdate: one validation each.
+      expect(resolver).toHaveBeenCalledTimes(5);
+    });
+
+    it('validates the form once for a key press in the estimated years', async () => {
+      const user = userEvent.setup();
+      const resolver = vi.fn(async (values: FormValues) => ({ values, errors: {} }));
+      renderWithRegistrationForm(<DobField />, {
+        initialValues: { birthdate: '', birthdateEstimated: true, yearsEstimated: '', monthsEstimated: '' } as any,
+        resolver,
+      });
+      const yearsInput = screen.getByLabelText(/estimated age in years/i);
+
+      await user.click(yearsInput);
+      resolver.mockClear();
+      await user.keyboard('4');
+      await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+
+      expect(resolver).toHaveBeenCalledTimes(1);
+    });
+
+    it('validates the estimated years once and each calculated field once on blur', async () => {
+      const user = userEvent.setup();
+      const resolver = vi.fn(async (values: FormValues) => ({ values, errors: {} }));
+      renderWithRegistrationForm(<DobField />, {
+        initialValues: { birthdate: '', birthdateEstimated: true, yearsEstimated: '', monthsEstimated: '' } as any,
+        resolver,
+      });
+      const yearsInput = screen.getByLabelText(/estimated age in years/i);
+
+      await user.type(yearsInput, '4');
+      resolver.mockClear();
+      await user.tab();
+      await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+
+      // The blur of the years, then the years, months and birthdate writes, plus the deps of birthdate.
+      expect(resolver).toHaveBeenCalledTimes(5);
+    });
+
+    it('shows the birthday error when the empty date picker is blurred before any change', async () => {
       const { getTouched } = renderDobFieldWithValidation({ birthdate: '', birthdateEstimated: false });
 
       const props = mockOpenmrsDatePicker.mock.lastCall[0] as { onBlur(): void };
-      act(() => props.onBlur());
+      await act(async () => {
+        props.onBlur();
+      });
 
       await waitFor(() => expect(getTouched().birthdate).toBe(true));
-      expect(screen.queryByText('Birthday is required')).not.toBeInTheDocument();
-      expect((mockOpenmrsDatePicker.mock.lastCall[0] as { isInvalid: boolean }).isInvalid).toBe(false);
+      await waitFor(() =>
+        expect((mockOpenmrsDatePicker.mock.lastCall[0] as { isInvalid: boolean }).isInvalid).toBe(true),
+      );
+      expect((mockOpenmrsDatePicker.mock.lastCall[0] as { invalidText: string }).invalidText).toBe(
+        'Birthday is required',
+      );
     });
 
     it('resets the birth values and touches only birthdateEstimated when toggled to unknown and back', async () => {

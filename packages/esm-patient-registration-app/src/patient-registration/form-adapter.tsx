@@ -5,14 +5,14 @@ import { type FormValues } from './patient-registration.types';
 import { keepUnchangedObjects } from './form-values-utils';
 
 /**
- * A Formik-shaped API over React Hook Form, so the field components only change the module they import from.
- * The fields are not registered with React Hook Form: values are read with `useWatch`, written with `setValue`,
- * and `useRevalidateOnChange` validates the whole form after every change, as Formik's validateOnChange and
- * validateOnBlur did.
+ * A Formik-shaped API over React Hook Form, for the fields that do not use React Hook Form directly. These fields are
+ * not registered with React Hook Form: values are read with `useWatch`, written with `setValue`, and
+ * `useRevalidateOnChange` validates the whole form after every such write.
  *
- * It also holds the helpers that fields reading React Hook Form directly use: `useFieldHandlers` (Formik's change
- * and blur handlers), `useFormHelpers` and `useRevalidateOnChange`. The Formik-shaped parts
- * (`useField`, `Field` and `useFormikContext`) go when no field uses them.
+ * The fields that use React Hook Form directly register with `useController` and write with the controller's
+ * `onChange` and `onBlur`. React Hook Form validates them (`mode: 'all'`), with `validationDeps` for the fields whose
+ * errors depend on each other. They use `getChangeValue` to store numbers from number inputs, and
+ * `setFieldTouched(name, true, false)` from `useFormHelpers` to mark a field touched without a validation.
  */
 
 export interface FieldInputProps<V = any> {
@@ -55,17 +55,21 @@ export interface FieldFormProps extends FormHelpers {
 const skipRevalidation = new WeakSet<Control<FormValues>>();
 
 /**
- * Validates the whole form after each change of a value or of touched state. `pause` and `resume` let a caller
- * make many changes and then validate once.
+ * Validates the whole form after each `setValue` or field array write, which the fields that do not use React Hook
+ * Form directly make. `pause` and `resume` let a caller make many changes and then validate once.
  */
 export function useRevalidateOnChange(): { pause(): void; resume(): void } {
   const { watch, trigger, control } = useFormContext<FormValues>();
   const paused = useRef(false);
 
   useEffect(() => {
-    // Only events with a name: `trigger()` emits form state without a name, so this does not loop.
+    // Only events with a name, the values and no type. `setValue` (also from `setFieldTouched`) and the field array
+    // methods emit these. `trigger()` emits no name, so this does not loop. A controller's `onChange` emits a
+    // `change` type, and React Hook Form validates that field itself. React Hook Form's own error and touched
+    // updates emit no values.
     const sub = watch((_, info) => {
-      if (info.name && !paused.current && !skipRevalidation.has(control)) {
+      const isSetValueWrite = info.name && info.values !== undefined && !info.type;
+      if (isSetValueWrite && !paused.current && !skipRevalidation.has(control)) {
         trigger();
       }
     });

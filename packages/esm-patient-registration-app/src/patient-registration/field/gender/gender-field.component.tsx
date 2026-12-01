@@ -11,15 +11,16 @@ import styles from '../field.scss';
 export const GenderField: React.FC = () => {
   const { t } = useTranslation();
   const { fieldConfigurations } = useConfig<RegistrationConfig>();
-  const { setFieldValue, setFieldTouched } = usePatientRegistrationContext();
+  const { setFieldTouched } = usePatientRegistrationContext();
   const {
-    field: { value },
+    field: { value, onChange },
     fieldState: { error, isTouched },
   } = useController<FormValues, 'gender'>({ name: 'gender' });
   const fieldConfigs = fieldConfigurations?.gender;
 
+  // A selection marks the field touched, as before. The value write already validates, so this does not validate.
   const setGender = (gender: string) => {
-    setFieldValue('gender', gender);
+    onChange(gender);
     setFieldTouched('gender', true, false);
   };
   /**

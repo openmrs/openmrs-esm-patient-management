@@ -1,6 +1,6 @@
 import React from 'react';
 import { vi, describe, it, expect, test } from 'vitest';
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useFormContext } from 'react-hook-form';
 import { getDefaultsFromConfigSchema } from '@openmrs/esm-framework';
@@ -290,14 +290,25 @@ describe('Input component', () => {
       expect(getTouched().text).toBe(true);
     });
 
-    it('marks the name of the blurred element touched, as Formik', () => {
-      const { getTouched } = renderInput({ required: true });
+    it('validates the form once for each key press and once for each blur', async () => {
+      const user = userEvent.setup();
+      const resolver = vi.fn(async (values: FormValues) => ({ values, errors: {} }));
+      renderWithRegistrationForm(<Input id="text" name="text" labelText="Text" required />, {
+        initialValues: { text: '' } as Partial<FormValues>,
+        resolver,
+      });
+      const input = screen.getByLabelText('Text');
 
-      // fireEvent sets the input's DOM name to `otherField` before the blur, since Input always renders its own name.
-      fireEvent.blur(screen.getByLabelText('Text'), { target: { name: 'otherField' } });
+      await user.click(input);
+      resolver.mockClear();
+      await user.keyboard('ab');
+      await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+      expect(resolver).toHaveBeenCalledTimes(2);
 
-      expect(getTouched().otherField).toBe(true);
-      expect(getTouched().text).toBeUndefined();
+      resolver.mockClear();
+      await user.tab();
+      await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+      expect(resolver).toHaveBeenCalledTimes(1);
     });
   });
 });

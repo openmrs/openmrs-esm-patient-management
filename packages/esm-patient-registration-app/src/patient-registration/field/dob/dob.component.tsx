@@ -1,12 +1,13 @@
 import React, { useCallback } from 'react';
-import { useController, useWatch } from 'react-hook-form';
+import { useController } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { ContentSwitcher, Layer, Switch, TextInput } from '@carbon/react';
 import { OpenmrsDatePicker, useConfig } from '@openmrs/esm-framework';
-import { useFieldHandlers } from '../../form-adapter';
+import { getChangeValue } from '../../form-adapter';
 import { usePatientRegistrationContext } from '../../patient-registration-context';
 import type { FormValues } from '../../patient-registration.types';
 import type { RegistrationConfig } from '../../../config-schema';
+import { validationDeps } from '../../validation/validation-deps';
 import styles from '../field.scss';
 
 const calcBirthdate = (yearDelta, monthDelta, dateOfBirth) => {
@@ -28,57 +29,75 @@ export const DobField: React.FC = () => {
     fieldConfigurations: { dateOfBirth },
   } = useConfig<RegistrationConfig>();
   const allowEstimatedBirthDate = dateOfBirth?.allowEstimatedDateOfBirth;
-  const dobUnknown = useWatch<FormValues, 'birthdateEstimated'>({ name: 'birthdateEstimated' });
   const {
-    field: { value: birthdateValue },
+    field: { value: dobUnknown, onChange: onBirthdateEstimatedChange },
+  } = useController<FormValues, 'birthdateEstimated'>({ name: 'birthdateEstimated' });
+  const {
+    field: { value: birthdateValue, onChange: onBirthdateChange, onBlur: onBirthdateBlur },
     fieldState: { error: birthdateError, isTouched: birthdateTouched },
-  } = useController<FormValues, 'birthdate'>({ name: 'birthdate' });
+  } = useController<FormValues, 'birthdate'>({ name: 'birthdate', rules: { deps: validationDeps.birthdate } });
   const {
-    field: { value: yearsEstimatedValue },
+    field: { value: yearsEstimatedValue, onChange: onYearsEstimatedChange, onBlur: onYearsEstimatedBlur },
     fieldState: { error: yearsEstimatedError, isTouched: yearsEstimatedTouched },
   } = useController<FormValues, 'yearsEstimated'>({ name: 'yearsEstimated' });
   const {
-    field: { value: monthsEstimatedValue },
+    field: { value: monthsEstimatedValue, onChange: onMonthsEstimatedChange, onBlur: onMonthsEstimatedBlur },
     fieldState: { error: monthsEstimatedError, isTouched: monthsEstimatedTouched },
   } = useController<FormValues, 'monthsEstimated'>({ name: 'monthsEstimated' });
-  const yearsEstimated = { name: 'yearsEstimated', value: yearsEstimatedValue, ...useFieldHandlers('yearsEstimated') };
+  const yearsEstimated = {
+    name: 'yearsEstimated',
+    value: yearsEstimatedValue,
+    onChange: (event: React.ChangeEvent<HTMLInputElement>) => onYearsEstimatedChange(getChangeValue(event)),
+  };
   const monthsEstimated = {
     name: 'monthsEstimated',
     value: monthsEstimatedValue,
-    ...useFieldHandlers('monthsEstimated'),
+    onChange: (event: React.ChangeEvent<HTMLInputElement>) => onMonthsEstimatedChange(getChangeValue(event)),
   };
-  const { setFieldValue, setFieldTouched } = usePatientRegistrationContext();
+  const { setFieldTouched } = usePatientRegistrationContext();
   const today = new Date();
 
   const onToggle = useCallback(
     (e: { name?: string | number }) => {
-      setFieldValue('birthdateEstimated', e.name === 'unknown');
-      setFieldValue('birthdate', '');
-      setFieldValue('yearsEstimated', 0);
-      setFieldValue('monthsEstimated', '');
+      onBirthdateEstimatedChange(e.name === 'unknown');
+      onBirthdateChange('');
+      onYearsEstimatedChange(0);
+      onMonthsEstimatedChange('');
+      // The writes above already validate, so marking the field touched needs no second validation.
       setFieldTouched('birthdateEstimated', true, false);
     },
-    [setFieldTouched, setFieldValue],
+    [onBirthdateEstimatedChange, onBirthdateChange, onYearsEstimatedChange, onMonthsEstimatedChange, setFieldTouched],
   );
 
+  // A cleared date picker gives `undefined`, and `useController` keeps showing the previous date for `undefined`. So
+  // an empty birthdate is stored as an empty string, as the toggle does.
   const onDateChange = useCallback(
-    (birthdate: Date) => {
-      setFieldValue('birthdate', birthdate);
+    (birthdate: Date | undefined) => {
+      onBirthdateChange(birthdate ?? '');
       setFieldTouched('birthdate', true, false);
     },
-    [setFieldValue, setFieldTouched],
+    [onBirthdateChange, setFieldTouched],
   );
 
   const updateBirthdate = useCallback(() => {
     const months = +monthsEstimated.value % 12;
     const years = +yearsEstimated.value + Math.floor(monthsEstimated.value / 12);
-    setFieldValue('yearsEstimated', years);
-    setFieldValue('monthsEstimated', months > 0 ? months : '');
-    setFieldValue('birthdate', calcBirthdate(years, months, dateOfBirth));
+    onYearsEstimatedChange(years);
+    onMonthsEstimatedChange(months > 0 ? months : '');
+    onBirthdateChange(calcBirthdate(years, months, dateOfBirth));
+    // The writes above already validate, so marking the fields touched needs no second validation.
     setFieldTouched('yearsEstimated', true, false);
     setFieldTouched('monthsEstimated', true, false);
     setFieldTouched('birthdate', true, false);
-  }, [setFieldValue, setFieldTouched, monthsEstimated.value, yearsEstimated.value, dateOfBirth]);
+  }, [
+    onYearsEstimatedChange,
+    onMonthsEstimatedChange,
+    onBirthdateChange,
+    setFieldTouched,
+    monthsEstimated.value,
+    yearsEstimated.value,
+    dateOfBirth,
+  ]);
 
   return (
     <div className={styles.halfWidthInDesktopView}>
@@ -102,7 +121,7 @@ export const DobField: React.FC = () => {
               data-testid="birthdate"
               name="birthdate"
               onChange={onDateChange}
-              onBlur={() => setFieldTouched('birthdate', true, false)}
+              onBlur={onBirthdateBlur}
               maxDate={today}
               labelText={t('dateOfBirthLabelText', 'Date of birth')}
               isInvalid={!!(birthdateTouched && birthdateError)}
@@ -124,9 +143,8 @@ export const DobField: React.FC = () => {
                 min={0}
                 required
                 {...yearsEstimated}
-                onBlur={(e) => {
-                  yearsEstimated.onBlur(e);
-                  setFieldTouched('yearsEstimated', true, false);
+                onBlur={() => {
+                  onYearsEstimatedBlur();
                   updateBirthdate();
                 }}
               />
@@ -143,9 +161,8 @@ export const DobField: React.FC = () => {
                 min={0}
                 {...monthsEstimated}
                 required={!yearsEstimated.value}
-                onBlur={(e) => {
-                  monthsEstimated.onBlur(e);
-                  setFieldTouched('monthsEstimated', true, false);
+                onBlur={() => {
+                  onMonthsEstimatedBlur();
                   updateBirthdate();
                 }}
               />
