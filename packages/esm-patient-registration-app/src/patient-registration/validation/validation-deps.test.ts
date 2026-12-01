@@ -1,10 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cloneDeep, set } from 'lodash-es';
 import { type RegistrationConfig } from '../../config-schema';
 import { type FormValues } from '../patient-registration.types';
 import { unidentifiedPatientAttributeTypeUuid } from '../field/name/name-field.component';
+import { getLeafPaths } from '../form-values-utils';
 import { getValidationSchema } from './patient-registration-validation';
 import { validateRegistrationForm } from './validate-registration-form';
 import { validationDeps } from './validation-deps';
+import { type PatternRule } from './pattern-rules';
 
 const config = {
   freeTextFieldConceptUuid: 'free-text-uuid',
@@ -35,13 +38,16 @@ const validValues = {
   identifiers: {},
 };
 
-async function errorPaths(values: Record<string, unknown>): Promise<Array<string>> {
+async function errorPaths(
+  values: Record<string, unknown>,
+  patternRules: Array<PatternRule> = [],
+): Promise<Array<string>> {
   const schema = getValidationSchema(
     config,
     (_key: string, defaultValue: string) => defaultValue,
-    () => [],
+    () => patternRules,
   );
-  return Object.keys(await validateRegistrationForm(schema, values as unknown as FormValues));
+  return getLeafPaths(await validateRegistrationForm(schema, values as unknown as FormValues));
 }
 
 /**
@@ -49,7 +55,37 @@ async function errorPaths(values: Record<string, unknown>): Promise<Array<string
  * appears or goes away must be in the deps of a written field, or React Hook Form shows that error late. A written
  * field validates itself.
  */
-const cases: Array<{ name: string; start: Record<string, unknown>; writes: Record<string, unknown> }> = [
+const requiredIdentifier = {
+  identifierTypeUuid: 'openmrs-id-uuid',
+  identifierName: 'OpenMRS ID',
+  required: true,
+  preferred: true,
+  autoGeneration: false,
+  initialValue: '',
+};
+
+const formattedIdentifier = {
+  identifierTypeUuid: 'ssn-uuid',
+  identifierName: 'SSN',
+  required: false,
+  preferred: false,
+  autoGeneration: false,
+  initialValue: '',
+};
+
+const ssnFormatRule: PatternRule = {
+  path: 'identifiers.ssn.identifierValue',
+  pattern: '^[A-Z]-[0-9]{7}$',
+  message: 'SSN must look like A-1234567',
+  onInvalidPattern: 'pass',
+};
+
+const cases: Array<{
+  name: string;
+  start: Record<string, unknown>;
+  writes: Record<string, unknown>;
+  patternRules?: Array<PatternRule>;
+}> = [
   {
     name: 'a birthdate after the death date',
     start: { ...validValues, deathDate: new Date('2000-01-01') },
@@ -143,6 +179,22 @@ const cases: Array<{ name: string; start: Record<string, unknown>; writes: Recor
     start: { ...validValues, isDead: true, deathCause: 'free-text-uuid', nonCodedCauseOfDeath: 'Fall' },
     writes: { nonCodedCauseOfDeath: '' },
   },
+  {
+    name: 'an empty required identifier value',
+    start: { ...validValues, identifiers: { openMrsId: { ...requiredIdentifier, identifierValue: '100GEJ' } } },
+    writes: { 'identifiers.openMrsId.identifierValue': '' },
+  },
+  {
+    name: 'a value for an empty required identifier',
+    start: { ...validValues, identifiers: { openMrsId: { ...requiredIdentifier, identifierValue: '' } } },
+    writes: { 'identifiers.openMrsId.identifierValue': '100GEJ' },
+  },
+  {
+    name: 'an identifier value that does not match its format',
+    start: { ...validValues, identifiers: { ssn: { ...formattedIdentifier, identifierValue: 'A-1234567' } } },
+    writes: { 'identifiers.ssn.identifierValue': 'B' },
+    patternRules: [ssnFormatRule],
+  },
 ];
 
 describe('validationDeps', () => {
@@ -155,9 +207,13 @@ describe('validationDeps', () => {
     vi.useRealTimers();
   });
 
-  it.each(cases)('lists every other field whose error changes with $name', async ({ start, writes }) => {
-    const before = await errorPaths(start);
-    const after = await errorPaths({ ...start, ...writes });
+  it.each(cases)('lists every other field whose error changes with $name', async ({ start, writes, patternRules }) => {
+    const written = cloneDeep(start);
+    for (const [path, value] of Object.entries(writes)) {
+      set(written, path, value);
+    }
+    const before = await errorPaths(start, patternRules);
+    const after = await errorPaths(written, patternRules);
     const writtenFields = Object.keys(writes);
     const changedOtherFields = [
       ...before.filter((path) => !after.includes(path)),

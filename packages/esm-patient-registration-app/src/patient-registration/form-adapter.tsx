@@ -48,9 +48,9 @@ export interface FieldFormProps extends FormHelpers {
 }
 
 /**
- * The forms whose current write must not revalidate. A form helper called with `shouldValidate === false` sets this
- * around its `setValue` call; React Hook Form calls `watch` callbacks synchronously inside `setValue`, so
- * `useRevalidateOnChange` sees it.
+ * The forms whose current write must not revalidate through `useRevalidateOnChange`. The form helpers set this around
+ * their `setValue` call and validate themselves; React Hook Form calls `watch` callbacks synchronously inside
+ * `setValue`, so `useRevalidateOnChange` sees it.
  */
 const skipRevalidation = new WeakSet<Control<FormValues>>();
 
@@ -90,21 +90,21 @@ export function useRevalidateOnChange(): { pause(): void; resume(): void } {
 }
 
 export function useFormHelpers(): FormHelpers {
-  const { setValue, getValues, control } = useFormContext<FormValues>();
+  const { setValue, getValues, trigger, control } = useFormContext<FormValues>();
 
   return useMemo(() => {
-    // As in Formik, `shouldValidate === false` skips validation and keeps the current errors. Any other value lets
-    // useRevalidateOnChange validate the whole form.
+    // As in Formik, `shouldValidate === false` skips validation and keeps the current errors. Any other value
+    // validates the whole form once. A write to an object also reports each field in it that is registered with
+    // `useController`, so useRevalidateOnChange skips the write's own events.
     const write = (shouldValidate: boolean | undefined, update: () => void) => {
-      if (shouldValidate !== false) {
-        update();
-        return;
-      }
       skipRevalidation.add(control);
       try {
         update();
       } finally {
         skipRevalidation.delete(control);
+      }
+      if (shouldValidate !== false) {
+        trigger();
       }
     };
 
@@ -119,7 +119,7 @@ export function useFormHelpers(): FormHelpers {
         }
       },
     };
-  }, [setValue, getValues, control]);
+  }, [setValue, getValues, trigger, control]);
 }
 
 /**
