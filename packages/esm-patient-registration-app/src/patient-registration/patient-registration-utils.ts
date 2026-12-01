@@ -1,5 +1,6 @@
 import camelCase from 'lodash-es/camelCase';
 import { parseDate } from '@openmrs/esm-framework';
+import { type RegistrationConfig } from '../config-schema';
 import {
   type Encounter,
   type FormValues,
@@ -116,3 +117,28 @@ export const filterOutUndefinedPatientIdentifiers = (patientIdentifiers: Identif
 
 export const latestFirstEncounter = (a: Encounter, b: Encounter) =>
   new Date(b.encounterDatetime).getTime() - new Date(a.encounterDatetime).getTime();
+
+/**
+ * Computes an estimated birthdate from year and month offsets using the registration
+ * `dateOfBirth` configuration.
+ */
+export function calcBirthdate(
+  yearDelta: number,
+  monthDelta: number,
+  dateOfBirth?: RegistrationConfig['fieldConfigurations']['dateOfBirth'],
+): Date {
+  const { enabled, month, dayOfMonth } = dateOfBirth?.useEstimatedDateOfBirth ?? {
+    enabled: false,
+    month: 0,
+    dayOfMonth: 0,
+  };
+  const startDate = new Date();
+  const resultMonth = new Date(startDate.getFullYear() - yearDelta, startDate.getMonth() - monthDelta, 1);
+  const daysInResultMonth = new Date(resultMonth.getFullYear(), resultMonth.getMonth() + 1, 0).getDate();
+  const resultDate = new Date(
+    resultMonth.getFullYear(),
+    resultMonth.getMonth(),
+    Math.min(startDate.getDate(), daysInResultMonth),
+  );
+  return enabled ? new Date(resultDate.getFullYear(), month, dayOfMonth) : resultDate;
+}

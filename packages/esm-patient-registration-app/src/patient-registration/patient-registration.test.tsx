@@ -10,23 +10,29 @@ import userEvent from '@testing-library/user-event';
 import { useParams } from 'react-router-dom';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import {
+  ExtensionSlot,
   type FetchResponse,
   getDefaultsFromConfigSchema,
+  openmrsFetch,
   showModal,
   showSnackbar,
   useConfig,
   usePatient,
 } from '@openmrs/esm-framework';
-import type { AddressTemplate, Encounter, FormValues } from './patient-registration.types';
+import type { AddressTemplate, Encounter, FormValues, SimilarPatient } from './patient-registration.types';
 import { mockedAddressTemplate } from '__mocks__';
 import { mockPatient, renderWithContext } from 'tools';
 import { saveEncounter, savePatient } from './patient-registration.resource';
 import { esmPatientRegistrationSchema, type RegistrationConfig } from '../config-schema';
 import { FormManager, SavePatientTransactionManager, type SavePatientForm } from './form-manager';
 import { PatientRegistration } from './patient-registration.component';
+import { usePatientRegistrationContext } from './patient-registration-context';
 import { useInitialFormValues } from './patient-registration-hooks';
+import { SIMILAR_PATIENTS_DEBOUNCE_MS } from './use-similar-patients';
 import { ResourcesContextProvider } from '../resources-context';
 
+const mockExtensionSlot = vi.mocked(ExtensionSlot);
+const mockOpenmrsFetch = vi.mocked(openmrsFetch);
 const mockSaveEncounter = vi.mocked(saveEncounter);
 const mockSavePatient = vi.mocked(savePatient);
 const mockShowModal = vi.mocked(showModal);
@@ -885,6 +891,55 @@ describe('Registering a new patient', () => {
     await waitFor(() => expect(mockSavePatientForm).toHaveBeenCalled());
     await waitFor(() => expect(screen.getByRole('button', { name: /register patient/i })).toBeEnabled());
   });
+
+  it('identifies similar patients once given name, family name, sex, and DOB are entered and holds them in form context', async () => {
+    const matchedPatient: SimilarPatient = {
+      uuid: 'existing-patient-uuid',
+      display: '10001V - Paul Gaihre',
+      voided: false,
+      identifiers: [{ uuid: 'id-1', identifier: '10001V', preferred: true }],
+      person: {
+        gender: 'M',
+        age: 33,
+        birthdate: '1993-08-02T00:00:00.000+0000',
+        personName: { display: 'Paul Gaihre', givenName: 'Paul', familyName: 'Gaihre' },
+      },
+    };
+    mockOpenmrsFetch.mockClear();
+    mockOpenmrsFetch.mockResolvedValue({ data: { results: [matchedPatient] } } as unknown as FetchResponse);
+
+    function SimilarPatientsContextProbe() {
+      const { similarPatients } = usePatientRegistrationContext();
+      return <span data-testid="similar-patients-uuids">{similarPatients?.map((p) => p.uuid).join(',') ?? ''}</span>;
+    }
+    mockExtensionSlot.mockImplementation(() => <SimilarPatientsContextProbe />);
+
+    try {
+      renderWithContext(
+        <PatientRegistration savePatientForm={vi.fn()} />,
+        ResourcesContextProvider,
+        mockResourcesContextValue,
+      );
+
+      await fillRequiredFields();
+
+      await waitFor(
+        () => {
+          expect(mockOpenmrsFetch).toHaveBeenCalledWith(
+            expect.stringContaining('matchSimilar=true'),
+            expect.objectContaining({ signal: expect.any(AbortSignal) }),
+          );
+        },
+        { timeout: SIMILAR_PATIENTS_DEBOUNCE_MS + 1000 },
+      );
+
+      await waitFor(() => {
+        expect(screen.getByTestId('similar-patients-uuids')).toHaveTextContent('existing-patient-uuid');
+      });
+    } finally {
+      mockExtensionSlot.mockImplementation(({ children }: { children?: React.ReactNode }) => <>{children}</>);
+    }
+  });
 });
 
 describe('Updating an existing patient record', () => {
@@ -1171,4 +1226,30 @@ describe('Updating an existing patient record', () => {
       expect(nextManager).toEqual(new SavePatientTransactionManager());
     },
   );
+
+  it('does not run similar-patient lookup on the edit-patient form', async () => {
+    const user = userEvent.setup();
+    mockOpenmrsFetch.mockClear();
+
+    renderWithContext(
+      <PatientRegistration savePatientForm={vi.fn()} />,
+      ResourcesContextProvider,
+      mockResourcesContextValue,
+    );
+
+    const givenNameInput = await screen.findByLabelText(/first name/i);
+    await waitFor(() => expect(givenNameInput).toHaveValue(mockPatient.name[0].given[0]));
+
+    await user.clear(givenNameInput);
+    await user.type(givenNameInput, 'EditedName');
+
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, SIMILAR_PATIENTS_DEBOUNCE_MS + 50));
+    });
+
+    const similarPatientCalls = mockOpenmrsFetch.mock.calls.filter(
+      ([url]) => typeof url === 'string' && url.includes('matchSimilar=true'),
+    );
+    expect(similarPatientCalls).toHaveLength(0);
+  });
 });

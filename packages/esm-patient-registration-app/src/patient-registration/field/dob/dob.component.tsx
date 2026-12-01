@@ -4,21 +4,9 @@ import { useTranslation } from 'react-i18next';
 import { useField } from '../../form-adapter';
 import { OpenmrsDatePicker, useConfig } from '@openmrs/esm-framework';
 import { usePatientRegistrationContext } from '../../patient-registration-context';
+import { calcBirthdate } from '../../patient-registration-utils';
 import { type RegistrationConfig } from '../../../config-schema';
 import styles from '../field.scss';
-
-const calcBirthdate = (yearDelta, monthDelta, dateOfBirth) => {
-  const { enabled, month, dayOfMonth } = dateOfBirth.useEstimatedDateOfBirth;
-  const startDate = new Date();
-  const resultMonth = new Date(startDate.getFullYear() - yearDelta, startDate.getMonth() - monthDelta, 1);
-  const daysInResultMonth = new Date(resultMonth.getFullYear(), resultMonth.getMonth() + 1, 0).getDate();
-  const resultDate = new Date(
-    resultMonth.getFullYear(),
-    resultMonth.getMonth(),
-    Math.min(startDate.getDate(), daysInResultMonth),
-  );
-  return enabled ? new Date(resultDate.getFullYear(), month, dayOfMonth) : resultDate;
-};
 
 export const DobField: React.FC = () => {
   const { t } = useTranslation();
