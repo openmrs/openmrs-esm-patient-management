@@ -15,6 +15,20 @@ import { calcBirthdate } from './patient-registration-utils';
 export const SIMILAR_PATIENTS_DEBOUNCE_MS = 300;
 const MAX_ESTIMATED_YEARS = 140;
 const EMPTY_SIMILAR_PATIENTS: Array<SimilarPatient> = [];
+const IDLE_SIMILAR_PATIENTS_STATE: SimilarPatientsState = {
+  similarPatients: EMPTY_SIMILAR_PATIENTS,
+  isSearchingSimilarPatients: false,
+  similarPatientsError: null,
+};
+
+interface InternalSimilarPatientsState extends SimilarPatientsState {
+  forUrl: string | null;
+}
+
+const INITIAL_INTERNAL_STATE: InternalSimilarPatientsState = {
+  forUrl: null,
+  ...IDLE_SIMILAR_PATIENTS_STATE,
+};
 
 const DEMOGRAPHIC_WATCH_FIELDS = [
   'givenName',
@@ -213,31 +227,14 @@ export function useSimilarPatients({
     dateOfBirthConfig,
   ]);
 
-  const [state, setState] = useState<SimilarPatientsState>({
-    similarPatients: EMPTY_SIMILAR_PATIENTS,
-    isSearchingSimilarPatients: false,
-    similarPatientsError: null,
-  });
+  const [state, setState] = useState<InternalSimilarPatientsState>(INITIAL_INTERNAL_STATE);
 
   const latestRequestIdRef = useRef(0);
 
   useEffect(() => {
     if (!requestUrl) {
       latestRequestIdRef.current += 1;
-      setState((prev) => {
-        if (
-          prev.similarPatients.length === 0 &&
-          !prev.isSearchingSimilarPatients &&
-          prev.similarPatientsError === null
-        ) {
-          return prev;
-        }
-        return {
-          similarPatients: EMPTY_SIMILAR_PATIENTS,
-          isSearchingSimilarPatients: false,
-          similarPatientsError: null,
-        };
-      });
+      setState((prev) => (prev.forUrl === null ? prev : INITIAL_INTERNAL_STATE));
       return;
     }
 
@@ -248,15 +245,12 @@ export function useSimilarPatients({
       abortController = new AbortController();
       const { signal } = abortController;
 
-      setState((prev) =>
-        prev.isSearchingSimilarPatients && prev.similarPatientsError === null
-          ? prev
-          : {
-              ...prev,
-              isSearchingSimilarPatients: true,
-              similarPatientsError: null,
-            },
-      );
+      setState({
+        forUrl: requestUrl,
+        similarPatients: EMPTY_SIMILAR_PATIENTS,
+        isSearchingSimilarPatients: true,
+        similarPatientsError: null,
+      });
 
       fetchSimilarPatients(requestUrl, signal)
         .then((results) => {
@@ -264,6 +258,7 @@ export function useSimilarPatients({
             return;
           }
           setState({
+            forUrl: requestUrl,
             similarPatients: results.length > 0 ? results : EMPTY_SIMILAR_PATIENTS,
             isSearchingSimilarPatients: false,
             similarPatientsError: null,
@@ -274,6 +269,7 @@ export function useSimilarPatients({
             return;
           }
           setState({
+            forUrl: requestUrl,
             similarPatients: EMPTY_SIMILAR_PATIENTS,
             isSearchingSimilarPatients: false,
             similarPatientsError: error instanceof Error ? error : new Error(String(error)),
@@ -287,5 +283,15 @@ export function useSimilarPatients({
     };
   }, [requestUrl, debounceMs]);
 
-  return state;
+  return useMemo(
+    () =>
+      state.forUrl === requestUrl
+        ? {
+            similarPatients: state.similarPatients,
+            isSearchingSimilarPatients: state.isSearchingSimilarPatients,
+            similarPatientsError: state.similarPatientsError,
+          }
+        : IDLE_SIMILAR_PATIENTS_STATE,
+    [state, requestUrl],
+  );
 }

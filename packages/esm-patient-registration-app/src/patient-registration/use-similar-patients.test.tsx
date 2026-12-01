@@ -483,4 +483,56 @@ describe('useSimilarPatients', () => {
     expect(result.current.similarPatients).toEqual([]);
     expect(result.current.isSearchingSimilarPatients).toBe(false);
   });
+
+  it('clears previous matches immediately when demographics change to another valid query', async () => {
+    const firstMatch = makeSimilarPatient('first-uuid', 'Jane', 'Doe');
+    const secondMatch = makeSimilarPatient('second-uuid', 'John', 'Doe');
+
+    let resolveSecond!: (val: unknown) => void;
+
+    mockOpenmrsFetch.mockResolvedValueOnce({ data: { results: [firstMatch] } } as never).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveSecond = resolve;
+        }) as never,
+    );
+
+    const { result, setValue } = setupHook({
+      givenName: 'Jane',
+      familyName: 'Doe',
+      gender: 'female',
+      birthdate: new Date(1996, 4, 10),
+    });
+
+    // Complete the first lookup
+    await act(async () => {
+      vi.advanceTimersByTime(SIMILAR_PATIENTS_DEBOUNCE_MS);
+      await Promise.resolve();
+    });
+
+    expect(result.current.similarPatients).toEqual([firstMatch]);
+    expect(result.current.isSearchingSimilarPatients).toBe(false);
+
+    // Change demographics to another valid query: previous matches must clear immediately during debounce
+    setValue('givenName', 'John');
+    expect(result.current.similarPatients).toEqual([]);
+    expect(result.current.isSearchingSimilarPatients).toBe(false);
+    expect(mockOpenmrsFetch).toHaveBeenCalledTimes(1);
+
+    // Debounce fires: still empty while the new request is in flight
+    await act(async () => {
+      vi.advanceTimersByTime(SIMILAR_PATIENTS_DEBOUNCE_MS);
+    });
+    expect(mockOpenmrsFetch).toHaveBeenCalledTimes(2);
+    expect(result.current.similarPatients).toEqual([]);
+    expect(result.current.isSearchingSimilarPatients).toBe(true);
+
+    // New request resolves with updated matches
+    await act(async () => {
+      resolveSecond({ data: { results: [secondMatch] } });
+      await Promise.resolve();
+    });
+    expect(result.current.similarPatients).toEqual([secondMatch]);
+    expect(result.current.isSearchingSimilarPatients).toBe(false);
+  });
 });
