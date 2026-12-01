@@ -147,6 +147,54 @@ describe('Identifiers component', () => {
     });
   });
 
+  describe('Validation count', () => {
+    function renderWithCountingResolver() {
+      const resolver = vi.fn(async (values: FormValues) => ({ values, errors: {} }));
+      const view = renderWithRegistrationForm(
+        <ResourcesContextProvider value={mockResourcesContextValue}>
+          <Identifiers />
+        </ResourcesContextProvider>,
+        { contextValues: mockContextValues, initialValues: mockInitialFormValues as unknown as FormValues, resolver },
+      );
+      return { ...view, resolver };
+    }
+
+    async function expectValidations(resolver: ReturnType<typeof vi.fn>, count: number) {
+      await waitFor(() => expect(resolver).toHaveBeenCalledTimes(count));
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      });
+      expect(resolver).toHaveBeenCalledTimes(count);
+    }
+
+    it('validates the form once when it adds the default identifier types', async () => {
+      mockUseConfig.mockReturnValue({
+        ...getDefaultsFromConfigSchema(esmPatientRegistrationSchema),
+        defaultPatientIdentifierTypes: ['b4143563-16cd-4439-b288-f83d61670fc8'],
+      });
+      mockResourcesContextValue.identifierTypes = mockIdentifierTypes;
+      const { getValues, resolver } = renderWithCountingResolver();
+
+      await waitFor(() => expect(getValues().identifiers.idCard).toBeDefined());
+      await expectValidations(resolver, 1);
+    });
+
+    it('validates the form once when the overlay adds an identifier', async () => {
+      const user = userEvent.setup();
+      mockResourcesContextValue.identifierTypes = mockIdentifierTypes;
+      const { getValues, resolver } = renderWithCountingResolver();
+      await expectValidations(resolver, resolver.mock.calls.length);
+      const validationsBefore = resolver.mock.calls.length;
+
+      await user.click(screen.getByRole('button', { name: 'Configure' }));
+      await user.click(screen.getByRole('checkbox', { name: 'ID Card' }));
+      await user.click(screen.getByRole('button', { name: 'Configure identifiers' }));
+
+      expect(getValues().identifiers.idCard).toBeDefined();
+      await expectValidations(resolver, validationsBefore + 1);
+    });
+  });
+
   describe('User interaction', () => {
     it('opens identifier selection overlay when Configure button is clicked', async () => {
       const user = userEvent.setup();

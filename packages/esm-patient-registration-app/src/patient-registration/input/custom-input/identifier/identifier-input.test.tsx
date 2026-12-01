@@ -747,6 +747,73 @@ describe('IdentifierInput component', () => {
     });
   });
 
+  describe('Validation count', () => {
+    const ssn = {
+      identifierTypeUuid: 'a71403f3-8584-4289-ab41-2b4e5570bd45',
+      identifierName: 'SSN',
+      initialValue: 'A-1234567',
+      identifierValue: 'A-1234567',
+      autoGeneration: false,
+      preferred: false,
+      required: false,
+    } as PatientIdentifierValue;
+
+    function renderSsn(identifier: PatientIdentifierValue) {
+      renderWithRegistrationForm(
+        <ResourcesContextProvider value={mockResourcesContextValue}>
+          <IdentifierInput patientIdentifier={identifier} fieldName="ssn" />
+        </ResourcesContextProvider>,
+        {
+          initialValues: { ...mockInitialFormValues, identifiers: { ssn: identifier } },
+          contextValues: mockContextValues,
+          withValidation: true,
+        },
+      );
+    }
+
+    async function expectValidations(count: number) {
+      await waitFor(() => expect(resolverCalls.count).toBe(count));
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      });
+      expect(resolverCalls.count).toBe(count);
+    }
+
+    it('validates the form once for a typed character and once for a blur', async () => {
+      const user = userEvent.setup();
+      renderSsn({ ...ssn, identifierValue: 'A-123456' });
+      const input = screen.getByRole('textbox', { name: /ssn/i });
+      await user.click(input);
+      const validationsBefore = resolverCalls.count;
+
+      await user.type(input, '7');
+      await expectValidations(validationsBefore + 1);
+
+      await user.tab();
+      await expectValidations(validationsBefore + 2);
+    });
+
+    it('validates the form once when Edit shows the input', async () => {
+      const user = userEvent.setup();
+      renderSsn(ssn);
+      const validationsBefore = resolverCalls.count;
+
+      await user.click(screen.getByTestId('edit-button'));
+
+      await expectValidations(validationsBefore + 1);
+    });
+
+    it('validates the form once when Reset puts back the saved value', async () => {
+      const user = userEvent.setup();
+      renderSsn({ ...ssn, identifierValue: 'A-7654321' });
+      const validationsBefore = resolverCalls.count;
+
+      await user.click(screen.getByRole('button', { name: /reset/i }));
+
+      await expectValidations(validationsBefore + 1);
+    });
+  });
+
   describe('Format validation', () => {
     it('validates identifier format correctly for identifier types with regex formats', async () => {
       const user = userEvent.setup();
