@@ -464,6 +464,22 @@ describe('RelationshipsSection', () => {
       });
     });
 
+    it('validates the form once when the type of a saved relationship changes', async () => {
+      const user = userEvent.setup();
+      const resolver = vi.fn(async (values: FormValues) => ({ values, errors: {} }));
+      renderWithRegistrationForm(
+        <ResourcesContextProvider value={mockResourcesContextValue}>
+          <RelationshipsSection />
+        </ResourcesContextProvider>,
+        { initialValues: { ...initialFormValues, relationships: [{ ...savedRelationship }] }, resolver },
+      );
+
+      await user.selectOptions(screen.getByRole('combobox', { name: /relationship/i }), fatherValue);
+      await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+
+      expect(resolver).toHaveBeenCalledTimes(1);
+    });
+
     it('restores a deleted saved relationship when the user clicks undo', async () => {
       const user = userEvent.setup();
       const { getValues } = renderRelationshipsSectionInForm(

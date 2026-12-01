@@ -147,8 +147,8 @@ describe('DateAndTimeOfDeathField', () => {
 
       act(() => vi.mocked(OpenmrsDatePicker).mock.lastCall[0].onChange(null));
 
-      await waitFor(() => expect(vi.mocked(OpenmrsDatePicker).mock.lastCall[0].value).toBeUndefined());
-      expect(getValues().deathDate).toBeUndefined();
+      await waitFor(() => expect(vi.mocked(OpenmrsDatePicker).mock.lastCall[0].value).toBe(''));
+      expect(getValues().deathDate).toBe('');
     });
 
     it('passes the field name, value and blur handler, and isDead as isRequired, to the date picker', async () => {
@@ -274,6 +274,68 @@ describe('DateAndTimeOfDeathField', () => {
 
       const formatSelect = screen.getByLabelText(/time format/i) as HTMLSelectElement;
       expect(formatSelect.value).toBe('PM');
+    });
+  });
+
+  describe('Validation count', () => {
+    const mountWithResolver = (initialValues: Partial<FormValues>) => {
+      const resolver = vi.fn(async (values: FormValues) => ({ values, errors: {} }));
+      renderWithRegistrationForm(<DateAndTimeOfDeathField />, { initialValues, resolver });
+      return resolver;
+    };
+
+    it('validates the form once when a death date is picked', async () => {
+      const resolver = mountWithResolver({ isDead: true, deathDate: undefined });
+
+      act(() => vi.mocked(OpenmrsDatePicker).mock.lastCall[0].onChange(new Date(2020, 0, 15)));
+      await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+
+      expect(resolver).toHaveBeenCalledTimes(1);
+    });
+
+    it('validates the form once when a date segment is blurred', async () => {
+      const resolver = mountWithResolver({ isDead: true, deathDate: undefined });
+
+      act(() => vi.mocked(OpenmrsDatePicker).mock.lastCall[0].onBlur({ target: { name: '', id: 'segment-id' } }));
+      await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+
+      expect(resolver).toHaveBeenCalledTimes(1);
+    });
+
+    it('validates the time and the death date once for a key press in the time', async () => {
+      const user = userEvent.setup();
+      const resolver = mountWithResolver({ isDead: true, deathTime: '' });
+      const timeInput = screen.getByLabelText(/time of death/i);
+
+      await user.click(timeInput);
+      resolver.mockClear();
+      await user.keyboard('1');
+      await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+
+      // The time, then its deps (the death date).
+      expect(resolver).toHaveBeenCalledTimes(2);
+    });
+
+    it('validates the time and the death date once when the time is blurred', async () => {
+      const user = userEvent.setup();
+      const resolver = mountWithResolver({ isDead: true, deathTime: '' });
+
+      await user.click(screen.getByLabelText(/time of death/i));
+      resolver.mockClear();
+      await user.tab();
+      await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+
+      expect(resolver).toHaveBeenCalledTimes(2);
+    });
+
+    it('validates the time format and the death date once when a format is selected', async () => {
+      const user = userEvent.setup();
+      const resolver = mountWithResolver({ isDead: true, deathTimeFormat: 'AM' });
+
+      await user.selectOptions(screen.getByLabelText(/time format/i), 'PM');
+      await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+
+      expect(resolver).toHaveBeenCalledTimes(2);
     });
   });
 });

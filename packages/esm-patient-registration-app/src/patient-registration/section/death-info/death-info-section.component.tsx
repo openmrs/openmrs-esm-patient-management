@@ -1,10 +1,10 @@
 import React from 'react';
-import { useWatch } from 'react-hook-form';
+import { useController } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { Checkbox, Layer } from '@carbon/react';
-import { useFormHelpers } from '../../form-adapter';
 import { Field } from '../../field/field.component';
 import type { FormValues } from '../../patient-registration.types';
+import { validationDeps } from '../../validation/validation-deps';
 import styles from './../section.scss';
 
 export interface DeathInfoSectionProps {
@@ -13,8 +13,9 @@ export interface DeathInfoSectionProps {
 
 export const DeathInfoSection: React.FC<DeathInfoSectionProps> = ({ fields }) => {
   const { t } = useTranslation();
-  const isDead = useWatch<FormValues, 'isDead'>({ name: 'isDead' });
-  const { setFieldValue } = useFormHelpers();
+  const {
+    field: { value: isDead, onChange },
+  } = useController<FormValues, 'isDead'>({ name: 'isDead', rules: { deps: validationDeps.isDead } });
   const today = new Date();
 
   return (
@@ -26,7 +27,7 @@ export const DeathInfoSection: React.FC<DeathInfoSectionProps> = ({ fields }) =>
               checked={isDead}
               id="isDead"
               labelText={t('isDeadInputLabel', 'Is dead')}
-              onChange={(event, { checked, id }) => setFieldValue(id, checked)}
+              onChange={(event, { checked }) => onChange(checked)}
             />
           </div>
         </Layer>

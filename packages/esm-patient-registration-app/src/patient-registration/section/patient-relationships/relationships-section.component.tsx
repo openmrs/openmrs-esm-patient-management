@@ -42,10 +42,11 @@ const RelationshipView: React.FC<RelationshipViewProps> = ({
       const { target } = event;
       const field = target.name;
       const value = target.options[target.selectedIndex].value;
-      setFieldValue(field, value);
+      // The schema does not check the action, so only the type write validates the form.
       if (!relationship?.action) {
-        setFieldValue(`relationships[${index}].action`, 'UPDATE');
+        setFieldValue(`relationships[${index}].action`, 'UPDATE', false);
       }
+      setFieldValue(field, value);
     },
     [index, relationship?.action, setFieldValue],
   );
