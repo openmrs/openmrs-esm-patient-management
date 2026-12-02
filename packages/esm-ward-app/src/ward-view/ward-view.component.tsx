@@ -7,7 +7,11 @@ import useWardLocation from '../hooks/useWardLocation';
 import { useWardConfig } from './ward-view.resource';
 import styles from './ward-view.scss';
 
-const WardView: React.FC<{}> = () => {
+interface WardViewProps {
+  style?: React.CSSProperties;
+}
+
+const WardView: React.FC<WardViewProps> = ({ style }) => {
   const response = useWardLocation();
   const { isLoadingLocation, invalidLocation, location } = response;
   const { t } = useTranslation();
@@ -26,7 +30,7 @@ const WardView: React.FC<{}> = () => {
   const wardId = wardConfig.id;
 
   return (
-    <div className={classNames(styles.wardView, styles.verticalTiling)}>
+    <div className={classNames(styles.wardView, styles.verticalTiling)} style={style}>
       <ExtensionSlot name={wardId} />
     </div>
   );
