@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useField } from 'formik';
+import { useField } from '../../form-adapter';
 import { Field } from '../../field/field.component';
 import { usePatientRegistrationContext } from '../../patient-registration-context';
 import styles from './../section.scss';

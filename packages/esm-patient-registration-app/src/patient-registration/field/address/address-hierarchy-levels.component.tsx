@@ -1,7 +1,7 @@
 import React, { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAddressEntries, useAddressEntryFetchConfig } from './address-hierarchy.resource';
-import { useField } from 'formik';
+import { useField } from '../../form-adapter';
 import ComboInput from '../../input/combo-input/combo-input.component';
 
 interface AddressComboBoxProps {
@@ -30,9 +30,12 @@ const AddressComboBox: React.FC<AddressComboBoxProps> = ({ attribute }) => {
 
   const handleInputChange = useCallback(
     (newValue) => {
-      setValue(newValue);
+      if (meta.value !== newValue) {
+        setValue(newValue);
+        updateChildElements();
+      }
     },
-    [setValue],
+    [meta.value, setValue, updateChildElements],
   );
 
   const handleSelection = useCallback(
