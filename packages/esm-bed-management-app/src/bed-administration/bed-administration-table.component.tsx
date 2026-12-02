@@ -51,7 +51,7 @@ const BedAdministrationTable: React.FC<BedAdministrationTableProps> = ({ locatio
     isValidatingBedsGroupedByLocation,
     mutateBedsGroupedByLocation,
     errorFetchingBedsGroupedByLocation,
-  } = useBedsGroupedByLocation();
+  } = useBedsGroupedByLocation(locationUuid, locationName);
   const [filterOption, setFilterOption] = useState('ALL');
 
   function CustomTag({ condition }: { condition: boolean }) {
@@ -107,11 +107,8 @@ const BedAdministrationTable: React.FC<BedAdministrationTableProps> = ({ locatio
 
   const filteredData = useMemo(() => {
     const flattenedData = Array.isArray(bedsGroupedByLocation) ? bedsGroupedByLocation.flat() : [];
-    const locationBeds = locationUuid
-      ? flattenedData.filter((bed) => bed.location?.uuid === locationUuid)
-      : flattenedData;
-    return filterOption === 'ALL' ? locationBeds : locationBeds.filter((bed) => bed.status === filterOption);
-  }, [bedsGroupedByLocation, filterOption, locationUuid]);
+    return filterOption === 'ALL' ? flattenedData : flattenedData.filter((bed) => bed.status === filterOption);
+  }, [bedsGroupedByLocation, filterOption]);
 
   const [pageSize, setPageSize] = useState(10);
   const { results: paginatedData, currentPage, goTo } = usePagination(filteredData, pageSize);

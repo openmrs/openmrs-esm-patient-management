@@ -1,4 +1,4 @@
-import { expect } from '@playwright/test';
+import { expect, type APIRequestContext } from '@playwright/test';
 import { bedLocation, deleteBed, generateBedType, retireBedType } from '../commands';
 import { type Bed, type BedType } from '../commands/types';
 import { wardTest as test } from '../core';
@@ -7,6 +7,23 @@ import { BedAdministrationPage } from '../pages/bed-administration-page';
 
 let bed: Bed;
 let bedType: BedType;
+
+const getAvailableBedPosition = async (api: APIRequestContext, locationUuid: string) => {
+  const response = await api.get(`/openmrs/ws/rest/v1/bed?locationUuid=${locationUuid}&v=full`);
+  expect(response.ok()).toBeTruthy();
+  const { results } = (await response.json()) as { results: Array<{ row: number; column: number }> };
+  const occupiedPositions = new Set(results.map(({ row, column }) => `${row}:${column}`));
+
+  for (let row = 1; row <= 100; row++) {
+    for (let column = 1; column <= 100; column++) {
+      if (!occupiedPositions.has(`${row}:${column}`)) {
+        return { row, column };
+      }
+    }
+  }
+
+  throw new Error(`No available bed position found for location ${locationUuid}`);
+};
 
 test.beforeEach(async ({ api }) => {
   bedType = await generateBedType(api);
@@ -32,7 +49,7 @@ test('Add a bed from the Beds tab and see it in the ward view', async ({ page, a
 
   await test.step('And I open the Beds tab', async () => {
     await wardPage.openBedsTab();
-    await expect(page.getByRole('button', { name: /^Add bed$/ })).toBeVisible();
+    await expect(page.locator('[class*="headerActions"]').getByRole('button', { name: /^Add bed$/ })).toBeVisible();
   });
 
   await test.step('And I click the "Add bed" button', async () => {
@@ -44,10 +61,10 @@ test('Add a bed from the Beds tab and see it in the ward view', async ({ page, a
 
   await test.step('And I enter the bed details', async () => {
     const bedNumber = `W_${Date.now().toString().slice(-6)}`.slice(0, 10);
-    const randomPosition = () => Math.floor(Math.random() * 90) + 1;
+    const { row, column } = await getAvailableBedPosition(api, location.uuid);
     await bedAdministration.bedNumberInput().fill(bedNumber);
-    await bedAdministration.bedRowInput().fill(randomPosition().toString());
-    await bedAdministration.bedColumnInput().fill(randomPosition().toString());
+    await bedAdministration.bedRowInput().fill(row.toString());
+    await bedAdministration.bedColumnInput().fill(column.toString());
     await bedAdministration.occupancyStatusInput().selectOption({ value: 'AVAILABLE' });
     await bedAdministration.bedTypeInput().selectOption(bedType.name);
     bed = { bedNumber } as Bed;

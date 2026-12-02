@@ -50,12 +50,12 @@ describe('WardHome', () => {
     await user.click(screen.getByRole('tab', { name: 'Beds' }));
 
     expect(screen.getByTestId('ward-beds-slot')).toBeInTheDocument();
-    expect(mockExtensionSlot).toHaveBeenCalledWith(
+    expect(mockExtensionSlot).toHaveBeenCalled();
+    expect(mockExtensionSlot.mock.calls[0][0]).toEqual(
       expect.objectContaining({
         name: 'ward-beds-slot',
         state: { locationUuid: 'ward-location-uuid', locationName: 'Ward A' },
       }),
-      expect.anything(),
     );
   });
 });

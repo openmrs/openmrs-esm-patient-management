@@ -227,8 +227,14 @@ describe('BedAdministrationTable', () => {
   });
 
   it('shows only beds for the given ward location', () => {
+    mockUseBedsGroupedByLocation.mockReturnValue({
+      ...defaultHookReturn,
+      bedsGroupedByLocation: [mockBeds[0]],
+    });
+
     renderWithSwr(<BedAdministrationTable locationUuid="location-uuid-1" locationName="Ward A" />);
 
+    expect(mockUseBedsGroupedByLocation).toHaveBeenCalledWith('location-uuid-1', 'Ward A');
     expect(screen.getByRole('cell', { name: 'BED-001' })).toBeInTheDocument();
     expect(screen.getByRole('cell', { name: 'BED-002' })).toBeInTheDocument();
     expect(screen.queryByRole('cell', { name: 'BED-003' })).not.toBeInTheDocument();
