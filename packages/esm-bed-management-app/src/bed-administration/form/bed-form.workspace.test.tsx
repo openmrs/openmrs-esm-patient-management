@@ -172,6 +172,22 @@ describe('BedFormWorkspace', () => {
     expect(screen.getByLabelText(/bed number/i)).toHaveValue('UPD-001');
   });
 
+  it('does not let the tags be changed until the saved tags load', () => {
+    mockUseBedTagMappings.mockReturnValue({ bedTagMappings: [], isLoading: true, error: null });
+    const { rerender } = renderBedFormWorkspace({ bed: mockBedData });
+
+    expect(screen.getByRole('combobox', { name: /bed tags/i })).toBeDisabled();
+
+    mockUseBedTagMappings.mockReturnValue({
+      bedTagMappings: [{ uuid: 'tag-uuid-1', name: 'ICU' }] as any,
+      isLoading: false,
+      error: null,
+    });
+    rerender(<BedFormWorkspace {...createWorkspaceProps({ mutateBeds: mockMutateBeds, bed: mockBedData })} />);
+
+    expect(screen.getByRole('combobox', { name: /bed tags/i })).toBeEnabled();
+  });
+
   it('calls closeWorkspace when cancel is clicked', async () => {
     const user = userEvent.setup();
     renderBedFormWorkspace();

@@ -351,7 +351,9 @@ const BedFormWorkspace: React.FC<Workspace2DefinitionProps<BedFormWorkspaceConfi
                   return (
                     <div>
                       <MultiSelect
-                        disabled={!availableBedTags.length}
+                        // Until the saved tags load, a change here would replace them, and saving would
+                        // delete the ones that weren't loaded yet
+                        disabled={!availableBedTags.length || (isEditing && isLoadingBedTags)}
                         id="bedTags"
                         invalid={!!errors.bedTags?.message}
                         invalidText={errors.bedTags?.message}
