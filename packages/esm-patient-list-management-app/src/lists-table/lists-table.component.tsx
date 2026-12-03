@@ -155,7 +155,6 @@ const ListsTable: React.FC<PatientListTableProps> = ({
     return (
       <DataTableSkeleton
         columnCount={headers.length}
-        compact={isDesktop(layout)}
         role="progressbar"
         rowCount={pageSize}
         showHeader={false}
