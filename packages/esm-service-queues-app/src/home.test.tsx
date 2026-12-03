@@ -74,7 +74,7 @@ describe('Home Component', () => {
     render(<Home />);
 
     expect(screen.getByRole('heading', { name: /waiting list/i })).toBeInTheDocument();
-    expect(screen.getByRole('search', { name: /search this list/i })).toBeInTheDocument();
+    expect(screen.getByRole('searchbox', { name: /filter table/i })).toBeInTheDocument();
     expect(screen.getByRole('table', { name: /queue table/i })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /clear queue entries/i })).not.toBeInTheDocument();
 
