@@ -121,9 +121,12 @@ describe('DateAndTimeOfDeathField', () => {
     });
 
     it('writes local midnight of the picked date', async () => {
+      const user = userEvent.setup();
       const { getValues } = renderDateAndTimeOfDeathFieldInForm({ isDead: true });
 
-      fireEvent.change(screen.getByLabelText(/date of death/i), { target: { value: '2020-01-15T13:45:30' } });
+      // The mocked picker reads the whole input text as a date, so the date and time go in as one paste.
+      await user.click(screen.getByLabelText(/date of death/i));
+      await user.paste('2020-01-15T13:45:30');
 
       await waitFor(() => expect(getValues().deathDate).toEqual(new Date(2020, 0, 15, 0, 0, 0, 0)));
     });
