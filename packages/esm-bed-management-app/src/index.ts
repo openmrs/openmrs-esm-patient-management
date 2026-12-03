@@ -17,8 +17,6 @@ export function startupApp() {
 
 export const root = getAsyncLifecycle(() => import('./root.component'), options);
 
-export const adminCardLink = getAsyncLifecycle(() => import('./admin-card-link.component'), options);
-
 export const wardBedsAdministration = getAsyncLifecycle(
   () => import('./bed-administration/bed-administration-table.component'),
   options,

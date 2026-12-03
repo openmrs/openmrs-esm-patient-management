@@ -1,17 +1,28 @@
 import React, { useState } from 'react';
 import { Tab, TabList, TabPanel, TabPanels, Tabs } from '@carbon/react';
-import { ExtensionSlot } from '@openmrs/esm-framework';
+import { ExtensionSlot, restBaseUrl } from '@openmrs/esm-framework';
 import { useTranslation } from 'react-i18next';
+import { useSWRConfig } from 'swr';
 import useWardLocation from '../hooks/useWardLocation';
 import WardView from '../ward-view/ward-view.component';
 import styles from './ward-home.scss';
 
 const wardViewTabIndex = 0;
+const admissionLocationKeyPrefix = `${restBaseUrl}/admissionLocation/`;
 
 const WardHome: React.FC = () => {
   const { t } = useTranslation();
   const { location, invalidLocation } = useWardLocation();
+  const { mutate } = useSWRConfig();
   const [selectedTabIndex, setSelectedTabIndex] = useState(wardViewTabIndex);
+
+  const handleTabChange = ({ selectedIndex }: { selectedIndex: number }) => {
+    setSelectedTabIndex(selectedIndex);
+
+    if (selectedIndex === wardViewTabIndex && location?.uuid) {
+      mutate((key) => typeof key === 'string' && key.startsWith(`${admissionLocationKeyPrefix}${location.uuid}?`));
+    }
+  };
 
   if (invalidLocation) {
     return <WardView />;
@@ -19,7 +30,7 @@ const WardHome: React.FC = () => {
 
   return (
     <div className={styles.wardHome}>
-      <Tabs selectedIndex={selectedTabIndex} onChange={({ selectedIndex }) => setSelectedTabIndex(selectedIndex)}>
+      <Tabs selectedIndex={selectedTabIndex} onChange={handleTabChange}>
         <TabList aria-label={t('wardViews', 'Ward views')} className={styles.tabList} contained>
           <Tab className={styles.tab}>{t('wardView', 'Ward view')}</Tab>
           <Tab className={styles.tab}>{t('beds', 'Beds')}</Tab>

@@ -12,11 +12,6 @@
   ],
   "extensions": [
     {
-      "component": "adminCardLink",
-      "name": "bed-management-admin-card-link",
-      "slot": "system-admin-page-card-link-slot"
-    },
-    {
       "component": "wardBedsAdministration",
       "name": "ward-beds-administration",
       "slot": "ward-beds-slot"
