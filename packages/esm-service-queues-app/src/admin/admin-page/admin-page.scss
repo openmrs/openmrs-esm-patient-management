@@ -2,12 +2,6 @@
 @use '@carbon/type';
 @use '@openmrs/esm-styleguide/src/vars' as *;
 
-.adminPage {
-  padding-top: layout.$spacing-05;
-  background-color: var(--cds-background);
-  min-height: calc(100vh - var(--omrs-navbar-height) - layout.$spacing-12);
-}
-
 .manageQueues {
   padding: 0 layout.$spacing-05 layout.$spacing-05;
   background-color: var(--cds-background);
@@ -55,10 +49,6 @@
 }
 
 @media (max-width: 768px) {
-  .adminPage {
-    padding-top: layout.$spacing-03;
-  }
-
   .manageQueues {
     padding: 0 layout.$spacing-03 layout.$spacing-03;
   }

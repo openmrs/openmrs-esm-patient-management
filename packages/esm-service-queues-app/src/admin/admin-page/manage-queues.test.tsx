@@ -2,12 +2,10 @@ import React from 'react';
 import { vi, describe, expect, it, beforeEach } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { getDefaultsFromConfigSchema, launchWorkspace2, useConfig } from '@openmrs/esm-framework';
-import { type ConfigObject, configSchema } from '../../config-schema';
+import { launchWorkspace2 } from '@openmrs/esm-framework';
 import { useQueueRooms, useQueuesMutable } from '../queue-admin.resource';
 import ManageQueues from './manage-queues.component';
 
-const mockUseConfig = vi.mocked(useConfig<ConfigObject>);
 const mockLaunchWorkspace2 = vi.mocked(launchWorkspace2);
 const mockUseQueuesMutable = vi.mocked(useQueuesMutable);
 const mockUseQueueRooms = vi.mocked(useQueueRooms);
@@ -19,8 +17,6 @@ vi.mock('../queue-admin.resource', () => ({
 
 describe('ManageQueues', () => {
   beforeEach(() => {
-    mockLaunchWorkspace2.mockClear();
-    mockUseConfig.mockReturnValue(getDefaultsFromConfigSchema<ConfigObject>(configSchema));
     mockUseQueuesMutable.mockReturnValue({
       queues: [
         {
