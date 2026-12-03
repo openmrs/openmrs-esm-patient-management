@@ -68,7 +68,7 @@ describe('Autosuggest component', () => {
     it('renders with custom label text', () => {
       renderAutosuggest({ labelText: 'Search Person' });
 
-      expect(screen.getByLabelText('Search Person')).toBeInTheDocument();
+      expect(screen.getByRole('searchbox', { name: 'Search Person' })).toBeInTheDocument();
     });
   });
 

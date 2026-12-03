@@ -271,9 +271,7 @@ describe('PatientIdentifierOverlay component', () => {
         identifierTypes: manyIdentifierTypes,
       });
 
-      // Search input has both labelText and placeholder with same text, get the first one
-      const searchInputs = screen.getAllByLabelText(/search identifier/i);
-      const searchInput = searchInputs[0];
+      const searchInput = screen.getByRole('searchbox', { name: /search identifier/i });
       await user.type(searchInput, 'Passport');
 
       expect(screen.getByLabelText('Passport Number')).toBeInTheDocument();
