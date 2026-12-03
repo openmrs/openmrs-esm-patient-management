@@ -132,7 +132,7 @@ test.describe('Manage queues tab', () => {
     });
 
     await test.step('Then I should see a success message and the new queue in the table', async () => {
-      await expect(page.getByText(/queue created/i)).toBeVisible();
+      await expect(page.getByText('Queue created', { exact: true })).toBeVisible();
       await expect(page.getByRole('table', { name: /queues/i })).toContainText(queueName);
     });
   });
