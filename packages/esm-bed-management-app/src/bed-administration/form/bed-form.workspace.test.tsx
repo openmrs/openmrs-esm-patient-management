@@ -132,6 +132,7 @@ describe('BedFormWorkspace', () => {
     mockUseBedTagMappings.mockReturnValue({
       bedTagMappings: [],
       isLoading: false,
+      isValidating: false,
       error: null,
     });
   });
@@ -153,39 +154,39 @@ describe('BedFormWorkspace', () => {
     expect(screen.getByDisplayValue('BED-001')).toBeInTheDocument();
   });
 
-  it('keeps changes made before the bed tags finish loading', async () => {
-    const user = userEvent.setup();
-    mockUseBedTagMappings.mockReturnValue({ bedTagMappings: [], isLoading: true, error: null });
-    const { rerender } = renderBedFormWorkspace({ bed: mockBedData });
+  it('disables the form until the saved bed tags load', () => {
+    const bedFromBackend = { ...mockBedData, bedTags: undefined };
+    mockUseBedTagMappings.mockReturnValue({ bedTagMappings: [], isLoading: true, isValidating: true, error: null });
+    const { rerender } = renderBedFormWorkspace({ bed: bedFromBackend });
 
-    const bedNumberInput = screen.getByLabelText(/bed number/i);
-    await user.clear(bedNumberInput);
-    await user.type(bedNumberInput, 'UPD-001');
-
-    mockUseBedTagMappings.mockReturnValue({
-      bedTagMappings: [{ uuid: 'tag-uuid-1', name: 'ICU' }] as any,
-      isLoading: false,
-      error: null,
-    });
-    rerender(<BedFormWorkspace {...createWorkspaceProps({ mutateBeds: mockMutateBeds, bed: mockBedData })} />);
-
-    expect(screen.getByLabelText(/bed number/i)).toHaveValue('UPD-001');
-  });
-
-  it('does not let the tags be changed until the saved tags load', () => {
-    mockUseBedTagMappings.mockReturnValue({ bedTagMappings: [], isLoading: true, error: null });
-    const { rerender } = renderBedFormWorkspace({ bed: mockBedData });
-
+    expect(screen.getByText(/loading bed tags/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/bed number/i)).toBeDisabled();
     expect(screen.getByRole('combobox', { name: /bed tags/i })).toBeDisabled();
 
     mockUseBedTagMappings.mockReturnValue({
-      bedTagMappings: [{ uuid: 'tag-uuid-1', name: 'ICU' }] as any,
+      bedTagMappings: [{ uuid: 'tag-uuid-1', name: 'ICU' }],
       isLoading: false,
+      isValidating: false,
       error: null,
     });
-    rerender(<BedFormWorkspace {...createWorkspaceProps({ mutateBeds: mockMutateBeds, bed: mockBedData })} />);
+    rerender(<BedFormWorkspace {...createWorkspaceProps({ mutateBeds: mockMutateBeds, bed: bedFromBackend })} />);
 
-    expect(screen.getByRole('combobox', { name: /bed tags/i })).toBeEnabled();
+    expect(screen.getByLabelText(/bed number/i)).toBeEnabled();
+    expect(screen.getByRole('combobox', { name: /bed tags/i })).toHaveAccessibleName(/total items selected: 1/i);
+  });
+
+  it('keeps the form disabled when the saved bed tags fail to load', () => {
+    mockUseBedTagMappings.mockReturnValue({
+      bedTagMappings: [],
+      isLoading: false,
+      isValidating: false,
+      error: new Error('Internal Server Error'),
+    });
+    renderBedFormWorkspace({ bed: { ...mockBedData, bedTags: undefined } });
+
+    expect(screen.getByText(/error loading bed tags/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/bed number/i)).toBeDisabled();
+    expect(screen.getByRole('button', { name: /save/i })).toBeDisabled();
   });
 
   it('calls closeWorkspace when cancel is clicked', async () => {
