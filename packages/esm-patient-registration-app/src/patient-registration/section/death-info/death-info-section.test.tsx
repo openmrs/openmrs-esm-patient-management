@@ -146,6 +146,10 @@ describe('Death info section', () => {
       await waitFor(() =>
         expect(screen.getByRole('status', { name: 'Death date error' })).toHaveTextContent('Death date is required'),
       );
+
+      await user.click(screen.getByRole('checkbox', { name: /is dead/i }));
+
+      await waitFor(() => expect(screen.getByRole('status', { name: 'Death date error' })).toBeEmptyDOMElement());
     });
 
     it('shows and hides the death fields when isDead is set from outside', async () => {

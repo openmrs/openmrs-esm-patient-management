@@ -132,7 +132,7 @@ describe('DateAndTimeOfDeathField', () => {
       const user = userEvent.setup();
       renderWithOutsideButtons({ isDead: true });
 
-      // A change elsewhere validates the whole form, so deathDate has its error but is not touched yet.
+      // Typing the time validates deathDate through its deps, so deathDate has its error but is not touched yet.
       await user.type(screen.getByLabelText(/time of death/i), '1');
       await waitFor(() => expect(screen.getByLabelText(/time of death/i)).toHaveValue('1'));
       expect(screen.queryByText('Death date is required')).not.toBeInTheDocument();

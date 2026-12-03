@@ -5,7 +5,7 @@ import { useController, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { Layer, SelectItem, TimePicker, TimePickerSelect } from '@carbon/react';
 import { OpenmrsDatePicker } from '@openmrs/esm-framework';
-import { getChangeValue, useFieldHandlers } from '../../form-adapter';
+import { useFieldHandlers } from '../../form-adapter';
 import type { FormValues } from '../../patient-registration.types';
 import { validationDeps } from '../../validation/validation-deps';
 import styles from '../field.scss';
@@ -77,13 +77,13 @@ function DeathTimeField() {
   const deathTimeField = {
     name: 'deathTime',
     value: deathTimeValue,
-    onChange: (event: React.ChangeEvent<HTMLInputElement>) => onDeathTimeChange(getChangeValue(event)),
+    onChange: onDeathTimeChange,
     onBlur: onDeathTimeBlur,
   };
   const deathTimeFormatField = {
     name: 'deathTimeFormat',
     value: deathTimeFormatValue,
-    onChange: (event: React.ChangeEvent<HTMLSelectElement>) => onDeathTimeFormatChange(getChangeValue(event)),
+    onChange: onDeathTimeFormatChange,
     onBlur: onDeathTimeFormatBlur,
   };
 

@@ -4,7 +4,6 @@ import { useController } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { InlineNotification, Layer, Select, SelectItem, SelectSkeleton, TextInput } from '@carbon/react';
 import { useConfig } from '@openmrs/esm-framework';
-import { getChangeValue } from '../../form-adapter';
 import { useConceptAnswers } from '../field.resource';
 import type { FormValues } from '../../patient-registration.types';
 import type { RegistrationConfig } from '../../../config-schema';
@@ -25,13 +24,13 @@ export const CauseOfDeathField: React.FC = () => {
   const deathCauseField = {
     name: 'deathCause',
     value: deathCause,
-    onChange: (event: React.ChangeEvent<HTMLSelectElement>) => onDeathCauseChange(getChangeValue(event)),
+    onChange: onDeathCauseChange,
     onBlur: onDeathCauseBlur,
   };
   const nonCodedCauseOfDeathField = {
     name: 'nonCodedCauseOfDeath',
     value: nonCodedCauseOfDeath,
-    onChange: (event: React.ChangeEvent<HTMLInputElement>) => onNonCodedCauseOfDeathChange(getChangeValue(event)),
+    onChange: onNonCodedCauseOfDeathChange,
     onBlur: onNonCodedCauseOfDeathBlur,
   };
 
