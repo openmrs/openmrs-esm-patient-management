@@ -2,7 +2,6 @@ import React from 'react';
 import { type FieldPath, useController } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { Layer, Select, SelectItem } from '@carbon/react';
-import { getChangeValue } from '../../../form-adapter';
 import type { FormValues } from '../../../patient-registration.types';
 
 interface SelectInputProps {
@@ -31,7 +30,7 @@ export const SelectInput: React.FC<SelectInputProps> = ({ name, options, label, 
           id="identifier"
           name={name}
           value={value as string | undefined}
-          onChange={(event) => onChange(getChangeValue(event))}
+          onChange={onChange}
           onBlur={onBlur}
           ref={ref}
           labelText={labelText}>
