@@ -2,23 +2,28 @@ import React from 'react';
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { screen, waitFor } from '@testing-library/react';
-import { Form, Formik } from 'formik';
 import { getDefaultsFromConfigSchema, useConfig, userHasAccess, UserHasAccess } from '@openmrs/esm-framework';
 import { esmPatientRegistrationSchema, type RegistrationConfig } from '../../../../config-schema';
-import { renderWithContext } from 'tools';
 import { ResourcesContextProvider } from '../../../../resources-context';
-import { type Resources } from '../../../../registration.resource';
-import {
-  PatientRegistrationContextProvider,
-  type PatientRegistrationContextProps,
-} from '../../../patient-registration-context';
+import { createPatternRuleRegistry, PatternRulesProvider } from '../../../validation/pattern-rules';
+import { renderWithRegistrationForm } from '../../../../test-utils/render-with-registration-form';
+import IdentifierInput, { promoteFallbackPreferredIdentifier } from './identifier-input.component';
+import type { Resources } from '../../../../registration.resource';
+import type { PatientRegistrationContextProps } from '../../../patient-registration-context';
 import type {
   AddressTemplate,
   FormValues,
   IdentifierSource,
   PatientIdentifierValue,
 } from '../../../patient-registration.types';
-import IdentifierInput, { promoteFallbackPreferredIdentifier } from './identifier-input.component';
+
+const validationConfig = {
+  freeTextFieldConceptUuid: 'free-text-uuid',
+  fieldConfigurations: {
+    gender: [{ label: 'M', value: 'male' }],
+    identifier: { allowPreferredSelection: false },
+  },
+} as unknown as RegistrationConfig;
 
 const mockIdentifierTypes = [
   {
@@ -99,7 +104,6 @@ const mockContextValues: PatientRegistrationContextProps = {
   setFieldValue: vi.fn(),
   setInitialFormValues: vi.fn(),
   setFieldTouched: vi.fn(),
-  validationSchema: null,
   values: mockInitialFormValues,
 };
 
@@ -108,7 +112,7 @@ const mockUserHasAccess = vi.mocked(UserHasAccess);
 const mockUserHasAccessCheck = vi.mocked(userHasAccess);
 
 /**
- * Helper to render IdentifierInput component with Formik.
+ * Helper to render IdentifierInput component in a registration form.
  */
 function renderIdentifierInput(
   patientIdentifier: PatientIdentifierValue,
@@ -117,16 +121,11 @@ function renderIdentifierInput(
   contextValues: Partial<PatientRegistrationContextProps> = {},
   resources: Resources = mockResourcesContextValue,
 ) {
-  return renderWithContext(
-    <Formik initialValues={initialValues} onSubmit={vi.fn()}>
-      <Form>
-        <PatientRegistrationContextProvider value={{ ...mockContextValues, ...contextValues }}>
-          <IdentifierInput patientIdentifier={patientIdentifier} fieldName={fieldName} />
-        </PatientRegistrationContextProvider>
-      </Form>
-    </Formik>,
-    ResourcesContextProvider,
-    resources,
+  return renderWithRegistrationForm(
+    <ResourcesContextProvider value={resources}>
+      <IdentifierInput patientIdentifier={patientIdentifier} fieldName={fieldName} />
+    </ResourcesContextProvider>,
+    { initialValues, contextValues: { ...mockContextValues, ...contextValues } },
   );
 }
 
@@ -154,6 +153,44 @@ describe('IdentifierInput component', () => {
     preferred: true,
     required: true,
   } as PatientIdentifierValue;
+
+  describe('Pattern rule', () => {
+    it('registers the format rule only while the input is visible', async () => {
+      const user = userEvent.setup();
+      const registry = createPatternRuleRegistry();
+      const ssn = {
+        identifierTypeUuid: 'a71403f3-8584-4289-ab41-2b4e5570bd45',
+        initialValue: 'A-1',
+        identifierValue: 'A-1',
+        identifierName: 'SSN',
+        autoGeneration: false,
+        preferred: false,
+        required: true,
+      } as PatientIdentifierValue;
+
+      renderWithRegistrationForm(
+        <ResourcesContextProvider value={mockResourcesContextValue}>
+          <PatternRulesProvider registry={registry}>
+            <IdentifierInput patientIdentifier={ssn} fieldName="ssn" />
+          </PatternRulesProvider>
+        </ResourcesContextProvider>,
+        { contextValues: mockContextValues },
+      );
+
+      expect(registry.getRules()).toEqual([]);
+
+      await user.click(screen.getByTestId('edit-button'));
+
+      expect(registry.getRules()).toEqual([
+        {
+          path: 'identifiers.ssn.identifierValue',
+          pattern: '^[A-Z]{1}-[0-9]{7}$',
+          message: 'Identifier should be one letter, followed by a dash, and then 7 digits e.g. A-1234567',
+          onInvalidPattern: 'pass',
+        },
+      ]);
+    });
+  });
 
   describe('Rendering', () => {
     it('shows the identifier input', () => {
@@ -646,16 +683,16 @@ describe('IdentifierInput component', () => {
         },
       };
 
-      renderWithContext(
-        <Formik initialValues={initialValues} onSubmit={vi.fn()}>
-          <Form>
-            <PatientRegistrationContextProvider value={testContextValues}>
-              <IdentifierInput patientIdentifier={ssnIdentifier} fieldName={fieldName} />
-            </PatientRegistrationContextProvider>
-          </Form>
-        </Formik>,
-        ResourcesContextProvider,
-        mockResourcesContextValue,
+      renderWithRegistrationForm(
+        <ResourcesContextProvider value={mockResourcesContextValue}>
+          <IdentifierInput patientIdentifier={ssnIdentifier} fieldName={fieldName} />
+        </ResourcesContextProvider>,
+        {
+          initialValues: initialValues as Partial<FormValues>,
+          contextValues: testContextValues,
+          withValidation: true,
+          config: validationConfig,
+        },
       );
 
       const input = screen.getByRole('textbox', {
