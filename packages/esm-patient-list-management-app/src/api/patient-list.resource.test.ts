@@ -82,7 +82,7 @@ describe('patient list resource', () => {
       expect(secondPageUrl.searchParams.get('startIndex')).toBe('50');
     });
 
-    it('can be aborted while loading any page', async () => {
+    it('passes the abort signal to every page request', async () => {
       mockServer();
       const ac = new AbortController();
 
