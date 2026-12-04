@@ -28,6 +28,14 @@ export class WardPage {
     await this.page.goto('home/ward');
   }
 
+  async openBedsTab() {
+    await this.page.getByRole('tab', { name: 'Beds' }).click();
+  }
+
+  async openWardViewTab() {
+    await this.page.getByRole('tab', { name: 'Ward view' }).click();
+  }
+
   async clickManageAdmissionRequests() {
     await this.manageAdmissionRequestsButton().click();
   }

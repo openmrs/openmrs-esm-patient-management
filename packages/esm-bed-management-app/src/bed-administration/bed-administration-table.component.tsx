@@ -25,9 +25,14 @@ import CardHeader from '../card-header/card-header.component';
 import Header from '../header/header.component';
 import styles from './bed-administration-table.scss';
 
-const BedAdministrationTable: React.FC = () => {
+interface BedAdministrationTableProps {
+  locationUuid?: string;
+  locationName?: string;
+}
+
+const BedAdministrationTable: React.FC<BedAdministrationTableProps> = ({ locationUuid, locationName }) => {
   const { t } = useTranslation();
-  const headerTitle = t('bedAllocation', 'Bed allocation');
+  const headerTitle = locationUuid ? t('beds', 'Beds') : t('bedAllocation', 'Bed allocation');
   const layout = useLayoutType();
   const isTablet = layout === 'tablet';
   const responsiveSize = isTablet ? 'lg' : 'sm';
@@ -38,7 +43,7 @@ const BedAdministrationTable: React.FC = () => {
     isValidatingBedsGroupedByLocation,
     mutateBedsGroupedByLocation,
     errorFetchingBedsGroupedByLocation,
-  } = useBedsGroupedByLocation();
+  } = useBedsGroupedByLocation(locationUuid, locationName);
   const [filterOption, setFilterOption] = useState('ALL');
 
   function CustomTag({ condition }: { condition: boolean }) {
@@ -65,13 +70,17 @@ const BedAdministrationTable: React.FC = () => {
         mutateBeds: mutateBedsGroupedByLocation,
       };
 
+      if (locationUuid) {
+        config.defaultLocation = { uuid: locationUuid, display: locationName };
+      }
+
       if (mode === 'edit' && bed) {
         config.bed = bed;
       }
 
       launchWorkspace2('bed-form-workspace', config);
     },
-    [mutateBedsGroupedByLocation],
+    [mutateBedsGroupedByLocation, locationUuid, locationName],
   );
 
   const handleBedStatusChange = ({ selectedItem }: { selectedItem: string }) =>
@@ -159,7 +168,7 @@ const BedAdministrationTable: React.FC = () => {
   if (isLoadingBedsGroupedByLocation && !bedsGroupedByLocation.length) {
     return (
       <>
-        <Header title={t('bedAllocation', 'Bed allocation')} />
+        <Header title={headerTitle} />
         <div className={styles.widgetCard}>
           <DataTableSkeleton role="progressbar" zebra />
         </div>
@@ -170,7 +179,7 @@ const BedAdministrationTable: React.FC = () => {
   if (errorFetchingBedsGroupedByLocation) {
     return (
       <>
-        <Header title={t('bedAllocation', 'Bed allocation')} />
+        <Header title={headerTitle} />
         <div className={styles.widgetCard}>
           <ErrorState error={errorFetchingBedsGroupedByLocation} headerTitle={headerTitle} />
         </div>
@@ -180,7 +189,7 @@ const BedAdministrationTable: React.FC = () => {
 
   return (
     <>
-      <Header title={t('bedAllocation', 'Bed allocation')} />
+      <Header title={headerTitle} />
       <div className={styles.widgetCard}>
         <CardHeader title={headerTitle}>
           <span className={styles.backgroundDataFetchingIndicator}>

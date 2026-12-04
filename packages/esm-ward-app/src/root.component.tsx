@@ -1,6 +1,6 @@
 import React from 'react';
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
-import WardView from './ward-view/ward-view.component';
+import WardHome from './ward-home/ward-home.component';
 
 const Root: React.FC = () => {
   // t('wards', 'Wards')
@@ -10,8 +10,8 @@ const Root: React.FC = () => {
     <main>
       <BrowserRouter basename={wardViewBasename}>
         <Routes>
-          <Route path="/" element={<WardView />} />
-          <Route path="/:locationUuid" element={<WardView />} />
+          <Route path="/" element={<WardHome />} />
+          <Route path="/:locationUuid" element={<WardHome />} />
         </Routes>
       </BrowserRouter>
     </main>

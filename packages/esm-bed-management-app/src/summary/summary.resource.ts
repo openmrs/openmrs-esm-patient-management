@@ -9,6 +9,7 @@ import type {
   BedTagPayload,
   BedType,
   BedTypePayload,
+  Location as BedLocation,
   LocationFetchResponse,
   MappedBedData,
 } from '../types';
@@ -82,7 +83,7 @@ export const useLocationName = (locationUuid: string) => {
   return results;
 };
 
-export function useBedsGroupedByLocation() {
+export function useBedsGroupedByLocation(locationUuid?: string, locationName?: string) {
   const { admissionLocations, isLoadingAdmissionLocations } = useLocationsWithAdmissionTag();
 
   const [error, setError] = useState<Error | null>(null);
@@ -94,7 +95,16 @@ export function useBedsGroupedByLocation() {
     let isSubscribed = true;
     if (!isLoadingAdmissionLocations && admissionLocations && isValidating) {
       const fetchData = async () => {
-        const promises = admissionLocations.map(async (location) => {
+        let locations = admissionLocations;
+        if (locationUuid) {
+          const scopedLocation =
+            admissionLocations.find((location) => location.uuid === locationUuid) ??
+            ({ uuid: locationUuid, display: locationName ?? locationUuid } as BedLocation);
+          locations = [scopedLocation, ...(scopedLocation.childLocations ?? [])];
+        }
+        const uniqueLocations = Array.from(new Map(locations.map((location) => [location.uuid, location])).values());
+
+        const promises = uniqueLocations.map(async (location) => {
           const bedsUrl = `${restBaseUrl}/bed?locationUuid=${location.uuid}`;
           const bedsFetchResult = await openmrsFetch<BedFetchResponse>(bedsUrl, {
             method: 'GET',
@@ -129,7 +139,7 @@ export function useBedsGroupedByLocation() {
     return () => {
       isSubscribed = false;
     };
-  }, [admissionLocations, isLoadingAdmissionLocations, isValidating]);
+  }, [admissionLocations, isLoadingAdmissionLocations, isValidating, locationName, locationUuid]);
 
   const mutate = useCallback(() => {
     setIsValidating(true);
