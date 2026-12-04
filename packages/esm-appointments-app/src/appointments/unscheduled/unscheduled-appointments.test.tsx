@@ -89,6 +89,23 @@ describe('UnscheduledAppointments', () => {
     expect(phoneNumber).toBeInTheDocument();
   });
 
+  it('shows Other and Unknown genders as such, not as Male', async () => {
+    mockUseUnscheduledAppointments.mockReturnValue({
+      isLoading: false,
+      data: [
+        { ...mockUnscheduledAppointments[0], uuid: '1', name: 'Patient Other', gender: 'O' },
+        { ...mockUnscheduledAppointments[0], uuid: '2', name: 'Patient Unknown', gender: 'U' },
+      ],
+      error: null,
+    });
+
+    render(<UnscheduledAppointments />);
+
+    expect(await screen.findByText('Other')).toBeInTheDocument();
+    expect(screen.getByText('Unknown')).toBeInTheDocument();
+    expect(screen.queryByText('Male')).not.toBeInTheDocument();
+  });
+
   it('allows the user to search for appointments', async () => {
     const user = userEvent.setup();
 
