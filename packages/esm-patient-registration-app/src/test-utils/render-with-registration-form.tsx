@@ -1,7 +1,14 @@
 import React, { useMemo, useRef } from 'react';
 import { vi } from 'vitest';
 import { render, type RenderResult } from '@testing-library/react';
-import { FormProvider, useForm, useFormContext, useFormState, type UseFormReturn } from 'react-hook-form';
+import {
+  FormProvider,
+  type Resolver,
+  useForm,
+  useFormContext,
+  useFormState,
+  type UseFormReturn,
+} from 'react-hook-form';
 import { useConfig } from '@openmrs/esm-framework';
 import { useFormHelpers, useRevalidateOnChange, useStableFormValues } from '../patient-registration/form-adapter';
 import {
@@ -28,6 +35,8 @@ export interface RenderWithRegistrationFormOptions {
   config?: RegistrationConfig;
   /** Called when the form is submitted and valid. */
   onSubmit?: (values: FormValues) => void;
+  /** Replaces the resolver, for example with a spy that counts validations. Takes precedence over `withValidation`. */
+  resolver?: Resolver<FormValues>;
 }
 
 export type RenderWithRegistrationFormResult = RenderResult & {
@@ -74,17 +83,17 @@ const TestForm: React.FC<{
   const config = options.config ?? defaultConfig;
   const resolver = useMemo(
     () =>
-      options.withValidation
+      options.resolver ??
+      (options.withValidation
         ? createRegistrationResolver(getValidationSchema(config, translate, patternRules.getRules))
-        : undefined,
-    [options.withValidation, config, patternRules],
+        : undefined),
+    [options.resolver, options.withValidation, config, patternRules],
   );
 
   const form = useForm<FormValues>({
     defaultValues: options.initialValues as FormValues,
     resolver,
-    mode: 'onSubmit',
-    reValidateMode: 'onSubmit',
+    mode: 'all',
     shouldFocusError: false,
   });
   formRef.current = form;

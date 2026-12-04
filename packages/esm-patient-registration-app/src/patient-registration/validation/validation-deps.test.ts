@@ -1,0 +1,111 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { type RegistrationConfig } from '../../config-schema';
+import { type FormValues } from '../patient-registration.types';
+import { unidentifiedPatientAttributeTypeUuid } from '../field/name/name-field.component';
+import { getValidationSchema } from './patient-registration-validation';
+import { validateRegistrationForm } from './validate-registration-form';
+import { validationDeps } from './validation-deps';
+
+const config = {
+  freeTextFieldConceptUuid: 'free-text-uuid',
+  fieldConfigurations: {
+    gender: [
+      { label: 'M', value: 'male' },
+      { label: 'F', value: 'female' },
+    ],
+    identifier: { allowPreferredSelection: false },
+  },
+} as unknown as RegistrationConfig;
+
+const validValues = {
+  givenName: 'John',
+  middleName: '',
+  familyName: 'Doe',
+  additionalGivenName: '',
+  additionalFamilyName: '',
+  addNameInLocalLanguage: false,
+  gender: 'male',
+  birthdate: new Date('1990-01-01'),
+  birthdateEstimated: false,
+  yearsEstimated: 0,
+  monthsEstimated: '',
+  isDead: false,
+  deathDate: null,
+  attributes: { [unidentifiedPatientAttributeTypeUuid]: 'false' },
+  identifiers: {},
+};
+
+async function errorPaths(values: Record<string, unknown>): Promise<Array<string>> {
+  const schema = getValidationSchema(
+    config,
+    (_key: string, defaultValue: string) => defaultValue,
+    () => [],
+  );
+  return Object.keys(await validateRegistrationForm(schema, values as unknown as FormValues));
+}
+
+/**
+ * Each case makes the writes of one user action, each through a field's own controller. Any other field whose error
+ * appears or goes away must be in the deps of a written field, or React Hook Form shows that error late. A written
+ * field validates itself.
+ */
+const cases: Array<{ name: string; start: Record<string, unknown>; writes: Record<string, unknown> }> = [
+  {
+    name: 'a birthdate after the death date',
+    start: { ...validValues, deathDate: new Date('2000-01-01') },
+    writes: { birthdate: new Date('2010-01-01') },
+  },
+  {
+    name: 'a birthdate before the death date again',
+    start: { ...validValues, birthdate: new Date('2010-01-01'), deathDate: new Date('2000-01-01') },
+    writes: { birthdate: new Date('1990-01-01') },
+  },
+  {
+    // The date of birth toggle writes the four birth fields together.
+    name: 'the date of birth toggle to unknown',
+    start: { ...validValues, birthdate: null, deathDate: new Date('2000-01-01') },
+    writes: { birthdateEstimated: true, birthdate: '', yearsEstimated: 0, monthsEstimated: '' },
+  },
+  {
+    name: 'the date of birth toggle to known',
+    start: { ...validValues, birthdateEstimated: true, birthdate: null, yearsEstimated: null },
+    writes: { birthdateEstimated: false, birthdate: '', yearsEstimated: 0, monthsEstimated: '' },
+  },
+  { name: 'an empty given name', start: validValues, writes: { givenName: '' } },
+  { name: 'an empty family name', start: validValues, writes: { familyName: '' } },
+  { name: 'an empty sex', start: validValues, writes: { gender: '' } },
+  {
+    name: 'negative estimated years',
+    start: { ...validValues, birthdateEstimated: true },
+    writes: { yearsEstimated: -1 },
+  },
+  {
+    name: 'negative estimated months',
+    start: { ...validValues, birthdateEstimated: true },
+    writes: { monthsEstimated: -1 },
+  },
+];
+
+describe('validationDeps', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-06-15T10:00:00'));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it.each(cases)('lists every other field whose error changes with $name', async ({ start, writes }) => {
+    const before = await errorPaths(start);
+    const after = await errorPaths({ ...start, ...writes });
+    const writtenFields = Object.keys(writes);
+    const changedOtherFields = [
+      ...before.filter((path) => !after.includes(path)),
+      ...after.filter((path) => !before.includes(path)),
+    ].filter((path) => !writtenFields.includes(path));
+
+    const deps = writtenFields.flatMap((field) => validationDeps[field] ?? []);
+    expect(deps).toEqual(expect.arrayContaining(changedOtherFields));
+  });
+});
