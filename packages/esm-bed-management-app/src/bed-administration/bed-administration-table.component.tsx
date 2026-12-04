@@ -18,14 +18,7 @@ import {
   Tile,
 } from '@carbon/react';
 import { Add, Edit, TrashCan } from '@carbon/react/icons';
-import {
-  ErrorState,
-  isDesktop as desktopLayout,
-  launchWorkspace2,
-  showModal,
-  useLayoutType,
-  usePagination,
-} from '@openmrs/esm-framework';
+import { ErrorState, launchWorkspace2, showModal, useLayoutType, usePagination } from '@openmrs/esm-framework';
 import { type Bed, type BedFormWorkspaceConfig, type WorkspaceMode } from '../types';
 import { useBedsGroupedByLocation } from '../summary/summary.resource';
 import CardHeader from '../card-header/card-header.component';
@@ -43,7 +36,6 @@ const BedAdministrationTable: React.FC<BedAdministrationTableProps> = ({ locatio
   const layout = useLayoutType();
   const isTablet = layout === 'tablet';
   const responsiveSize = isTablet ? 'lg' : 'sm';
-  const isDesktop = desktopLayout(layout);
 
   const {
     bedsGroupedByLocation,
@@ -178,7 +170,7 @@ const BedAdministrationTable: React.FC<BedAdministrationTableProps> = ({ locatio
       <>
         <Header title={headerTitle} />
         <div className={styles.widgetCard}>
-          <DataTableSkeleton role="progressbar" compact={isDesktop} zebra />
+          <DataTableSkeleton role="progressbar" zebra />
         </div>
       </>
     );

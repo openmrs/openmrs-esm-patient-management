@@ -1,6 +1,6 @@
 import React from 'react';
 import { vi, describe, it, expect, test, beforeEach } from 'vitest';
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { launchWorkspace2, showModal } from '@openmrs/esm-framework';
 import { renderWithSwr } from 'tools';
@@ -133,7 +133,7 @@ describe('BedAdministrationTable', () => {
 
     const dropdown = screen.getByRole('combobox', { name: /filter by occupancy status/i });
     await user.click(dropdown);
-    await user.click(screen.getByRole('option', { name: /occupied/i }));
+    await user.click(within(screen.getByRole('listbox', { hidden: true })).getByText('Occupied'));
 
     expect(screen.getByText(/no data to display/i)).toBeInTheDocument();
   });
@@ -145,7 +145,7 @@ describe('BedAdministrationTable', () => {
 
     const dropdown = screen.getByRole('combobox', { name: /filter by occupancy status/i });
     await user.click(dropdown);
-    await user.click(screen.getByRole('option', { name: /occupied/i }));
+    await user.click(within(screen.getByRole('listbox', { hidden: true })).getByText('Occupied'));
 
     expect(screen.queryByRole('cell', { name: 'BED-001' })).not.toBeInTheDocument();
     expect(screen.getByRole('cell', { name: 'BED-002' })).toBeInTheDocument();
