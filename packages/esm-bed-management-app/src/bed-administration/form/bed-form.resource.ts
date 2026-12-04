@@ -147,7 +147,7 @@ export async function getBedTagMappings(bedUuid: string): Promise<BedTag[]> {
 export function useBedTagMappings(bedUuid?: string) {
   const shouldFetch = !!bedUuid;
 
-  const { data, error, isLoading } = useSWR<BedTag[]>(
+  const { data, error, isLoading, isValidating } = useSWR<BedTag[]>(
     shouldFetch ? `bedTagMappings-${bedUuid}` : null,
     () => getBedTagMappings(bedUuid!),
     {
@@ -159,6 +159,7 @@ export function useBedTagMappings(bedUuid?: string) {
   return {
     bedTagMappings: data || [],
     isLoading: shouldFetch ? isLoading : false,
+    isValidating: shouldFetch ? isValidating : false,
     error: shouldFetch ? error : null,
   };
 }

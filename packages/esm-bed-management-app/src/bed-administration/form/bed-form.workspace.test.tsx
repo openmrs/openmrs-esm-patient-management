@@ -132,6 +132,7 @@ describe('BedFormWorkspace', () => {
     mockUseBedTagMappings.mockReturnValue({
       bedTagMappings: [],
       isLoading: false,
+      isValidating: false,
       error: null,
     });
   });
@@ -151,6 +152,41 @@ describe('BedFormWorkspace', () => {
     renderBedFormWorkspace({ bed: mockBedData });
 
     expect(screen.getByDisplayValue('BED-001')).toBeInTheDocument();
+  });
+
+  it('disables the form until the saved bed tags load', () => {
+    const bedFromBackend = { ...mockBedData, bedTags: undefined };
+    mockUseBedTagMappings.mockReturnValue({ bedTagMappings: [], isLoading: true, isValidating: true, error: null });
+    const { rerender } = renderBedFormWorkspace({ bed: bedFromBackend });
+
+    expect(screen.getByText(/loading bed tags/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/bed number/i)).toBeDisabled();
+    expect(screen.getByRole('combobox', { name: /bed tags/i })).toBeDisabled();
+
+    mockUseBedTagMappings.mockReturnValue({
+      bedTagMappings: [{ uuid: 'tag-uuid-1', name: 'ICU' }],
+      isLoading: false,
+      isValidating: false,
+      error: null,
+    });
+    rerender(<BedFormWorkspace {...createWorkspaceProps({ mutateBeds: mockMutateBeds, bed: bedFromBackend })} />);
+
+    expect(screen.getByLabelText(/bed number/i)).toBeEnabled();
+    expect(screen.getByRole('combobox', { name: /bed tags/i })).toHaveAccessibleName(/total items selected: 1/i);
+  });
+
+  it('keeps the form disabled when the saved bed tags fail to load', () => {
+    mockUseBedTagMappings.mockReturnValue({
+      bedTagMappings: [],
+      isLoading: false,
+      isValidating: false,
+      error: new Error('Internal Server Error'),
+    });
+    renderBedFormWorkspace({ bed: { ...mockBedData, bedTags: undefined } });
+
+    expect(screen.getByText(/error loading bed tags/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/bed number/i)).toBeDisabled();
+    expect(screen.getByRole('button', { name: /save/i })).toBeDisabled();
   });
 
   it('calls closeWorkspace when cancel is clicked', async () => {
