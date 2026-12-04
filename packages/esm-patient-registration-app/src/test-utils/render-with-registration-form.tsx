@@ -120,6 +120,9 @@ const TestFormContent: React.FC<{
     values,
     setFieldValue,
     setFieldTouched,
+    similarPatients: [],
+    isSearchingSimilarPatients: false,
+    similarPatientsError: null,
     ...options.contextValues,
   };
 

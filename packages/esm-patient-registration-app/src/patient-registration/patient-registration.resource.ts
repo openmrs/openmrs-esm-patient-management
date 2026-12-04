@@ -1,6 +1,12 @@
 import dayjs from 'dayjs';
 import { openmrsFetch, restBaseUrl } from '@openmrs/esm-framework';
-import { type Patient, type Relationship, type PatientIdentifier, type Encounter } from './patient-registration.types';
+import {
+  type Patient,
+  type Relationship,
+  type PatientIdentifier,
+  type Encounter,
+  type SimilarPatient,
+} from './patient-registration.types';
 
 function dataURItoFile(dataURI: string) {
   const byteString = window.atob(dataURI.split(',')[1]);
@@ -197,4 +203,51 @@ export function getDatetime(date: Date | string, time: string, timeFormat: 'AM' 
   const [hours, minutes] = time.split(':').map(Number);
   const fullHours = timeFormat === 'PM' ? (hours % 12) + 12 : hours % 12;
   return dayjs(datetime).hour(fullHours).minute(minutes).second(0).millisecond(0).toDate();
+}
+
+export const similarPatientRepresentation =
+  'custom:(patientId,uuid,voided,identifiers,display,patientIdentifier:(uuid,identifier),person:(gender,age,birthdate,birthdateEstimated,personName,addresses,display,dead,deathDate),attributes:(value,attributeType:(uuid,display)))';
+
+export interface SimilarPatientLookupParams {
+  givenName: string;
+  familyName: string;
+  middleName?: string;
+  gender: string;
+  birthdate: string;
+}
+
+/**
+ * Builds the REST URL for `registrationcore`'s `PatientsBySimilarPatientSearchHandler`.
+ */
+export function buildSimilarPatientsUrl({
+  givenName,
+  familyName,
+  middleName,
+  gender,
+  birthdate,
+}: SimilarPatientLookupParams): string {
+  const params = new URLSearchParams({
+    matchSimilar: 'true',
+    givenname: givenName,
+    familyname: familyName,
+    gender,
+    birthdate,
+    v: similarPatientRepresentation,
+  });
+
+  if (middleName) {
+    params.set('middlename', middleName);
+  }
+
+  return `${restBaseUrl}/patient?${params.toString()}`;
+}
+
+/**
+ * Fetches potential duplicate/similar patients and filters out voided or malformed records.
+ */
+export async function fetchSimilarPatients(url: string, signal: AbortSignal): Promise<Array<SimilarPatient>> {
+  const response = await openmrsFetch<{ results?: Array<SimilarPatient | null> }>(url, { signal });
+  return (response.data?.results ?? []).filter(
+    (patient): patient is SimilarPatient => patient !== null && !patient.voided && Boolean(patient.person),
+  );
 }

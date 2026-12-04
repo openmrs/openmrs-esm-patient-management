@@ -29,6 +29,7 @@ import { SectionWrapper } from './section/section-wrapper.component';
 import { type CapturePhotoProps, type FormValues } from './patient-registration.types';
 import { type SavePatientForm, SavePatientTransactionManager } from './form-manager';
 import { useInitialFormValues, usePatientUuidMap } from './patient-registration-hooks';
+import { useSimilarPatients } from './use-similar-patients';
 import BeforeSavePrompt from './before-save-prompt.component';
 import styles from './patient-registration.scss';
 
@@ -137,6 +138,11 @@ const PatientRegistrationFormContent: React.FC<PatientRegistrationFormContentPro
 
   const location = currentSession?.sessionLocation?.uuid;
   const inEditMode = isLoadingPatientToEdit ? undefined : !!(uuidOfPatientToEdit && patientToEdit);
+  const isNewPatientMode = !uuidOfPatientToEdit && !inEditMode;
+  const { similarPatients, isSearchingSimilarPatients, similarPatientsError } = useSimilarPatients({
+    control,
+    enabled: isNewPatientMode,
+  });
   const showDummyDataInput = useMemo(
     () => localStorage.getItem('openmrs:devtools') === 'true' && !inEditMode,
     [inEditMode],
@@ -272,17 +278,36 @@ const PatientRegistrationFormContent: React.FC<PatientRegistrationFormContentPro
     trigger();
   };
 
-  const contextValue = {
-    identifierTypes,
-    values,
-    inEditMode,
-    setFieldValue,
-    setFieldTouched,
-    setCapturePhotoProps,
-    currentPhoto: photo?.imageSrc,
-    initialFormValues,
-    setInitialFormValues,
-  };
+  const currentPhoto = photo?.imageSrc;
+  const contextValue = useMemo(
+    () => ({
+      identifierTypes,
+      values,
+      inEditMode,
+      setFieldValue,
+      setFieldTouched,
+      setCapturePhotoProps,
+      currentPhoto,
+      initialFormValues,
+      setInitialFormValues,
+      similarPatients,
+      isSearchingSimilarPatients,
+      similarPatientsError,
+    }),
+    [
+      identifierTypes,
+      values,
+      inEditMode,
+      setFieldValue,
+      setFieldTouched,
+      currentPhoto,
+      initialFormValues,
+      setInitialFormValues,
+      similarPatients,
+      isSearchingSimilarPatients,
+      similarPatientsError,
+    ],
+  );
 
   return (
     <form className={styles.form} onSubmit={onSubmit}>

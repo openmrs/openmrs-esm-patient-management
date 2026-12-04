@@ -289,3 +289,43 @@ export interface AddressTemplate {
   elementRegexFormats: ExtensibleAddressProperties;
   requiredElements: Array<AddressProperties> | null;
 }
+
+/**
+ * Patient summary returned by the registrationcore `matchSimilar=true` search handler.
+ */
+export interface SimilarPatient {
+  uuid: string;
+  display?: string;
+  voided?: boolean;
+  identifiers?: Array<{
+    uuid: string;
+    display?: string;
+    identifier: string;
+    preferred?: boolean;
+    identifierType?: {
+      uuid: string;
+      display: string;
+    };
+  }>;
+  person: {
+    uuid?: string;
+    display?: string;
+    gender: string;
+    age?: number;
+    birthdate: string;
+    birthdateEstimated?: boolean;
+    dead?: boolean;
+    deathDate?: string | null;
+    personName?: {
+      display: string;
+      givenName?: string;
+      middleName?: string;
+      familyName?: string;
+    };
+    addresses?: Array<Record<string, string>>;
+  };
+  attributes?: Array<{
+    value: OpenmrsResource | string;
+    attributeType: { uuid: string; display: string };
+  }>;
+}
