@@ -30,8 +30,8 @@ function DeathDateField() {
     field: { value: deathDateValue, onChange },
     fieldState: { error, isTouched },
   } = useController<FormValues, 'deathDate'>({ name: 'deathDate' });
-  // The picker passes this to its date segments, which have no name. Formik's blur touches the blurred element's name
-  // (else its id), so a segment blur does not touch the death date and its error shows only after a submit.
+  // The picker passes this to its date segments, which have no name, so a segment blur touches the segment's id
+  // rather than `deathDate`, and the death date error shows only after a submit.
   const { onBlur } = useFieldHandlers('deathDate');
   const { t } = useTranslation();
   const today = dayjs().hour(23).minute(59).second(59).toDate();
