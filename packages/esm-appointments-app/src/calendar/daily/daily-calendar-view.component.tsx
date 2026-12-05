@@ -33,9 +33,7 @@ type TimelineSegment =
   | { type: 'occupied'; startHour: number; endHour: number; appointments: Array<PlacedAppointment> };
 
 function getProviderName(appointment: Appointment): string {
-  return (
-    appointment.provider?.display ?? appointment.providers?.[0]?.name ?? appointment.providers?.[0]?.display ?? '—'
-  );
+  return appointment.provider?.display ?? appointment.providers?.[0]?.name ?? '—';
 }
 
 function getTimeRange(appointment: Appointment): string {
