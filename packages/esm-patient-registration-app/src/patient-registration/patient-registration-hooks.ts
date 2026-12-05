@@ -83,6 +83,9 @@ export function useInitialFormValues(
         birthdateEstimated: !/^\d{4}-\d{2}-\d{2}$/.test(patientToEdit.birthDate),
         yearsEstimated,
         monthsEstimated,
+        // The death info request fills in the details below. Taking the status from the patient as well means a
+        // failed death info request can't leave a deceased patient marked as alive when their details are saved.
+        isDead: Boolean(patientToEdit.deceasedBoolean || patientToEdit.deceasedDateTime),
       }));
     }
   }, [patientToEdit]);
