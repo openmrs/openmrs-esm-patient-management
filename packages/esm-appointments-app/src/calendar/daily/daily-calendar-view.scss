@@ -69,7 +69,7 @@
 
 .emptyHourSlot {
   flex: 1;
-  min-height: 2.5rem;
+  height: 100%;
   background: colors.$white;
 }
 
@@ -116,6 +116,28 @@
   background: colors.$gray-10;
   overflow: hidden;
   z-index: 1;
+
+  &:focus-visible {
+    outline: 2px solid colors.$focus;
+    outline-offset: -2px;
+    overflow: visible;
+    z-index: 10;
+
+    &::after {
+      content: attr(title);
+      position: absolute;
+      left: 0;
+      top: 100%;
+      margin-top: 2px;
+      padding: layout.$spacing-02 layout.$spacing-03;
+      background: colors.$gray-100;
+      color: colors.$white;
+      border-radius: 2px;
+      white-space: nowrap;
+      @include type.type-style('label-01');
+      pointer-events: none;
+    }
+  }
 }
 
 .cardCompact {
