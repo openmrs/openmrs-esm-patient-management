@@ -192,6 +192,11 @@ const mockResourcesContextValue = {
 };
 
 const mockOpenmrsConfig: RegistrationConfig = {
+  duplicatePatientCheck: {
+    enabled: false,
+    maxSuggestions: 5,
+    debounceDelay: 300,
+  },
   sections: ['demographics', 'contact'],
   sectionDefinitions: [
     { id: 'demographics', name: 'Demographics', fields: ['name', 'gender', 'dob'] },
