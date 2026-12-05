@@ -9,28 +9,33 @@
   overflow-x: auto;
 }
 
-.heading {
+.collapsedRow {
   display: flex;
-  align-items: baseline;
-  gap: layout.$spacing-03;
-  padding: layout.$spacing-03 layout.$spacing-05;
+  align-items: center;
+  justify-content: space-between;
+  padding: layout.$spacing-02 layout.$spacing-04;
   border-bottom: 1px solid colors.$gray-20;
   background: colors.$gray-10;
+
+  &:last-child {
+    border-bottom: none;
+  }
 }
 
-.title {
-  @include type.type-style('heading-compact-02');
-  color: colors.$gray-100;
-  margin: 0;
-}
-
-.subtitle {
+.collapsedLabel {
   @include type.type-style('label-01');
-  color: colors.$gray-50;
-  margin: 0;
+  color: colors.$gray-70;
 }
 
-.hourRow {
+.expandedGroup {
+  border-bottom: 1px solid colors.$gray-20;
+
+  &:last-child {
+    border-bottom: none;
+  }
+}
+
+.emptyHourRow {
   display: flex;
   border-bottom: 1px solid colors.$gray-20;
 
@@ -39,58 +44,110 @@
   }
 }
 
-.hourLabel {
+.hourLabel,
+.timelineHourLabel {
   @include type.type-style('label-01');
   color: colors.$gray-60;
   font-size: 0.6875rem;
   white-space: nowrap;
-  min-width: 6.5rem;
+  width: 5.5rem;
   padding: layout.$spacing-02 layout.$spacing-03 0 layout.$spacing-03;
   text-align: right;
   border-right: 1px solid colors.$gray-20;
   background: colors.$white;
   flex-shrink: 0;
+  box-sizing: border-box;
 }
 
-.hourSlot {
+.timelineHourLabel {
+  border-bottom: 1px solid colors.$gray-20;
+
+  &:last-child {
+    border-bottom: none;
+  }
+}
+
+.emptyHourSlot {
   flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: layout.$spacing-02;
-  padding: layout.$spacing-02 layout.$spacing-04;
-  min-height: 3rem;
+  min-height: 2.5rem;
   background: colors.$white;
 }
 
-.card {
+.timelineSection {
   display: flex;
-  align-items: center;
-  gap: layout.$spacing-04;
-  padding: layout.$spacing-04 layout.$spacing-04;
-  margin: layout.$spacing-03 0;
-  border-left: 3px solid;
-  border-radius: 0 2px 2px 0;
-  background: colors.$gray-10;
+  border-bottom: 1px solid colors.$gray-20;
+
+  &:last-child {
+    border-bottom: none;
+  }
 }
 
-.cardTime {
-  @include type.type-style('label-01');
-  color: colors.$gray-60;
-  min-width: 3.5rem;
+.hourLabelsColumn {
+  display: flex;
+  flex-direction: column;
   flex-shrink: 0;
 }
 
-.cardDetails {
+.timelineTrack {
+  position: relative;
   flex: 1;
   min-width: 0;
+  background: colors.$white;
+}
+
+.timelineGridRow {
+  border-bottom: 1px solid colors.$gray-20;
+  box-sizing: border-box;
+
+  &:last-child {
+    border-bottom: none;
+  }
+}
+
+.card {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  padding: layout.$spacing-02 layout.$spacing-03;
+  border-left: 3px solid;
+  border-radius: 0 2px 2px 0;
+  background: colors.$gray-10;
+  overflow: hidden;
+  z-index: 1;
+}
+
+.cardCompact {
+  flex-direction: row;
+  align-items: center;
+  padding: 0 layout.$spacing-03;
+}
+
+.compactText {
+  @include type.type-style('label-01');
+  display: block;
+  width: 100%;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: colors.$gray-100;
 }
 
 .cardName {
   @include type.type-style('body-compact-01');
+  font-weight: 600;
   color: colors.$gray-100;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.cardService {
+.cardMeta {
   @include type.type-style('label-01');
-  color: colors.$gray-50;
+  color: colors.$gray-70;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }

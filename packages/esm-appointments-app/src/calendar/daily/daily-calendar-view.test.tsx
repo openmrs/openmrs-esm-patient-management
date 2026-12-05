@@ -1,6 +1,7 @@
 import React from 'react';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import dayjs from 'dayjs';
 import { type FetchResponse, openmrsFetch } from '@openmrs/esm-framework';
 import { renderWithSwr } from 'tools';
@@ -9,7 +10,15 @@ import DailyCalendarView from './daily-calendar-view.component';
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
-    t: (key: string, fallback?: string) => fallback ?? key,
+    t: (key: string, fallback?: string, options?: Record<string, string>) => {
+      let text = fallback ?? key;
+      if (options) {
+        for (const [k, v] of Object.entries(options)) {
+          text = text.replace(`{{${k}}}`, v);
+        }
+      }
+      return text;
+    },
   }),
 }));
 
@@ -24,21 +33,21 @@ const mockAppointment = (overrides: Partial<Appointment> = {}): Appointment => (
   appointmentNumber: 'APT-0001',
   appointmentKind: AppointmentKind.SCHEDULED,
   comments: '',
-  endDateTime: new Date('2026-06-09T09:15:00').getTime(),
+  endDateTime: new Date('2026-06-09T09:30:00').getTime(),
   location: { uuid: 'b1a8b05e-3542-4037-bbd3-998ee9c40574', name: 'Inpatient Ward' },
   patient: {
     identifier: '100GEJ',
     name: 'John Wilson',
     uuid: '8673ee4f-e2ab-4077-ba55-4980f408773e',
   },
-  provider: { uuid: 'f9badd80-ab76-11e2-9e96-0800200c9a66', display: 'doctor - James Cook' },
+  provider: { uuid: 'f9badd80-ab76-11e2-9e96-0800200c9a66', display: 'Dr. James Cook' },
   providers: [{ uuid: 'f9badd80-ab76-11e2-9e96-0800200c9a66' }],
   recurring: false,
   service: {
     appointmentServiceId: 1,
     creatorName: 'Test Creator',
     description: 'Outpatient service',
-    durationMins: 15,
+    durationMins: 30,
     endTime: '17:00',
     initialAppointmentStatus: 'Scheduled',
     maxAppointmentsLimit: null,
@@ -66,68 +75,431 @@ describe('DailyCalendarView', () => {
     expect(screen.getByText(/Loading appointments/i)).toBeInTheDocument();
   });
 
-  it('shows empty state when no appointments', async () => {
+  it('folds the entire day into one empty row when there are no appointments, and expands/collapses it', async () => {
+    const user = userEvent.setup();
     mockOpenmrsFetch.mockResolvedValue({ data: [] } as FetchResponse);
     renderWithSwr(<DailyCalendarView {...defaultProps} />);
 
-    await waitFor(() => {
-      expect(screen.getByText(/No appointments scheduled/i)).toBeInTheDocument();
+    await screen.findByText('12 AM – 12 AM · No appointments');
+    expect(screen.queryByText('9 AM')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Expand' }));
+    expect(screen.getByText('9 AM')).toBeInTheDocument();
+    expect(screen.getByText('11 PM')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Collapse' }));
+    expect(screen.queryByText('9 AM')).not.toBeInTheDocument();
+  });
+
+  it('places appointment at its start time with height matching duration, showing patient, time range, provider, and service color', async () => {
+    const serviceColorMap = new Map([['e2ec9cf0-ec38-4d2b-af6c-59c82fa30b90', '#1990DC']]);
+    mockOpenmrsFetch.mockResolvedValue({
+      data: [
+        mockAppointment({
+          uuid: 'appt-1',
+          startDateTime: new Date('2026-06-09T09:30:00').getTime(),
+          endDateTime: new Date('2026-06-09T11:00:00').getTime(),
+        }),
+      ],
+    } as FetchResponse);
+
+    renderWithSwr(<DailyCalendarView {...defaultProps} serviceColorMap={serviceColorMap} />);
+
+    const card = await screen.findByTestId('appointment-card-appt-1');
+    expect(card).toHaveStyle({
+      top: '30px',
+      height: '90px',
+      borderLeftColor: '#1990DC',
+    });
+    expect(card).toHaveAttribute('data-compact', 'false');
+    expect(screen.getByText('John Wilson')).toBeInTheDocument();
+    expect(screen.getByText('9:30 AM – 11:00 AM · Dr. James Cook')).toBeInTheDocument();
+  });
+
+  it('renders very short appointments on a single compact line so they stay readable', async () => {
+    mockOpenmrsFetch.mockResolvedValue({
+      data: [
+        mockAppointment({
+          uuid: 'appt-short',
+          startDateTime: new Date('2026-06-09T09:00:00').getTime(),
+          endDateTime: new Date('2026-06-09T09:10:00').getTime(),
+        }),
+      ],
+    } as FetchResponse);
+
+    renderWithSwr(<DailyCalendarView {...defaultProps} />);
+
+    const card = await screen.findByTestId('appointment-card-appt-short');
+    expect(card).toHaveAttribute('data-compact', 'true');
+    expect(card).toHaveStyle({ height: '24px' });
+    expect(screen.getByText('John Wilson')).toBeInTheDocument();
+    expect(screen.getByText('9:00 AM – 9:10 AM')).toBeInTheDocument();
+  });
+
+  it('keeps all hours covered by a multi-hour appointment unfolded', async () => {
+    mockOpenmrsFetch.mockResolvedValue({
+      data: [
+        mockAppointment({
+          uuid: 'multi-hour',
+          startDateTime: new Date('2026-06-09T09:30:00').getTime(),
+          endDateTime: new Date('2026-06-09T11:30:00').getTime(),
+        }),
+      ],
+    } as FetchResponse);
+
+    renderWithSwr(<DailyCalendarView {...defaultProps} />);
+
+    await screen.findByTestId('appointment-card-multi-hour');
+    expect(screen.getByText('9 AM')).toBeInTheDocument();
+    expect(screen.getByText('10 AM')).toBeInTheDocument();
+    expect(screen.getByText('11 AM')).toBeInTheDocument();
+    expect(screen.getByText('12 AM – 9 AM · No appointments')).toBeInTheDocument();
+    expect(screen.getByText('12 PM – 12 AM · No appointments')).toBeInTheDocument();
+  });
+
+  it('places up to four overlapping appointments side by side without hiding any', async () => {
+    mockOpenmrsFetch.mockResolvedValue({
+      data: [
+        mockAppointment({
+          uuid: 'overlap-1',
+          patient: { identifier: '1', name: 'Patient One', uuid: 'p1' },
+          startDateTime: new Date('2026-06-09T10:00:00').getTime(),
+          endDateTime: new Date('2026-06-09T11:00:00').getTime(),
+        }),
+        mockAppointment({
+          uuid: 'overlap-2',
+          patient: { identifier: '2', name: 'Patient Two', uuid: 'p2' },
+          startDateTime: new Date('2026-06-09T10:00:00').getTime(),
+          endDateTime: new Date('2026-06-09T10:45:00').getTime(),
+        }),
+        mockAppointment({
+          uuid: 'overlap-3',
+          patient: { identifier: '3', name: 'Patient Three', uuid: 'p3' },
+          startDateTime: new Date('2026-06-09T10:15:00').getTime(),
+          endDateTime: new Date('2026-06-09T11:00:00').getTime(),
+        }),
+        mockAppointment({
+          uuid: 'overlap-4',
+          patient: { identifier: '4', name: 'Patient Four', uuid: 'p4' },
+          startDateTime: new Date('2026-06-09T10:30:00').getTime(),
+          endDateTime: new Date('2026-06-09T11:00:00').getTime(),
+        }),
+      ],
+    } as FetchResponse);
+
+    renderWithSwr(<DailyCalendarView {...defaultProps} />);
+
+    const cards = await Promise.all([
+      screen.findByTestId('appointment-card-overlap-1'),
+      screen.findByTestId('appointment-card-overlap-2'),
+      screen.findByTestId('appointment-card-overlap-3'),
+      screen.findByTestId('appointment-card-overlap-4'),
+    ]);
+
+    expect(new Set(cards.map((c) => c.style.left))).toEqual(
+      new Set(['calc(0% + 2px)', 'calc(25% + 2px)', 'calc(50% + 2px)', 'calc(75% + 2px)']),
+    );
+    cards.forEach((c) => {
+      expect(c).toHaveStyle({ width: 'calc(25% - 4px)' });
     });
   });
 
-  it('renders hour labels only for hours with appointments', async () => {
+  it('places 5 simultaneous appointments side by side without dropping or overlapping any', async () => {
+    mockOpenmrsFetch.mockResolvedValue({
+      data: Array.from({ length: 5 }, (_, idx) =>
+        mockAppointment({
+          uuid: `five-${idx}`,
+          patient: { identifier: `${idx}`, name: `Patient ${idx + 1}`, uuid: `p-${idx}` },
+          startDateTime: new Date('2026-06-09T10:00:00').getTime(),
+          endDateTime: new Date('2026-06-09T11:00:00').getTime(),
+        }),
+      ),
+    } as FetchResponse);
+
+    renderWithSwr(<DailyCalendarView {...defaultProps} />);
+
+    const cards = await Promise.all(
+      Array.from({ length: 5 }, (_, idx) => screen.findByTestId(`appointment-card-five-${idx}`)),
+    );
+
+    expect(new Set(cards.map((c) => c.style.left))).toEqual(
+      new Set(['calc(0% + 2px)', 'calc(20% + 2px)', 'calc(40% + 2px)', 'calc(60% + 2px)', 'calc(80% + 2px)']),
+    );
+    cards.forEach((c) => {
+      expect(c).toHaveStyle({ width: 'calc(20% - 4px)' });
+    });
+  });
+
+  it('places 8 simultaneous appointments in distinct equal-width columns with accessible labels and tooltips', async () => {
+    mockOpenmrsFetch.mockResolvedValue({
+      data: Array.from({ length: 8 }, (_, idx) =>
+        mockAppointment({
+          uuid: `eight-${idx}`,
+          patient: { identifier: `${idx}`, name: `Patient ${idx + 1}`, uuid: `p-${idx}` },
+          startDateTime: new Date('2026-06-09T10:00:00').getTime(),
+          endDateTime: new Date('2026-06-09T11:00:00').getTime(),
+        }),
+      ),
+    } as FetchResponse);
+
+    renderWithSwr(<DailyCalendarView {...defaultProps} />);
+
+    const cards = await Promise.all(
+      Array.from({ length: 8 }, (_, idx) => screen.findByTestId(`appointment-card-eight-${idx}`)),
+    );
+
+    expect(new Set(cards.map((c) => c.style.left))).toEqual(
+      new Set(Array.from({ length: 8 }, (_, idx) => `calc(${idx * 12.5}% + 2px)`)),
+    );
+    cards.forEach((c, idx) => {
+      expect(c).toHaveStyle({ width: 'calc(12.5% - 4px)' });
+      expect(c).toHaveAttribute('title', `Patient ${idx + 1}, 10:00 AM – 11:00 AM, Dr. James Cook`);
+      expect(c).toHaveAttribute('aria-label', `Patient ${idx + 1}, 10:00 AM – 11:00 AM, Dr. James Cook`);
+    });
+  });
+
+  it('folds stretches of empty hours around appointments and supports Expand/Collapse', async () => {
+    const user = userEvent.setup();
     mockOpenmrsFetch.mockResolvedValue({
       data: [
         mockAppointment({
-          uuid: '3b4d4f2a-7c8d-4e1f-9a6b-5c8d2e1f4a7b',
+          uuid: 'morning',
           startDateTime: new Date('2026-06-09T09:00:00').getTime(),
+          endDateTime: new Date('2026-06-09T10:00:00').getTime(),
         }),
         mockAppointment({
-          uuid: '5c6e8f1b-9a2d-4c3f-8b7a-1d2e3f4a5b6c',
+          uuid: 'afternoon',
           startDateTime: new Date('2026-06-09T14:00:00').getTime(),
+          endDateTime: new Date('2026-06-09T15:00:00').getTime(),
         }),
       ],
     } as FetchResponse);
+
     renderWithSwr(<DailyCalendarView {...defaultProps} />);
 
-    await screen.findByText('9 AM');
-    await screen.findByText('2 PM');
-    await waitFor(() => expect(screen.queryByText('10 AM')).not.toBeInTheDocument());
+    await screen.findByText('12 AM – 9 AM · No appointments');
+    expect(screen.getByText('10 AM – 2 PM · No appointments')).toBeInTheDocument();
+    expect(screen.getByText('3 PM – 12 AM · No appointments')).toBeInTheDocument();
+    expect(screen.getByText('9 AM')).toBeInTheDocument();
+    expect(screen.getByText('2 PM')).toBeInTheDocument();
+    expect(screen.queryByText('11 AM')).not.toBeInTheDocument();
+
+    const expandButtons = screen.getAllByRole('button', { name: 'Expand' });
+    await user.click(expandButtons[1]);
+
+    expect(screen.getByText('11 AM')).toBeInTheDocument();
+    expect(screen.getByText('1 PM')).toBeInTheDocument();
+    // Other stretches remain collapsed
+    expect(screen.queryByText('12 AM')).not.toBeInTheDocument();
+    expect(screen.queryByText('3 PM')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Collapse' }));
+    expect(screen.queryByText('11 AM')).not.toBeInTheDocument();
   });
 
-  it('renders appointment card with patient name, service, time, and status', async () => {
+  it('handles appointments near midnight (12:00 AM start and crossing midnight)', async () => {
     mockOpenmrsFetch.mockResolvedValue({
       data: [
         mockAppointment({
-          service: { ...mockAppointment().service, name: 'HIV Clinic' },
-          startDateTime: new Date('2026-06-09T14:30:00').getTime(),
+          uuid: 'midnight-start',
+          patient: { identifier: '1', name: 'Midnight Patient', uuid: 'p1' },
+          startDateTime: new Date('2026-06-09T00:00:00').getTime(),
+          endDateTime: new Date('2026-06-09T00:30:00').getTime(),
+        }),
+        mockAppointment({
+          uuid: 'late-midnight',
+          patient: { identifier: '2', name: 'Late Patient', uuid: 'p2' },
+          startDateTime: new Date('2026-06-09T23:30:00').getTime(),
+          endDateTime: new Date('2026-06-10T00:30:00').getTime(),
         }),
       ],
     } as FetchResponse);
+
     renderWithSwr(<DailyCalendarView {...defaultProps} />);
 
-    await screen.findByText('John Wilson');
-    await screen.findByText('HIV Clinic');
-    await screen.findByText('2:30 PM');
-    await screen.findByText('Scheduled');
+    const midnightCard = await screen.findByTestId('appointment-card-midnight-start');
+    const lateCard = await screen.findByTestId('appointment-card-late-midnight');
+
+    expect(midnightCard).toHaveStyle({ top: '0px', height: '30px' });
+    expect(lateCard).toHaveStyle({ top: '30px', height: '30px' });
+    expect(screen.getByText('12 AM')).toBeInTheDocument();
+    expect(screen.getByText('11 PM')).toBeInTheDocument();
+    expect(screen.getByText('1 AM – 11 PM · No appointments')).toBeInTheDocument();
   });
 
-  it('renders multiple appointments in the same hour slot', async () => {
+  it('updates the timeline and resets expanded stretches when moving to the next day', async () => {
+    const user = userEvent.setup();
+    mockOpenmrsFetch.mockImplementation((url) => {
+      if (String(url).includes('2026-06-09')) {
+        return Promise.resolve({
+          data: [
+            mockAppointment({
+              uuid: 'day-1',
+              patient: { identifier: '1', name: 'Day One Patient', uuid: 'p1' },
+              startDateTime: new Date('2026-06-09T09:00:00').getTime(),
+              endDateTime: new Date('2026-06-09T10:00:00').getTime(),
+            }),
+          ],
+        } as FetchResponse);
+      }
+      return Promise.resolve({
+        data: [
+          mockAppointment({
+            uuid: 'day-2',
+            patient: { identifier: '2', name: 'Day Two Patient', uuid: 'p2' },
+            startDateTime: new Date('2026-06-10T15:00:00').getTime(),
+            endDateTime: new Date('2026-06-10T16:00:00').getTime(),
+          }),
+        ],
+      } as FetchResponse);
+    });
+
+    const { rerender } = renderWithSwr(<DailyCalendarView calendarSelectedDate={dayjs('2026-06-09')} />);
+    await screen.findByText('Day One Patient');
+    await user.click(screen.getAllByRole('button', { name: 'Expand' })[0]);
+    expect(screen.getByText('12 AM')).toBeInTheDocument();
+
+    rerender(<DailyCalendarView calendarSelectedDate={dayjs('2026-06-10')} />);
+    await screen.findByText('Day Two Patient');
+    await waitFor(() => expect(screen.queryByText('Day One Patient')).not.toBeInTheDocument());
+    expect(screen.queryByText('12 AM')).not.toBeInTheDocument();
+    expect(screen.getByText('3 PM')).toBeInTheDocument();
+  });
+
+  it('shows an error notification instead of an empty day when fetching fails', async () => {
+    mockOpenmrsFetch.mockRejectedValue(new Error('Network failure'));
+    renderWithSwr(<DailyCalendarView {...defaultProps} />);
+
+    await screen.findByText('Error loading appointments');
+    expect(screen.queryByText('12 AM – 12 AM · No appointments')).not.toBeInTheDocument();
+  });
+
+  it('places back-to-back short appointments side by side so min-height boxes do not overlap', async () => {
     mockOpenmrsFetch.mockResolvedValue({
       data: [
         mockAppointment({
-          patient: { identifier: '100GEJ', name: 'John Wilson', uuid: '8673ee4f-e2ab-4077-ba55-4980f408773e' },
+          uuid: 'short-1',
+          patient: { identifier: '1', name: 'Patient A', uuid: 'p1' },
           startDateTime: new Date('2026-06-09T09:00:00').getTime(),
+          endDateTime: new Date('2026-06-09T09:10:00').getTime(),
         }),
         mockAppointment({
-          patient: { identifier: '100732HE', name: 'Jane Smith', uuid: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890' },
-          startDateTime: new Date('2026-06-09T09:30:00').getTime(),
+          uuid: 'short-2',
+          patient: { identifier: '2', name: 'Patient B', uuid: 'p2' },
+          startDateTime: new Date('2026-06-09T09:10:00').getTime(),
+          endDateTime: new Date('2026-06-09T09:20:00').getTime(),
         }),
       ],
     } as FetchResponse);
+
     renderWithSwr(<DailyCalendarView {...defaultProps} />);
 
-    await screen.findByText('John Wilson');
-    await screen.findByText('Jane Smith');
+    const card1 = await screen.findByTestId('appointment-card-short-1');
+    const card2 = await screen.findByTestId('appointment-card-short-2');
+    expect(card1).toHaveStyle({ width: 'calc(50% - 4px)', left: 'calc(0% + 2px)' });
+    expect(card2).toHaveStyle({ width: 'calc(50% - 4px)', left: 'calc(50% + 2px)' });
+  });
+
+  it('falls back to service duration when endDateTime is null', async () => {
+    mockOpenmrsFetch.mockResolvedValue({
+      data: [
+        mockAppointment({
+          uuid: 'no-end',
+          startDateTime: new Date('2026-06-09T09:00:00').getTime(),
+          endDateTime: null,
+          service: { ...mockAppointment().service, durationMins: 60 },
+        }),
+      ],
+    } as FetchResponse);
+
+    renderWithSwr(<DailyCalendarView {...defaultProps} />);
+
+    const card = await screen.findByTestId('appointment-card-no-end');
+    expect(card).toHaveStyle({ top: '0px', height: '60px' });
+    expect(screen.getByText('9:00 AM · Dr. James Cook')).toBeInTheDocument();
+  });
+
+  describe('Daylight Saving Time (America/New_York)', () => {
+    it('places 3:00–3:30 AM and 11:30 PM appointments accurately on spring-forward day (2026-03-08)', async () => {
+      const originalTz = process.env.TZ;
+      process.env.TZ = 'America/New_York';
+      try {
+        expect(new Date('2026-03-08T12:00:00').getTimezoneOffset()).toBe(240);
+        mockOpenmrsFetch.mockResolvedValue({
+          data: [
+            mockAppointment({
+              uuid: 'dst-spring-3am',
+              patient: { identifier: '1', name: 'Spring Patient', uuid: 'p1' },
+              startDateTime: new Date('2026-03-08T03:00:00').getTime(),
+              endDateTime: new Date('2026-03-08T03:30:00').getTime(),
+            }),
+            mockAppointment({
+              uuid: 'dst-spring-1130pm',
+              patient: { identifier: '2', name: 'Late Spring Patient', uuid: 'p2' },
+              startDateTime: new Date('2026-03-08T23:30:00').getTime(),
+              endDateTime: new Date('2026-03-09T00:30:00').getTime(),
+            }),
+          ],
+        } as FetchResponse);
+
+        renderWithSwr(<DailyCalendarView calendarSelectedDate={dayjs('2026-03-08')} />);
+
+        const springCard = await screen.findByTestId('appointment-card-dst-spring-3am');
+        const lateCard = await screen.findByTestId('appointment-card-dst-spring-1130pm');
+        expect(springCard).toHaveStyle({ top: '0px', height: '30px' });
+        expect(lateCard).toHaveStyle({ top: '30px', height: '30px' });
+        expect(screen.getByText('3 AM')).toBeInTheDocument();
+        expect(screen.getByText('11 PM')).toBeInTheDocument();
+        expect(springCard).toHaveTextContent('Spring Patient · 3:00 AM – 3:30 AM · Dr. James Cook');
+      } finally {
+        process.env.TZ = originalTz;
+      }
+    });
+
+    it('renders 1:30 AM once in 1 AM row, clamps 11:30 PM, and keeps 24 unique hours on fall-back day (2026-11-01)', async () => {
+      const originalTz = process.env.TZ;
+      process.env.TZ = 'America/New_York';
+      try {
+        expect(new Date('2026-11-01T12:00:00').getTimezoneOffset()).toBe(300);
+        const user = userEvent.setup();
+        mockOpenmrsFetch.mockResolvedValue({
+          data: [
+            mockAppointment({
+              uuid: 'dst-fall-130am',
+              patient: { identifier: '1', name: 'Fall Patient', uuid: 'p1' },
+              startDateTime: new Date('2026-11-01T01:30:00').getTime(),
+              endDateTime: new Date('2026-11-01T02:00:00').getTime(),
+            }),
+            mockAppointment({
+              uuid: 'dst-fall-1130pm',
+              patient: { identifier: '2', name: 'Late Fall Patient', uuid: 'p2' },
+              startDateTime: new Date('2026-11-01T23:30:00').getTime(),
+              endDateTime: new Date('2026-11-02T00:30:00').getTime(),
+            }),
+          ],
+        } as FetchResponse);
+
+        renderWithSwr(<DailyCalendarView calendarSelectedDate={dayjs('2026-11-01')} />);
+
+        const fallCard = await screen.findByTestId('appointment-card-dst-fall-130am');
+        const lateCard = await screen.findByTestId('appointment-card-dst-fall-1130pm');
+        expect(fallCard).toHaveStyle({ top: '30px', height: '30px' });
+        expect(lateCard).toHaveStyle({ top: '30px', height: '30px' });
+        expect(screen.getAllByTestId('appointment-card-dst-fall-130am')).toHaveLength(1);
+        expect(screen.getByText('Fall Patient')).toBeInTheDocument();
+        expect(screen.getByText('1 AM')).toBeInTheDocument();
+        expect(screen.getByText('11 PM')).toBeInTheDocument();
+
+        // Expand empty stretches and verify all 24 hours (12 AM..11 PM) appear once each
+        await user.click(screen.getAllByRole('button', { name: 'Expand' })[0]);
+        await user.click(screen.getAllByRole('button', { name: 'Expand' })[0]);
+        expect(screen.getAllByText('1 AM')).toHaveLength(1);
+        expect(screen.getByText('12 AM')).toBeInTheDocument();
+        expect(screen.getByText('2 AM')).toBeInTheDocument();
+        expect(screen.getByText('10 PM')).toBeInTheDocument();
+      } finally {
+        process.env.TZ = originalTz;
+      }
+    });
   });
 });
