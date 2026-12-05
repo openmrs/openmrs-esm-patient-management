@@ -8,6 +8,7 @@ import {
   ComboBox,
   Form,
   InlineLoading,
+  InlineNotification,
   MultiSelect,
   NumberInput,
   Select,
@@ -47,7 +48,16 @@ const BedFormWorkspace: React.FC<Workspace2DefinitionProps<BedFormWorkspaceConfi
   const { admissionLocations } = useLocationsWithAdmissionTag();
   const { bedTypes } = useBedType();
   const { bedTags } = useBedTags();
-  const { bedTagMappings, isLoading: isLoadingBedTags } = useBedTagMappings(isEditing ? bed?.uuid : undefined);
+  const {
+    bedTagMappings,
+    isLoading: isLoadingBedTags,
+    isValidating: isValidatingBedTags,
+    error: bedTagsError,
+  } = useBedTagMappings(isEditing ? bed?.uuid : undefined);
+  // Saving without the saved tags would delete them, so the form stays disabled until they load
+  const isWaitingForBedTags = isEditing && (isLoadingBedTags || isValidatingBedTags);
+  const hasBedTagsError = isEditing && !!bedTagsError && !isWaitingForBedTags;
+  const isFormDisabled = isWaitingForBedTags || hasBedTagsError;
 
   const numberInString = z.string().transform((val, ctx) => {
     const parsed = parseInt(val);
@@ -204,12 +214,22 @@ const BedFormWorkspace: React.FC<Workspace2DefinitionProps<BedFormWorkspaceConfi
       <Form onSubmit={handleSubmit(onSubmit)} className={styles.form}>
         <div className={styles.formContainer}>
           <Stack gap={5}>
+            {isWaitingForBedTags && <InlineLoading description={t('loadingBedTags', 'Loading bed tags') + '...'} />}
+            {hasBedTagsError && (
+              <InlineNotification
+                hideCloseButton
+                kind="error"
+                lowContrast
+                title={t('errorLoadingBedTags', 'Error loading bed tags')}
+              />
+            )}
             <ResponsiveWrapper>
               <Controller
                 control={control}
                 name="bedNumber"
                 render={({ field }) => (
                   <TextInput
+                    disabled={isFormDisabled}
                     helperText={t('bedNumberMaxCharsHelper', 'Maximum 10 characters')}
                     id="bedNumber"
                     invalid={!!errors.bedNumber?.message}
@@ -229,6 +249,7 @@ const BedFormWorkspace: React.FC<Workspace2DefinitionProps<BedFormWorkspaceConfi
                   name="bedRow"
                   render={({ field }) => (
                     <NumberInput
+                      disabled={isFormDisabled}
                       hideSteppers
                       id="bedRow"
                       invalid={!!errors.bedRow?.message}
@@ -248,6 +269,7 @@ const BedFormWorkspace: React.FC<Workspace2DefinitionProps<BedFormWorkspaceConfi
                   name="bedColumn"
                   render={({ field }) => (
                     <NumberInput
+                      disabled={isFormDisabled}
                       hideSteppers
                       id="bedColumn"
                       invalid={!!errors.bedColumn?.message}
@@ -268,7 +290,7 @@ const BedFormWorkspace: React.FC<Workspace2DefinitionProps<BedFormWorkspaceConfi
                   name="location"
                   render={({ field: { onChange, onBlur, value, ref } }) => (
                     <ComboBox
-                      disabled={!hasLocations}
+                      disabled={!hasLocations || isFormDisabled}
                       id="location"
                       invalid={!!errors.location?.message}
                       invalidText={errors.location?.message}
@@ -295,6 +317,7 @@ const BedFormWorkspace: React.FC<Workspace2DefinitionProps<BedFormWorkspaceConfi
                 name="occupancyStatus"
                 render={({ field }) => (
                   <Select
+                    disabled={isFormDisabled}
                     id="occupancyStatus"
                     invalid={!!errors.occupancyStatus?.message}
                     invalidText={errors.occupancyStatus?.message}
@@ -320,7 +343,7 @@ const BedFormWorkspace: React.FC<Workspace2DefinitionProps<BedFormWorkspaceConfi
                 name="bedType"
                 render={({ field }) => (
                   <Select
-                    disabled={!availableBedTypes.length}
+                    disabled={!availableBedTypes.length || isFormDisabled}
                     id="bedType"
                     invalid={!!errors.bedType?.message}
                     invalidText={errors.bedType?.message}
@@ -351,7 +374,7 @@ const BedFormWorkspace: React.FC<Workspace2DefinitionProps<BedFormWorkspaceConfi
                   return (
                     <div>
                       <MultiSelect
-                        disabled={!availableBedTags.length}
+                        disabled={!availableBedTags.length || isFormDisabled}
                         id="bedTags"
                         invalid={!!errors.bedTags?.message}
                         invalidText={errors.bedTags?.message}
@@ -394,7 +417,7 @@ const BedFormWorkspace: React.FC<Workspace2DefinitionProps<BedFormWorkspaceConfi
           </Button>
           <Button
             className={styles.button}
-            disabled={isSubmitting || !isDirty || !hasLocations}
+            disabled={isSubmitting || !isDirty || !hasLocations || isFormDisabled}
             kind="primary"
             type="submit">
             {isSubmitting ? (
