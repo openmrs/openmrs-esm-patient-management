@@ -253,6 +253,7 @@ describe('DailyCalendarView', () => {
     );
     cards.forEach((c, idx) => {
       expect(c).toHaveStyle({ width: 'calc(12.5% - 4px)' });
+      expect(c).toHaveAttribute('tabIndex', '0');
       expect(c).toHaveAttribute('title', `Patient ${idx + 1}, 10:00 AM – 11:00 AM, Dr. James Cook`);
       expect(c).toHaveAttribute('aria-label', `Patient ${idx + 1}, 10:00 AM – 11:00 AM, Dr. James Cook`);
     });
@@ -289,6 +290,7 @@ describe('DailyCalendarView', () => {
 
     expect(screen.getByText('11 AM')).toBeInTheDocument();
     expect(screen.getByText('1 PM')).toBeInTheDocument();
+    expect(screen.getByTestId('empty-hour-11')).toHaveStyle({ height: '60px' });
     // Other stretches remain collapsed
     expect(screen.queryByText('12 AM')).not.toBeInTheDocument();
     expect(screen.queryByText('3 PM')).not.toBeInTheDocument();
@@ -467,8 +469,8 @@ describe('DailyCalendarView', () => {
             mockAppointment({
               uuid: 'dst-fall-130am',
               patient: { identifier: '1', name: 'Fall Patient', uuid: 'p1' },
-              startDateTime: new Date('2026-11-01T01:30:00').getTime(),
-              endDateTime: new Date('2026-11-01T02:00:00').getTime(),
+              startDateTime: new Date('2026-11-01T06:30:00.000Z').getTime(), // 1:30 AM EST
+              endDateTime: new Date('2026-11-01T07:00:00.000Z').getTime(), // 2:00 AM EST
             }),
             mockAppointment({
               uuid: 'dst-fall-1130pm',
@@ -497,6 +499,43 @@ describe('DailyCalendarView', () => {
         expect(screen.getByText('12 AM')).toBeInTheDocument();
         expect(screen.getByText('2 AM')).toBeInTheDocument();
         expect(screen.getByText('10 PM')).toBeInTheDocument();
+      } finally {
+        process.env.TZ = originalTz;
+      }
+    });
+
+    it('preserves duration and overlap for an appointment spanning the fall-back repeated hour (1:10 AM EDT–1:10 AM EST)', async () => {
+      const originalTz = process.env.TZ;
+      process.env.TZ = 'America/New_York';
+      try {
+        expect(new Date('2026-11-01T12:00:00').getTimezoneOffset()).toBe(300);
+        const startEdt = new Date('2026-11-01T05:10:00.000Z').getTime(); // 1:10 AM EDT
+        const endEst = startEdt + 60 * 60_000; // 1:10 AM EST (60 mins later)
+        const overlapStartEst = new Date('2026-11-01T06:30:00.000Z').getTime(); // 1:30 AM EST
+
+        mockOpenmrsFetch.mockResolvedValue({
+          data: [
+            mockAppointment({
+              uuid: 'dst-span',
+              patient: { identifier: '1', name: 'Span Patient', uuid: 'p1' },
+              startDateTime: startEdt,
+              endDateTime: endEst,
+            }),
+            mockAppointment({
+              uuid: 'dst-overlap',
+              patient: { identifier: '2', name: 'Overlap Patient', uuid: 'p2' },
+              startDateTime: overlapStartEst,
+              endDateTime: overlapStartEst + 30 * 60_000,
+            }),
+          ],
+        } as FetchResponse);
+
+        renderWithSwr(<DailyCalendarView calendarSelectedDate={dayjs('2026-11-01')} />);
+
+        const spanCard = await screen.findByTestId('appointment-card-dst-span');
+        const overlapCard = await screen.findByTestId('appointment-card-dst-overlap');
+        expect(spanCard).toHaveStyle({ top: '10px', height: '60px', width: 'calc(50% - 4px)' });
+        expect(overlapCard).toHaveStyle({ width: 'calc(50% - 4px)' });
       } finally {
         process.env.TZ = originalTz;
       }
