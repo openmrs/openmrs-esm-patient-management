@@ -80,6 +80,20 @@ const ssnFormatRule: PatternRule = {
   onInvalidPattern: 'pass',
 };
 
+const phonePatternRule: PatternRule = {
+  path: 'attributes.phone-uuid',
+  pattern: '^[0-9]+$',
+  message: 'Invalid Input',
+  onInvalidPattern: 'throw',
+};
+
+const commentPatternRule: PatternRule = {
+  path: 'obs.comment-uuid',
+  pattern: '^[a-z]+$',
+  message: 'Invalid Input',
+  onInvalidPattern: 'throw',
+};
+
 const cases: Array<{
   name: string;
   start: Record<string, unknown>;
@@ -195,6 +209,35 @@ const cases: Array<{
     writes: { 'identifiers.ssn.identifierValue': 'B' },
     patternRules: [ssnFormatRule],
   },
+  {
+    name: 'a text attribute value that does not match its pattern',
+    start: { ...validValues, attributes: { ...validValues.attributes, 'phone-uuid': '0712345678' } },
+    writes: { 'attributes.phone-uuid': 'abc' },
+    patternRules: [phonePatternRule],
+  },
+  {
+    name: 'a text attribute value that matches its pattern again',
+    start: { ...validValues, attributes: { ...validValues.attributes, 'phone-uuid': 'abc' } },
+    writes: { 'attributes.phone-uuid': '0712345678' },
+    patternRules: [phonePatternRule],
+  },
+  {
+    name: 'a text obs value that does not match its pattern',
+    start: { ...validValues, obs: { 'comment-uuid': 'fine' } },
+    writes: { 'obs.comment-uuid': 'NOT FINE' },
+    patternRules: [commentPatternRule],
+  },
+  { name: 'a date attribute', start: validValues, writes: { 'attributes.birthplace-uuid': '2020-06-15' } },
+  { name: 'a cleared date attribute', start: validValues, writes: { 'attributes.birthplace-uuid': '' } },
+  { name: 'a numeric obs', start: validValues, writes: { 'obs.weight-uuid': 70 } },
+  { name: 'a coded obs answer', start: validValues, writes: { 'obs.alcohol-uuid': 'never-uuid' } },
+  { name: 'a coded attribute answer', start: validValues, writes: { 'attributes.civil-status-uuid': 'married-uuid' } },
+  {
+    name: 'a location attribute',
+    start: validValues,
+    writes: { 'attributes.health-center-uuid': { uuid: 'clinic-uuid', display: 'Clinic' } },
+  },
+  { name: 'a cleared location attribute', start: validValues, writes: { 'attributes.health-center-uuid': null } },
 ];
 
 describe('validationDeps', () => {
