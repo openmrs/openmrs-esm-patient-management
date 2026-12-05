@@ -83,7 +83,8 @@ function layoutAppointments(
       continue;
     }
 
-    const endMin = Math.min(MINUTES_PER_DAY, Math.max(startMin + 1, clampedEnd));
+    const elapsedMins = Math.max(1, (Math.min(rawEndMs, dayEndMs) - Math.max(rawStartMs, dayStartMs)) / 60_000);
+    const endMin = Math.min(MINUTES_PER_DAY, Math.max(clampedEnd, startMin + elapsedMins));
     const visualEndMin = Math.max(endMin, startMin + (MIN_CARD_HEIGHT * 60) / HOUR_HEIGHT);
 
     normalized.push({
@@ -254,7 +255,11 @@ const DailyCalendarView: React.FC<DailyCalendarViewProps> = ({ calendarSelectedD
                 </Button>
               </div>
               {hours.map((hr) => (
-                <div key={hr} className={styles.emptyHourRow}>
+                <div
+                  key={hr}
+                  className={styles.emptyHourRow}
+                  data-testid={`empty-hour-${hr}`}
+                  style={{ height: `${HOUR_HEIGHT}px` }}>
                   <div className={styles.hourLabel}>{formatHourLabel(hr)}</div>
                   <div className={styles.emptyHourSlot} />
                 </div>
@@ -323,6 +328,7 @@ const AppointmentBox: React.FC<{
   return (
     <div
       role="group"
+      tabIndex={0}
       className={classNames(styles.card, isShort && styles.cardCompact)}
       data-testid={`appointment-card-${appointment.uuid}`}
       data-compact={isShort ? 'true' : 'false'}
