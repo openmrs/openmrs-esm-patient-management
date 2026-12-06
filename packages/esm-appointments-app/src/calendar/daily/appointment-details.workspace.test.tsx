@@ -42,7 +42,7 @@ function createMockAppointment(overrides: Partial<Appointment> = {}): Appointmen
       uuid: 'e2ec9cf0-ec38-4d2b-af6c-59c82fa30b90',
     },
     startDateTime: new Date('2026-06-09T09:00:00').getTime(),
-    dateAppointmentScheduled: new Date('2026-06-01T00:00:00').getTime(),
+    dateAppointmentScheduled: null,
     status: AppointmentStatus.SCHEDULED,
     voided: false,
     extensions: {},
@@ -117,7 +117,6 @@ describe('AppointmentDetailsWorkspace', () => {
     expectDetailValue(/^Appointment type$/i, 'Scheduled');
     expectDetailValue(/^Recurring Appointment$/i, 'Does not repeat');
     expectDetailValue(/^Status$/i, 'Scheduled');
-    expectDetailValue(/^Date issued$/i, '01-Jun-2026');
     expectDetailValue(/^Note$/i, 'Patient requires follow-up lab review.');
   });
 
@@ -141,7 +140,41 @@ describe('AppointmentDetailsWorkspace', () => {
     expectDetailValue(/^Status$/i, 'CheckedIn');
   });
 
-  it('handles partial and UTC-boundary birth dates accurately', () => {
+  it('renders -- for Provider when all providers have CANCELLED response', () => {
+    const appointment = createMockAppointment({
+      providers: [
+        { uuid: 'prov-cancelled-1', name: 'Dr. Former One', response: 'CANCELLED' },
+        { uuid: 'prov-cancelled-2', display: 'Dr. Former Two', response: 'CANCELLED' },
+      ],
+      provider: { uuid: 'prov-cancelled-1', display: 'Dr. Former One' },
+    });
+
+    renderAppointmentDetailsWorkspace({ appointment });
+
+    expectDetailValue(/^Provider$/i, '--');
+  });
+
+  it.each([
+    { label: 'full ISO timestamp', birthDate: '1990-05-15T00:00:00.000+0000', expected: '15-May-1990' },
+    { label: 'date-only string', birthDate: '1990-05-15', expected: '15-May-1990' },
+    { label: 'year-month partial date', birthDate: '1990-05', expected: 'May 1990' },
+    { label: 'year-only partial date', birthDate: '1990', expected: '1990' },
+  ])('formats $label birth date via formatPartialDate', ({ birthDate, expected }) => {
+    mockUsePatient.mockReturnValue({
+      error: null,
+      isLoading: false,
+      patientUuid: mockPatient.id,
+      patient: {
+        ...mockPatient,
+        birthDate,
+      },
+    });
+
+    renderAppointmentDetailsWorkspace({ appointment: createMockAppointment() });
+    expectDetailValue(/^Date of birth$/i, expected);
+  });
+
+  it('handles UTC-boundary birth dates accurately', () => {
     const originalTz = process.env.TZ;
     process.env.TZ = 'America/New_York';
 
@@ -205,7 +238,6 @@ describe('AppointmentDetailsWorkspace', () => {
     expectDetailValue(/^Appointment type$/i, '--');
     expectDetailValue(/^Recurring Appointment$/i, '--');
     expectDetailValue(/^Status$/i, '--');
-    expectDetailValue(/^Date issued$/i, '--');
     expectDetailValue(/^Note$/i, '--');
 
     expect(screen.queryByText(/undefined|null|Invalid Date/i)).not.toBeInTheDocument();

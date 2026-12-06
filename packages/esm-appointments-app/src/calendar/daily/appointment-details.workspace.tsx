@@ -87,20 +87,6 @@ function formatGender(gender?: string | null): string {
   }
 }
 
-function normalizeBirthDateInput(rawBirthDate?: string | null): string | null {
-  if (typeof rawBirthDate !== 'string') {
-    return null;
-  }
-  const trimmed = rawBirthDate.trim();
-  if (!trimmed) {
-    return null;
-  }
-  if (/^\d{4}-\d{2}-\d{2}T/.test(trimmed)) {
-    return trimmed.slice(0, 10);
-  }
-  return trimmed;
-}
-
 function formatAppointmentDateTime(
   startDateTime?: number | string | null,
   endDateTime?: number | string | null,
@@ -130,23 +116,16 @@ function formatAppointmentDateTime(
   return `${formatDatetime(start, { noToday: true })} – ${formatDatetime(end, { noToday: true })}`;
 }
 
-function formatIssuedDate(dateIssued?: number | string | null): string {
-  if (dateIssued == null || dateIssued === '') {
-    return FALLBACK_VALUE;
-  }
-  const parsed = new Date(dateIssued);
-  if (Number.isNaN(parsed.getTime())) {
-    return FALLBACK_VALUE;
-  }
-  return formatDate(parsed, { time: false, noToday: true });
-}
-
 function getProviderDisplay(appointment: Appointment): string {
   const providers = appointment.providers as Array<AppointmentProviderResource> | undefined;
   if (Array.isArray(providers) && providers.length > 0) {
     const accepted = providers.filter((provider) => provider?.response === 'ACCEPTED');
     const active = accepted.length > 0 ? accepted : providers.filter((provider) => provider?.response !== 'CANCELLED');
-    const names = (active.length > 0 ? active : providers)
+    if (active.length === 0) {
+      return FALLBACK_VALUE;
+    }
+
+    const names = active
       .map((provider) => provider?.person?.display || provider?.display || provider?.name)
       .filter((name): name is string => Boolean(name && name.trim()));
 
@@ -175,14 +154,13 @@ const AppointmentDetailsContent: React.FC<AppointmentDetailsContentProps> = ({ a
   const patientName =
     appointmentPatient?.name?.trim() || (patient ? getPatientName(patient)?.trim() : '') || FALLBACK_VALUE;
   const genderLabel = formatGender(appointmentPatient?.gender ?? patient?.gender);
-  const birthDateInput = normalizeBirthDateInput(
-    patient?.birthDate ?? appointmentPatient?.birthDate ?? appointmentPatient?.birthdate,
-  );
-  const formattedBirthDate = birthDateInput
-    ? (formatPartialDate(birthDateInput, { time: false, noToday: true }) ?? FALLBACK_VALUE)
+  const rawBirthDate = patient?.birthDate ?? appointmentPatient?.birthDate ?? appointmentPatient?.birthdate;
+  const hasBirthDate = typeof rawBirthDate === 'string' && rawBirthDate.trim().length > 0;
+  const formattedBirthDate = hasBirthDate
+    ? (formatPartialDate(rawBirthDate, { time: false, noToday: true }) ?? FALLBACK_VALUE)
     : FALLBACK_VALUE;
   const rawAge = appointmentPatient?.age;
-  const computedAge = birthDateInput ? age(birthDateInput) : null;
+  const computedAge = hasBirthDate ? age(rawBirthDate) : null;
   const formattedAge =
     rawAge != null && String(rawAge).trim() !== '' ? String(rawAge) : (computedAge ?? FALLBACK_VALUE);
   const fhirPrimaryId = patient?.identifier?.find((identifier) => identifier?.value)?.value;
@@ -201,7 +179,6 @@ const AppointmentDetailsContent: React.FC<AppointmentDetailsContentProps> = ({ a
       : appointment.recurring === false
         ? t('doesNotRepeat', 'Does not repeat')
         : FALLBACK_VALUE;
-  const dateIssued = formatIssuedDate(appointment.dateAppointmentScheduled);
   const note = appointment.comments?.trim() || FALLBACK_VALUE;
   const statusTagType = appointment.status
     ? (STATUS_TAG_TYPES[appointment.status] ?? DEFAULT_STATUS_TAG_TYPE)
@@ -268,7 +245,6 @@ const AppointmentDetailsContent: React.FC<AppointmentDetailsContentProps> = ({ a
               )
             }
           />
-          <DetailItem label={t('dateIssued', 'Date issued')} value={dateIssued} />
         </dl>
 
         <dl className={styles.noteSection}>
