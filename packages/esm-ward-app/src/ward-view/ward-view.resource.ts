@@ -96,7 +96,6 @@ export function createAndGetWardPatientGrouping(
   const wardUnadmittedPatientsWithBed = new Map<string, Patient>();
   const bedLayouts = admissionLocation && filterBeds(admissionLocation);
   const allWardPatientUuids = new Set<string>();
-  let wardPatientPendingCount = 0;
   bedLayouts?.map((bedLayout) => {
     const { patients } = bedLayout;
     patients.map((patient) => {
@@ -104,9 +103,6 @@ export function createAndGetWardPatientGrouping(
       allWardPatientUuids.add(patient.uuid);
       if (admission?.currentInpatientLocation?.uuid === currentWardLocation.uuid) {
         wardAdmittedPatientsWithBed.set(patient.uuid, admission);
-        //count the pending metric
-        const dispositionType = admission.currentInpatientRequest?.dispositionType;
-        if (dispositionType === 'TRANSFER' || dispositionType === 'DISCHARGE') wardPatientPendingCount++;
       } else {
         wardUnadmittedPatientsWithBed.set(patient.uuid, patient);
       }
@@ -121,6 +117,14 @@ export function createAndGetWardPatientGrouping(
         !wardUnadmittedPatientsWithBed.has(inpatientAdmission.patient.uuid)
       );
     }) ?? [];
+
+  // count the patients admitted to the ward, with or without a bed, who have a pending transfer or discharge
+  const wardPatientPendingCount = [...wardAdmittedPatientsWithBed.values(), ...wardUnassignedPatientsList].filter(
+    (admission) => {
+      const dispositionType = admission.currentInpatientRequest?.dispositionType;
+      return dispositionType === 'TRANSFER' || dispositionType === 'DISCHARGE';
+    },
+  ).length;
 
   for (const inpatientRequest of inpatientRequests ?? []) {
     // TODO: inpatientRequest is undefined sometimes, why?
