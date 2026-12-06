@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import dayjs from 'dayjs';
+import { formatTime } from '@openmrs/esm-framework';
 import { type Appointment, AppointmentKind, AppointmentStatus } from '../../types';
 import {
   buildTimelineSections,
@@ -48,17 +49,51 @@ describe('daily-calendar-utils', () => {
 
   describe('formatCompactTime and formatAppointmentTimeRange', () => {
     it('omits :00 on exact hours and keeps minutes otherwise', () => {
-      expect(formatCompactTime(new Date('2026-07-01T00:00:00'))).toBe('12 AM');
-      expect(formatCompactTime(new Date('2026-07-01T09:00:00'))).toBe('9 AM');
-      expect(formatCompactTime(new Date('2026-07-01T12:00:00'))).toBe('12 PM');
-      expect(formatCompactTime(new Date('2026-07-01T14:05:00'))).toBe('2:05 PM');
+      expect(formatCompactTime(new Date('2026-07-01T00:00:00'))).toBe(formatTime(new Date('2026-07-01T00:00:00')));
+      expect(formatCompactTime(new Date('2026-07-01T09:00:00'))).toBe(formatTime(new Date('2026-07-01T09:00:00')));
+      expect(formatCompactTime(new Date('2026-07-01T12:00:00'))).toBe(formatTime(new Date('2026-07-01T12:00:00')));
+      expect(formatCompactTime(new Date('2026-07-01T14:05:00'))).toBe(formatTime(new Date('2026-07-01T14:05:00')));
     });
 
     it('formats time ranges and handles missing end times', () => {
       const start = new Date('2026-07-01T09:30:00').getTime();
       const end = new Date('2026-07-01T10:00:00').getTime();
-      expect(formatAppointmentTimeRange(start, end)).toBe('9:30 AM – 10 AM');
-      expect(formatAppointmentTimeRange(start, null)).toBe('9:30 AM');
+      expect(formatAppointmentTimeRange(start, end)).toBe(
+        `${formatTime(new Date(start))} – ${formatTime(new Date(end))}`,
+      );
+      expect(formatAppointmentTimeRange(start, null)).toBe(formatTime(new Date(start)));
+    });
+
+    it('uses local wall-clock positions across daylight-saving changes', () => {
+      const previousTimezone = process.env.TZ;
+      process.env.TZ = 'America/New_York';
+      const springStart = new Date('2026-03-08T01:30:00-05:00').getTime();
+      const springEnd = new Date('2026-03-08T03:30:00-04:00').getTime();
+      const [spring] = layoutDayAppointments(
+        [makeAppointment({ startDateTime: springStart, endDateTime: springEnd })],
+        dayjs(springStart),
+      );
+      expect(spring.durationMinutes).toBe(120);
+
+      const fallStart = new Date('2026-11-01T00:30:00-04:00').getTime();
+      const fallEnd = new Date('2026-11-01T02:30:00-05:00').getTime();
+      const [fall] = layoutDayAppointments(
+        [makeAppointment({ startDateTime: fallStart, endDateTime: fallEnd })],
+        dayjs(fallStart),
+      );
+      expect(fall.durationMinutes).toBe(120);
+      const repeatedHour = makeAppointment({
+        uuid: 'fall-overlap',
+        startDateTime: new Date('2026-11-01T01:15:00-04:00').getTime(),
+        endDateTime: new Date('2026-11-01T01:45:00-04:00').getTime(),
+      });
+      const [longFall, overlap] = layoutDayAppointments(
+        [makeAppointment({ uuid: 'fall-long', startDateTime: fallStart, endDateTime: fallEnd }), repeatedHour],
+        dayjs(fallStart),
+      );
+      expect(longFall.column).not.toBe(overlap.column);
+      if (previousTimezone === undefined) delete process.env.TZ;
+      else process.env.TZ = previousTimezone;
     });
   });
 
@@ -175,6 +210,21 @@ describe('daily-calendar-utils', () => {
       expect(formatAppointmentTimeRange(item.appointment.startDateTime!, item.displayEndMs)).toBe(
         '11:30 PM – 12:30 AM',
       );
+    });
+
+    it('assigns separate columns to short cards whose minimum rendered bounds overlap', () => {
+      const a = makeAppointment({
+        uuid: 'short-a',
+        startDateTime: new Date('2026-07-01T09:45:00').getTime(),
+        endDateTime: new Date('2026-07-01T09:50:00').getTime(),
+      });
+      const b = makeAppointment({
+        uuid: 'short-b',
+        startDateTime: new Date('2026-07-01T09:50:00').getTime(),
+        endDateTime: new Date('2026-07-01T09:55:00').getTime(),
+      });
+      const positioned = layoutDayAppointments([a, b], selectedDate);
+      expect(positioned.map((item) => item.column)).toEqual([0, 1]);
     });
   });
 

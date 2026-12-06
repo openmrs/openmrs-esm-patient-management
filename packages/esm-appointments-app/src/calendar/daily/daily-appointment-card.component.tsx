@@ -59,8 +59,8 @@ const DailyAppointmentCard: React.FC<DailyAppointmentCardProps> = ({
 
   const statusLabel = appointment.status ? t(appointment.status, appointment.status) : null;
   const tooltipMeta = useMemo(
-    () => [timeRange, providerName, statusLabel].filter(Boolean).join(' · '),
-    [timeRange, providerName, statusLabel],
+    () => [timeRange, appointment.service?.name, providerName, statusLabel].filter(Boolean).join(' · '),
+    [timeRange, appointment.service?.name, providerName, statusLabel],
   );
 
   const ariaLabel = useMemo(

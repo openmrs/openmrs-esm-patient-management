@@ -1,4 +1,5 @@
 import { type Dayjs } from 'dayjs';
+import { formatTime } from '@openmrs/esm-framework';
 import { type Appointment } from '../../types';
 import { formatHourLabel, getFallbackServiceColor } from '../utils/calendar-colors';
 
@@ -54,20 +55,10 @@ interface NormalizedAppointment {
 }
 
 /**
- * Formats a Date as a compact 12-hour clock label matching the timeline style
- * (e.g. "9 AM" when minutes are 0, or "9:30 AM" otherwise).
+ * Formats a Date as a clock label using the active OpenMRS locale.
  */
 export function formatCompactTime(date: Date): string {
-  const hours24 = date.getHours();
-  const minutes = date.getMinutes();
-  const period = hours24 >= 12 ? 'PM' : 'AM';
-  const hours12 = hours24 % 12 || 12;
-
-  if (minutes === 0) {
-    return `${hours12} ${period}`;
-  }
-
-  return `${hours12}:${String(minutes).padStart(2, '0')} ${period}`;
+  return formatTime(date);
 }
 
 /**
@@ -147,7 +138,16 @@ function normalizeDayAppointments(
     let displayEndMs: number | null;
 
     if (appointment.endDateTime != null && appointment.endDateTime > appointment.startDateTime) {
-      rawDurationMinutes = (appointment.endDateTime - appointment.startDateTime) / 60000;
+      const endDate = new Date(appointment.endDateTime);
+      const startDay = Date.UTC(startDate.getFullYear(), startDate.getMonth(), startDate.getDate());
+      const endDay = Date.UTC(endDate.getFullYear(), endDate.getMonth(), endDate.getDate());
+      const dayOffset = (endDay - startDay) / 86400000;
+      const endMinutes =
+        dayOffset * MINUTES_PER_DAY +
+        endDate.getHours() * MINUTES_PER_HOUR +
+        endDate.getMinutes() +
+        endDate.getSeconds() / 60;
+      rawDurationMinutes = Math.max(0, endMinutes - startMinutes);
       displayEndMs = appointment.endDateTime;
     } else if (appointment.service?.durationMins && appointment.service.durationMins > 0) {
       rawDurationMinutes = appointment.service.durationMins;
@@ -158,7 +158,9 @@ function normalizeDayAppointments(
     }
 
     const clampedEndMinutes = Math.min(startMinutes + rawDurationMinutes, MINUTES_PER_DAY);
-    const layoutEndMinutes = Math.max(clampedEndMinutes, startMinutes + MIN_VISUAL_DURATION_MINUTES);
+    const visualStart = Math.min(startMinutes, MINUTES_PER_DAY - MIN_VISUAL_DURATION_MINUTES);
+    const visibleDuration = Math.max(clampedEndMinutes - startMinutes, MIN_VISUAL_DURATION_MINUTES);
+    const layoutEndMinutes = Math.min(MINUTES_PER_DAY, visualStart + visibleDuration);
 
     normalized.push({
       appointment,
@@ -202,7 +204,8 @@ export function layoutDayAppointments(
   let clusterMaxEnd = -1;
 
   for (const item of sorted) {
-    if (currentCluster.length === 0 || item.startMinutes < clusterMaxEnd) {
+    const visualStart = Math.min(item.startMinutes, MINUTES_PER_DAY - MIN_VISUAL_DURATION_MINUTES);
+    if (currentCluster.length === 0 || visualStart < clusterMaxEnd) {
       currentCluster.push(item);
       clusterMaxEnd = Math.max(clusterMaxEnd, item.layoutEndMinutes);
     } else {
@@ -222,7 +225,8 @@ export function layoutDayAppointments(
     const assigned: Array<{ item: NormalizedAppointment; column: number }> = [];
 
     for (const item of cluster) {
-      let colIndex = columnEnds.findIndex((endMin) => endMin <= item.startMinutes);
+      const visualStart = Math.min(item.startMinutes, MINUTES_PER_DAY - MIN_VISUAL_DURATION_MINUTES);
+      let colIndex = columnEnds.findIndex((endMin) => endMin <= visualStart);
       if (colIndex === -1) {
         colIndex = columnEnds.length;
         columnEnds.push(item.layoutEndMinutes);

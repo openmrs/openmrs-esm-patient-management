@@ -138,7 +138,7 @@ describe('DailyCalendarView', () => {
 
     const card = await screen.findByTestId('daily-appointment-card-appt-card');
     expect(card).toHaveTextContent('John Wilson');
-    expect(card).toHaveTextContent('2:30 PM – 3 PM · Dr. James Cook');
+    expect(card).toHaveTextContent('02:30 PM – 03:00 PM · Dr. James Cook');
     expect(card).toHaveStyle({ borderLeftColor: '#1990DC', height: '58px' });
   });
 
@@ -203,10 +203,26 @@ describe('DailyCalendarView', () => {
     await user.hover(card);
 
     const tooltip = await screen.findByRole('tooltip');
-    expect(tooltip).toHaveTextContent('Owen Fletcher — 9:30 AM – 10 AM · Dr. Sarah Bianchi · Scheduled');
+    expect(tooltip).toHaveTextContent(
+      'Owen Fletcher — 09:30 AM – 10:00 AM · Outpatient · Dr. Sarah Bianchi · Scheduled',
+    );
 
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('tooltip')).not.toBeInTheDocument());
+  });
+
+  it('omits missing service names from the tooltip', async () => {
+    const user = userEvent.setup();
+    mockOpenmrsFetch.mockResolvedValue({
+      data: [mockAppointment({ uuid: 'no-service', service: undefined as unknown as Appointment['service'] })],
+    } as FetchResponse);
+    renderWithSwr(<DailyCalendarView {...defaultProps} />);
+
+    await user.hover(await screen.findByTestId('daily-appointment-card-no-service'));
+    const tooltip = await screen.findByRole('tooltip');
+    expect(tooltip).toHaveTextContent('John Wilson');
+    expect(tooltip).toHaveTextContent('Dr. James Cook');
+    expect(tooltip).not.toHaveTextContent(/undefined|null/);
   });
 
   it('resets expanded intervals when navigating to another date', async () => {

@@ -250,9 +250,8 @@
   font-size: 0.75rem;
   line-height: 1.35;
   max-width: min(36rem, calc(100vw - 16px));
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .tooltipPatient {
