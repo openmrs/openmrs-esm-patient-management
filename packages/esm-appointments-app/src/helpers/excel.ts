@@ -9,6 +9,10 @@ type RowData = {
   identifier?: string; // Optional identifier property
 } & Record<string, unknown>; // Allow for other dynamic properties
 
+const genderLabels: Record<string, string> = { M: 'Male', F: 'Female', O: 'Other', U: 'Unknown' };
+
+const getGenderLabel = (gender: string) => genderLabels[gender] ?? gender;
+
 /**
  * Exports the provided appointments as an Excel spreadsheet.
  * @param {Array<Appointment>} appointments - The list of appointments to export.
@@ -36,7 +40,7 @@ export async function exportAppointmentsToSpreadsheet(
 
       return {
         'Patient name': appointment.patient.name,
-        Gender: appointment.patient.gender === 'F' ? 'Female' : 'Male',
+        Gender: getGenderLabel(appointment.patient.gender),
         Age: appointment.patient.age,
         Identifier: identifier,
         'Appointment type': appointment.service?.name,
@@ -62,7 +66,7 @@ export function exportUnscheduledAppointmentsToSpreadsheet(
 ) {
   const appointmentsJSON = unscheduledAppointments?.map((appointment) => ({
     'Patient name': appointment.name,
-    Gender: appointment.gender === 'F' ? 'Female' : 'Male',
+    Gender: getGenderLabel(appointment.gender),
     Age: appointment.age,
     'Phone Number': appointment.phoneNumber ?? '--',
     Identifier: appointment.identifier ?? '--',
