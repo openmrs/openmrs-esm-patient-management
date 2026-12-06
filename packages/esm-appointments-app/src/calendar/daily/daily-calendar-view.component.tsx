@@ -1,7 +1,9 @@
-import React, { useMemo } from 'react';
+import React, { useCallback, useMemo } from 'react';
 import { Tag, InlineLoading } from '@carbon/react';
 import { type Dayjs } from 'dayjs';
 import { useTranslation } from 'react-i18next';
+import { launchWorkspace2 } from '@openmrs/esm-framework';
+import { appointmentDetailsWorkspace } from '../../constants';
 import { formatAMPM } from '../../helpers/functions';
 import { type Appointment } from '../../types';
 import { useAppointmentsByDate } from '../../hooks/useAppointmentsByDate';
@@ -17,6 +19,10 @@ const DailyCalendarView: React.FC<DailyCalendarViewProps> = ({ calendarSelectedD
   const { t } = useTranslation();
   const isoDate = calendarSelectedDate.format('YYYY-MM-DD');
   const { appointments, isLoading } = useAppointmentsByDate(isoDate);
+
+  const handleSelectAppointment = useCallback((appointment: Appointment) => {
+    launchWorkspace2(appointmentDetailsWorkspace, { appointment });
+  }, []);
 
   const hourSlots = useMemo(
     () =>
@@ -50,7 +56,12 @@ const DailyCalendarView: React.FC<DailyCalendarViewProps> = ({ calendarSelectedD
           <div className={styles.hourLabel}>{formatHourLabel(hr)}</div>
           <div className={styles.hourSlot}>
             {appts.map((a) => (
-              <DailyCard key={a.uuid} appointment={a} serviceColorMap={serviceColorMap} />
+              <DailyCard
+                key={a.uuid}
+                appointment={a}
+                serviceColorMap={serviceColorMap}
+                onSelectAppointment={handleSelectAppointment}
+              />
             ))}
           </div>
         </div>
@@ -59,10 +70,14 @@ const DailyCalendarView: React.FC<DailyCalendarViewProps> = ({ calendarSelectedD
   );
 };
 
-const DailyCard: React.FC<{ appointment: Appointment; serviceColorMap?: Map<string, string> }> = ({
-  appointment,
-  serviceColorMap,
-}) => {
+interface DailyCardProps {
+  appointment: Appointment;
+  serviceColorMap?: Map<string, string>;
+  onSelectAppointment: (appointment: Appointment) => void;
+}
+
+const DailyCard: React.FC<DailyCardProps> = ({ appointment, serviceColorMap, onSelectAppointment }) => {
+  const { t } = useTranslation();
   const color = serviceColorMap?.get(appointment.service?.uuid ?? '');
   const tagType = STATUS_TAG_TYPES[appointment.status] ?? DEFAULT_STATUS_TAG_TYPE;
   const time = useMemo(() => {
@@ -71,18 +86,24 @@ const DailyCard: React.FC<{ appointment: Appointment; serviceColorMap?: Map<stri
   }, [appointment.startDateTime]);
 
   return (
-    <div className={styles.card} style={{ borderLeftColor: color }}>
+    <button
+      type="button"
+      className={styles.card}
+      style={{ borderLeftColor: color }}
+      onClick={() => onSelectAppointment(appointment)}>
       <span className={styles.cardTime}>{time}</span>
       <div className={styles.cardDetails}>
         <div className={styles.cardName}>{appointment.patient?.name ?? '—'}</div>
         <div className={styles.cardService} style={{ color }}>
-          {appointment.service.name}
+          {appointment.service?.name ?? '—'}
         </div>
       </div>
-      <Tag type={tagType} size="sm">
-        {appointment.status}
-      </Tag>
-    </div>
+      {appointment.status && (
+        <Tag type={tagType} size="sm">
+          {t(appointment.status, appointment.status)}
+        </Tag>
+      )}
+    </button>
   );
 };
 
