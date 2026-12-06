@@ -1,7 +1,9 @@
 import React, { useMemo } from 'react';
+import { type FieldPath, useController, type UseControllerReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { Layer, TextInput } from '@carbon/react';
-import { useField } from '../../../form-adapter';
+import { getChangeValue } from '../../../form-adapter';
+import type { FormValues } from '../../../patient-registration.types';
 
 export type TextInputProps = React.ComponentProps<typeof TextInput>;
 
@@ -9,10 +11,31 @@ interface InputProps extends TextInputProps {
   checkWarning?(value: string): string;
   /** Omits the "(optional)" suffix from the label of a field that is not natively required. */
   hideOptionalLabel?: boolean;
+  /**
+   * The controller of the field, when a parent also writes the field. Without it, the input calls `useController`
+   * itself. A field must have only one controller.
+   */
+  controller?: UseControllerReturn<FormValues>;
 }
 
-export const Input: React.FC<InputProps> = ({ checkWarning, hideOptionalLabel, ...props }) => {
-  const [field, meta] = useField(props.name);
+export const Input: React.FC<InputProps> = ({ controller, ...props }) =>
+  controller ? <ControlledInput controller={controller} {...props} /> : <SelfControlledInput {...props} />;
+
+const SelfControlledInput: React.FC<Omit<InputProps, 'controller'>> = (props) => {
+  const controller = useController<FormValues>({ name: props.name as FieldPath<FormValues> });
+  return <ControlledInput controller={controller} {...props} />;
+};
+
+const ControlledInput: React.FC<InputProps & { controller: UseControllerReturn<FormValues> }> = ({
+  controller,
+  checkWarning,
+  hideOptionalLabel,
+  ...props
+}) => {
+  const {
+    field: { value: fieldValue, onChange, onBlur, ref },
+    fieldState: { error, isTouched },
+  } = controller;
   const { t } = useTranslation();
 
   /*
@@ -35,8 +58,8 @@ export const Input: React.FC<InputProps> = ({ checkWarning, hideOptionalLabel, .
     t('nonCodedCauseOfDeathRequiredWhenSelected', 'Non-coded cause of death is required')
   */
 
-  const value = field.value || '';
-  const invalidText = meta.error || '';
+  const value = (fieldValue as any) || '';
+  const invalidText = error?.message || '';
   const warnText = useMemo(() => {
     if (!invalidText && typeof checkWarning === 'function') {
       const warning = checkWarning(value);
@@ -54,9 +77,12 @@ export const Input: React.FC<InputProps> = ({ checkWarning, hideOptionalLabel, .
       <Layer>
         <TextInput
           {...props}
-          {...field}
+          name={props.name}
+          onChange={(event) => onChange(getChangeValue(event))}
+          onBlur={onBlur}
+          ref={ref}
           labelText={labelText}
-          invalid={!!(meta.touched && meta.error)}
+          invalid={!!(isTouched && error)}
           invalidText={invalidText}
           warn={!!warnText}
           warnText={warnText}
