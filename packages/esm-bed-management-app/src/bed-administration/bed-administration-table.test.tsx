@@ -225,4 +225,31 @@ describe('BedAdministrationTable', () => {
     expect(screen.getByRole('button', { name: /next page/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /previous page/i })).toBeInTheDocument();
   });
+
+  it('shows only beds for the given ward location', () => {
+    mockUseBedsGroupedByLocation.mockReturnValue({
+      ...defaultHookReturn,
+      bedsGroupedByLocation: [mockBeds[0]],
+    });
+
+    renderWithSwr(<BedAdministrationTable locationUuid="location-uuid-1" locationName="Ward A" />);
+
+    expect(mockUseBedsGroupedByLocation).toHaveBeenCalledWith('location-uuid-1', 'Ward A');
+    expect(screen.getByRole('cell', { name: 'BED-001' })).toBeInTheDocument();
+    expect(screen.getByRole('cell', { name: 'BED-002' })).toBeInTheDocument();
+    expect(screen.queryByRole('cell', { name: 'BED-003' })).not.toBeInTheDocument();
+  });
+
+  it('defaults the add bed location to the given ward location', async () => {
+    const user = userEvent.setup();
+
+    renderWithSwr(<BedAdministrationTable locationUuid="location-uuid-1" locationName="Ward A" />);
+
+    await user.click(screen.getAllByRole('button', { name: /add bed/i })[0]);
+
+    expect(mockLaunchWorkspace2).toHaveBeenCalledWith('bed-form-workspace', {
+      mutateBeds: mockMutateBeds,
+      defaultLocation: { uuid: 'location-uuid-1', display: 'Ward A' },
+    });
+  });
 });
