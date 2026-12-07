@@ -1293,6 +1293,42 @@ describe('Updating an existing patient record', () => {
     expect(Object.keys(savedAttributes)).toEqual(['missing-concept-attribute-type-uuid']);
   });
 
+  it('opens the unsaved-changes prompt after a saved identifier is deleted', async () => {
+    const user = userEvent.setup();
+    mockUseConfig.mockReturnValue({
+      ...getDefaultsFromConfigSchema(esmPatientRegistrationSchema),
+      ...mockOpenmrsConfig,
+      sectionDefinitions: [{ id: 'demographics', name: 'Demographics', fields: ['name', 'gender', 'dob', 'id'] }],
+    });
+
+    renderWithContext(<PatientRegistration savePatientForm={vi.fn()} />, ResourcesContextProvider, {
+      ...mockResourcesContextValue,
+      identifierTypes: [
+        {
+          name: 'ID Card',
+          fieldName: 'idCard',
+          required: false,
+          uuid: 'b4143563-16cd-4439-b288-f83d61670fc8',
+          format: null,
+          isPrimary: true,
+          identifierSources: [],
+          autoGenerationSource: null,
+          uniquenessBehavior: null,
+        },
+      ],
+    });
+
+    await screen.findByRole('heading', { name: /edit patient details/i });
+    mockShowModal.mockReturnValueOnce(vi.fn());
+    await user.click(screen.getByRole('button', { name: /delete/i }));
+    const { deleteIdentifier } = mockShowModal.mock.lastCall[1];
+    act(() => deleteIdentifier(true));
+    mockShowModal.mockClear();
+
+    navigateAway();
+    expect(mockShowModal).toHaveBeenCalledWith('cancel-patient-edit-modal', expect.anything(), expect.anything());
+  });
+
   it('keeps a saved address value when the address template loads after the patient', async () => {
     const user = userEvent.setup();
     const [patientValues] = mockUseInitialFormValues(mockPatient, mockPatient.id);
