@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
-import { Link, Tag } from '@carbon/react';
+import classNames from 'classnames';
+import { Link } from '@carbon/react';
 import { ArrowRight } from '@carbon/react/icons';
 import { navigate } from '@openmrs/esm-framework';
 import { useTranslation } from 'react-i18next';
@@ -14,6 +15,8 @@ interface DailyHourSummaryCardProps {
   peakOverlapCount: number;
   isoDate: string;
   serviceColorMap?: Map<string, string>;
+  selectedServiceUuids?: ReadonlyArray<string>;
+  onSelectService?: (serviceUuid: string) => void;
   onOpenInTable?: (hour: number, appointments: Array<Appointment>) => void;
 }
 
@@ -23,6 +26,8 @@ const DailyHourSummaryCard: React.FC<DailyHourSummaryCardProps> = ({
   peakOverlapCount,
   isoDate,
   serviceColorMap,
+  selectedServiceUuids,
+  onSelectService,
   onOpenInTable,
 }) => {
   const { t } = useTranslation();
@@ -32,6 +37,8 @@ const DailyHourSummaryCard: React.FC<DailyHourSummaryCardProps> = ({
     () => summarizeAppointmentsByService(appointments, fallbackServiceName, serviceColorMap),
     [appointments, fallbackServiceName, serviceColorMap],
   );
+
+  const selectedServiceSet = useMemo(() => new Set(selectedServiceUuids ?? []), [selectedServiceUuids]);
 
   const tableHref = `${spaHomePage}/appointments/${isoDate}`;
 
@@ -85,26 +92,49 @@ const DailyHourSummaryCard: React.FC<DailyHourSummaryCardProps> = ({
         )}
       </p>
       <div className={styles.serviceChips} data-testid={`hour-summary-services-${hour}`}>
-        {serviceBreakdown.map((service) => (
-          <Tag
-            key={service.key}
-            type="gray"
-            size="sm"
-            className={styles.serviceChip}
-            data-testid={`summary-service-chip-${service.key}`}
-            style={service.color ? ({ '--service-color': service.color } as React.CSSProperties) : undefined}>
-            <span className={styles.serviceChipContent}>
-              <span
-                className={styles.serviceSwatch}
-                style={service.color ? { backgroundColor: service.color } : undefined}
-                data-testid={`summary-service-swatch-${service.key}`}
-                aria-hidden="true"
-              />
-              <span className={styles.serviceChipName}>{service.name}</span>{' '}
-              <span className={styles.serviceChipCount}>{service.count}</span>
-            </span>
-          </Tag>
-        ))}
+        {serviceBreakdown.map((service) => {
+          const normalizedUuid = service.uuid.trim();
+          const isFilterable = Boolean(normalizedUuid && onSelectService);
+          const isSelected = Boolean(normalizedUuid && selectedServiceSet.has(normalizedUuid));
+
+          return (
+            <button
+              key={service.key}
+              type="button"
+              disabled={!isFilterable}
+              aria-pressed={isFilterable ? isSelected : undefined}
+              aria-label={
+                isFilterable
+                  ? t('filterByServiceChip', 'Filter by {{serviceName}} ({{count}} appointments)', {
+                      serviceName: service.name,
+                      count: service.count,
+                      defaultValue_one: 'Filter by {{serviceName}} ({{count}} appointment)',
+                    })
+                  : undefined
+              }
+              className={classNames(styles.serviceChip, {
+                [styles.serviceChipSelected]: isSelected,
+              })}
+              data-testid={`summary-service-chip-${service.key}`}
+              style={service.color ? ({ '--service-color': service.color } as React.CSSProperties) : undefined}
+              onClick={() => {
+                if (isFilterable) {
+                  onSelectService?.(normalizedUuid);
+                }
+              }}>
+              <span className={styles.serviceChipContent}>
+                <span
+                  className={styles.serviceSwatch}
+                  style={service.color ? { backgroundColor: service.color } : undefined}
+                  data-testid={`summary-service-swatch-${service.key}`}
+                  aria-hidden="true"
+                />
+                <span className={styles.serviceChipName}>{service.name}</span>{' '}
+                <span className={styles.serviceChipCount}>{service.count}</span>
+              </span>
+            </button>
+          );
+        })}
       </div>
     </div>
   );

@@ -1,6 +1,13 @@
 import { describe, it, expect } from 'vitest';
-import { type Appointment, AppointmentKind, AppointmentStatus } from '../../types';
 import {
+  type Appointment,
+  AppointmentKind,
+  AppointmentStatus,
+  type DailyAppointmentsCountByService,
+} from '../../types';
+import {
+  filterAppointmentsByServices,
+  filterCalendarEventsByServices,
   getAppointmentInterval,
   getMaxConcurrentOverlaps,
   groupAppointmentsByHour,
@@ -181,6 +188,52 @@ describe('daily-calendar-utils', () => {
         { key: 'svc-gen', uuid: 'svc-gen', name: 'General Medicine', count: 2, color: '#73A947' },
         { key: 'svc-hiv', uuid: 'svc-hiv', name: 'HIV Clinic', count: 1, color: '#1990DC' },
         { key: 'svc-tb', uuid: 'svc-tb', name: 'TB Clinic', count: 1, color: '#925FA2' },
+      ]);
+    });
+  });
+
+  describe('filterAppointmentsByServices', () => {
+    it('returns all appointments when no service filter is active and matches by UUID when active', () => {
+      const genMed = makeAppointment('1', '2026-06-09T09:00:00', '2026-06-09T09:30:00', {
+        uuid: 'svc-gen',
+        name: 'General Medicine',
+      });
+      const lab = makeAppointment('2', '2026-06-09T09:00:00', '2026-06-09T09:30:00', {
+        uuid: 'svc-lab',
+        name: 'Laboratory',
+      });
+      const unknownService = makeAppointment('3', '2026-06-09T09:00:00', '2026-06-09T09:30:00', {
+        uuid: '',
+        name: '',
+      });
+
+      expect(filterAppointmentsByServices([genMed, lab, unknownService], [])).toHaveLength(3);
+      expect(filterAppointmentsByServices([genMed, lab, unknownService], ['svc-lab'])).toEqual([lab]);
+    });
+  });
+
+  describe('filterCalendarEventsByServices', () => {
+    it('filters monthly summary events to matching service UUIDs and drops empty dates', () => {
+      const events: Array<DailyAppointmentsCountByService> = [
+        {
+          appointmentDate: '2026-06-09',
+          services: [
+            { serviceUuid: 'svc-gen', serviceName: 'General Medicine', count: 3 },
+            { serviceUuid: 'svc-lab', serviceName: 'Laboratory', count: 2 },
+          ],
+        },
+        {
+          appointmentDate: '2026-06-10',
+          services: [{ serviceUuid: 'svc-gen', serviceName: 'General Medicine', count: 4 }],
+        },
+      ];
+
+      expect(filterCalendarEventsByServices(events, [])).toEqual(events);
+      expect(filterCalendarEventsByServices(events, ['svc-lab'])).toEqual([
+        {
+          appointmentDate: '2026-06-09',
+          services: [{ serviceUuid: 'svc-lab', serviceName: 'Laboratory', count: 2 }],
+        },
       ]);
     });
   });

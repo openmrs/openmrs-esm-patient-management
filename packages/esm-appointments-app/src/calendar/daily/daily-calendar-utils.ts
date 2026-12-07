@@ -1,5 +1,5 @@
 import { parseDate } from '@openmrs/esm-framework';
-import { type Appointment } from '../../types';
+import { type Appointment, type DailyAppointmentsCountByService } from '../../types';
 import { CALENDAR_HOURS } from '../utils/calendar-colors';
 
 export const MAX_LEGIBLE_OVERLAPPING_APPOINTMENTS = 4;
@@ -134,7 +134,7 @@ export function summarizeAppointmentsByService(
   const countsByService = new Map<string, ServiceSummaryItem>();
 
   for (const appointment of appointments) {
-    const uuid = appointment.service?.uuid ?? '';
+    const uuid = appointment.service?.uuid?.trim() ?? '';
     const name = appointment.service?.name || fallbackServiceName;
     const key = uuid || name;
     const existing = countsByService.get(key);
@@ -153,4 +153,46 @@ export function summarizeAppointmentsByService(
   }
 
   return Array.from(countsByService.values()).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+}
+
+/**
+ * Filters day-view appointments to those whose service UUID matches the active selection.
+ * Returns all appointments when no service filter is active.
+ */
+export function filterAppointmentsByServices(
+  appointments: ReadonlyArray<Appointment>,
+  selectedServiceUuids: ReadonlyArray<string>,
+): Array<Appointment> {
+  if (selectedServiceUuids.length === 0) {
+    return [...appointments];
+  }
+  const selectedSet = new Set(selectedServiceUuids);
+  return appointments.filter((appointment) => {
+    const serviceUuid = appointment.service?.uuid?.trim();
+    return Boolean(serviceUuid && selectedSet.has(serviceUuid));
+  });
+}
+
+/**
+ * Filters monthly/summary calendar events to only include services matching the active selection.
+ * Returns all events when no service filter is active.
+ */
+export function filterCalendarEventsByServices(
+  events: ReadonlyArray<DailyAppointmentsCountByService>,
+  selectedServiceUuids: ReadonlyArray<string>,
+): Array<DailyAppointmentsCountByService> {
+  if (selectedServiceUuids.length === 0) {
+    return [...events];
+  }
+  const selectedSet = new Set(selectedServiceUuids);
+  return events.reduce<Array<DailyAppointmentsCountByService>>((filtered, event) => {
+    const matchingServices = (event.services ?? []).filter((service) => selectedSet.has(service.serviceUuid));
+    if (matchingServices.length > 0) {
+      filtered.push({
+        ...event,
+        services: matchingServices,
+      });
+    }
+    return filtered;
+  }, []);
 }

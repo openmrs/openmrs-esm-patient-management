@@ -6,6 +6,7 @@ import dayjs from 'dayjs';
 import { type FetchResponse, navigate, openmrsFetch } from '@openmrs/esm-framework';
 import { renderWithSwr } from 'tools';
 import { spaHomePage } from '../../constants';
+import { appointmentsStore } from '../../store';
 import { type Appointment, AppointmentStatus, AppointmentKind } from '../../types';
 import DailyCalendarView from './daily-calendar-view.component';
 
@@ -56,6 +57,7 @@ describe('DailyCalendarView', () => {
   beforeEach(() => {
     mockOpenmrsFetch.mockReset();
     mockNavigate.mockClear();
+    appointmentsStore.setState({ calendarServiceUuids: [] });
   });
 
   it('shows loading spinner while fetching', () => {
@@ -428,5 +430,154 @@ describe('DailyCalendarView', () => {
     expect(fireEvent.click(link, { button: 0 })).toBe(false);
     expect(onOpenInTable).toHaveBeenCalledTimes(1);
     expect(onOpenInTable).toHaveBeenCalledWith(9, busyHourAppointments);
+  });
+
+  it('filters busy hour via clickable service chip and switches back to individual cards when <= 4 remain', async () => {
+    const user = userEvent.setup();
+    const generalMed = { ...mockAppointment().service, uuid: 'svc-general-med', name: 'General Medicine' };
+    const laboratory = { ...mockAppointment().service, uuid: 'svc-lab', name: 'Laboratory' };
+
+    const appointments = [
+      ...[1, 2, 3].map((index) =>
+        mockAppointment({
+          uuid: `gen-${index}`,
+          patient: { identifier: `G-${index}`, name: `General Patient ${index}`, uuid: `pat-g-${index}` },
+          service: generalMed,
+          startDateTime: new Date('2026-06-09T09:00:00').getTime(),
+          endDateTime: new Date('2026-06-09T09:30:00').getTime(),
+        }),
+      ),
+      ...[1, 2, 3].map((index) =>
+        mockAppointment({
+          uuid: `lab-${index}`,
+          patient: { identifier: `L-${index}`, name: `Lab Patient ${index}`, uuid: `pat-l-${index}` },
+          service: laboratory,
+          startDateTime: new Date('2026-06-09T09:00:00').getTime(),
+          endDateTime: new Date('2026-06-09T09:30:00').getTime(),
+        }),
+      ),
+    ];
+
+    mockOpenmrsFetch.mockResolvedValue({ data: appointments } as FetchResponse);
+
+    renderWithSwr(<DailyCalendarView {...defaultProps} />);
+
+    const summaryCard = await screen.findByTestId('hour-summary-card-9');
+    const labChip = within(summaryCard).getByRole('button', { name: /Filter by Laboratory \(3 appointments\)/i });
+    expect(labChip).toHaveAttribute('aria-pressed', 'false');
+
+    await user.click(labChip);
+
+    expect(appointmentsStore.getState().calendarServiceUuids).toEqual(['svc-lab']);
+    expect(screen.queryByTestId('hour-summary-card-9')).not.toBeInTheDocument();
+    expect(screen.getByText('Lab Patient 1')).toBeInTheDocument();
+    expect(screen.getByText('Lab Patient 2')).toBeInTheDocument();
+    expect(screen.getByText('Lab Patient 3')).toBeInTheDocument();
+    expect(screen.queryByText('General Patient 1')).not.toBeInTheDocument();
+  });
+
+  it('keeps summary card visible when > 4 overlapping appointments remain and clears filter on second chip click', async () => {
+    const user = userEvent.setup();
+    const generalMed = { ...mockAppointment().service, uuid: 'svc-general-med', name: 'General Medicine' };
+    const laboratory = { ...mockAppointment().service, uuid: 'svc-lab', name: 'Laboratory' };
+
+    const appointments = [
+      ...[1, 2, 3, 4, 5].map((index) =>
+        mockAppointment({
+          uuid: `lab-busy-${index}`,
+          patient: { identifier: `LB-${index}`, name: `Lab Busy ${index}`, uuid: `pat-lb-${index}` },
+          service: laboratory,
+          startDateTime: new Date('2026-06-09T09:00:00').getTime(),
+          endDateTime: new Date('2026-06-09T09:30:00').getTime(),
+        }),
+      ),
+      ...[1, 2].map((index) =>
+        mockAppointment({
+          uuid: `gen-extra-${index}`,
+          patient: { identifier: `GE-${index}`, name: `General Extra ${index}`, uuid: `pat-ge-${index}` },
+          service: generalMed,
+          startDateTime: new Date('2026-06-09T09:00:00').getTime(),
+          endDateTime: new Date('2026-06-09T09:30:00').getTime(),
+        }),
+      ),
+    ];
+
+    mockOpenmrsFetch.mockResolvedValue({ data: appointments } as FetchResponse);
+
+    renderWithSwr(<DailyCalendarView {...defaultProps} />);
+
+    let summaryCard = await screen.findByTestId('hour-summary-card-9');
+    expect(within(summaryCard).getByText('7 appointments')).toBeInTheDocument();
+
+    await user.click(within(summaryCard).getByRole('button', { name: /Filter by Laboratory \(5 appointments\)/i }));
+
+    summaryCard = screen.getByTestId('hour-summary-card-9');
+    expect(within(summaryCard).getByText('5 appointments')).toBeInTheDocument();
+    const activeLabChip = within(summaryCard).getByRole('button', {
+      name: /Filter by Laboratory \(5 appointments\)/i,
+    });
+    expect(activeLabChip).toHaveAttribute('aria-pressed', 'true');
+    expect(within(summaryCard).queryByTestId('summary-service-chip-svc-general-med')).not.toBeInTheDocument();
+
+    // Clicking the active chip toggles/clears the filter back to all services
+    await user.click(activeLabChip);
+
+    expect(appointmentsStore.getState().calendarServiceUuids).toEqual([]);
+    summaryCard = screen.getByTestId('hour-summary-card-9');
+    expect(within(summaryCard).getByText('7 appointments')).toBeInTheDocument();
+    expect(within(summaryCard).getByTestId('summary-service-chip-svc-general-med')).toBeInTheDocument();
+  });
+
+  it('disables service chips lacking a valid service UUID without mutating filter state', async () => {
+    const user = userEvent.setup();
+    const generalMed = { ...mockAppointment().service, uuid: 'svc-general-med', name: 'General Medicine' };
+    const missingUuidService = { ...mockAppointment().service, uuid: '', name: '' };
+
+    const appointments = [
+      ...[1, 2, 3, 4].map((index) =>
+        mockAppointment({
+          uuid: `gen-valid-${index}`,
+          patient: { identifier: `GV-${index}`, name: `Valid ${index}`, uuid: `pat-gv-${index}` },
+          service: generalMed,
+          startDateTime: new Date('2026-06-09T09:00:00').getTime(),
+          endDateTime: new Date('2026-06-09T09:30:00').getTime(),
+        }),
+      ),
+      mockAppointment({
+        uuid: 'unknown-svc-1',
+        patient: { identifier: 'UK-1', name: 'Unknown Patient', uuid: 'pat-uk-1' },
+        service: missingUuidService,
+        startDateTime: new Date('2026-06-09T09:00:00').getTime(),
+        endDateTime: new Date('2026-06-09T09:30:00').getTime(),
+      }),
+    ];
+
+    mockOpenmrsFetch.mockResolvedValue({ data: appointments } as FetchResponse);
+
+    renderWithSwr(<DailyCalendarView {...defaultProps} />);
+
+    const summaryCard = await screen.findByTestId('hour-summary-card-9');
+    const unknownChip = within(summaryCard).getByTestId('summary-service-chip-Unknown service');
+    expect(unknownChip).toBeDisabled();
+    expect(unknownChip).not.toHaveAttribute('aria-pressed', 'true');
+
+    await user.click(unknownChip);
+    expect(appointmentsStore.getState().calendarServiceUuids).toEqual([]);
+  });
+
+  it('shows filtered empty-state copy when a selected service has no appointments on the day', async () => {
+    mockOpenmrsFetch.mockResolvedValue({
+      data: [
+        mockAppointment({
+          uuid: 'only-gen',
+          service: { ...mockAppointment().service, uuid: 'svc-general-med', name: 'General Medicine' },
+        }),
+      ],
+    } as FetchResponse);
+    appointmentsStore.setState({ calendarServiceUuids: ['svc-lab'] });
+
+    renderWithSwr(<DailyCalendarView {...defaultProps} />);
+
+    await screen.findByText('No appointments scheduled for the selected service');
   });
 });

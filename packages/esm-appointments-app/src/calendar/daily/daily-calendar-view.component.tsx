@@ -1,31 +1,61 @@
-import React, { useMemo } from 'react';
+import React, { useCallback, useMemo } from 'react';
 import { Tag, InlineLoading } from '@carbon/react';
 import { type Dayjs } from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import { formatAMPM } from '../../helpers/functions';
-import { type Appointment } from '../../types';
 import { useAppointmentsByDate } from '../../hooks/useAppointmentsByDate';
+import { useAppointmentsStore } from '../../store';
+import { type Appointment } from '../../types';
 import { STATUS_TAG_TYPES, DEFAULT_STATUS_TAG_TYPE, formatHourLabel } from '../utils/calendar-colors';
-import { groupAppointmentsByHour, toValidDate } from './daily-calendar-utils';
+import { filterAppointmentsByServices, groupAppointmentsByHour, toValidDate } from './daily-calendar-utils';
 import DailyHourSummaryCard from './daily-hour-summary-card.component';
 import styles from './daily-calendar-view.scss';
 
 interface DailyCalendarViewProps {
   calendarSelectedDate: Dayjs;
   serviceColorMap?: Map<string, string>;
+  selectedServiceUuids?: Array<string>;
+  onServiceFilterChange?: (selectedUuids: Array<string>) => void;
   onOpenInTable?: (hour: number, appointments: Array<Appointment>) => void;
 }
 
 const DailyCalendarView: React.FC<DailyCalendarViewProps> = ({
   calendarSelectedDate,
   serviceColorMap,
+  selectedServiceUuids: controlledSelectedServiceUuids,
+  onServiceFilterChange,
   onOpenInTable,
 }) => {
   const { t } = useTranslation();
   const isoDate = calendarSelectedDate.format('YYYY-MM-DD');
   const { appointments, isLoading } = useAppointmentsByDate(isoDate);
+  const { calendarServiceUuids: storeServiceUuids, setCalendarServiceUuids } = useAppointmentsStore();
 
-  const hourSlots = useMemo(() => groupAppointmentsByHour(appointments), [appointments]);
+  const activeServiceUuids = useMemo(
+    () => controlledSelectedServiceUuids ?? storeServiceUuids ?? [],
+    [controlledSelectedServiceUuids, storeServiceUuids],
+  );
+  const updateServiceFilter = onServiceFilterChange ?? setCalendarServiceUuids;
+
+  const filteredAppointments = useMemo(
+    () => filterAppointmentsByServices(appointments, activeServiceUuids),
+    [appointments, activeServiceUuids],
+  );
+
+  const hourSlots = useMemo(() => groupAppointmentsByHour(filteredAppointments), [filteredAppointments]);
+
+  const handleSelectService = useCallback(
+    (serviceUuid: string) => {
+      const normalizedUuid = serviceUuid.trim();
+      if (!normalizedUuid) {
+        return;
+      }
+      const nextUuids =
+        activeServiceUuids.length === 1 && activeServiceUuids[0] === normalizedUuid ? [] : [normalizedUuid];
+      updateServiceFilter(nextUuids);
+    },
+    [activeServiceUuids, updateServiceFilter],
+  );
 
   if (isLoading) {
     return (
@@ -37,9 +67,13 @@ const DailyCalendarView: React.FC<DailyCalendarViewProps> = ({
 
   return (
     <div className={styles.container}>
-      {appointments.length === 0 && (
+      {filteredAppointments.length === 0 && (
         <div className={styles.heading}>
-          <p className={styles.subtitle}>{t('noAppointments', 'No appointments scheduled')}</p>
+          <p className={styles.subtitle}>
+            {activeServiceUuids.length > 0 && appointments.length > 0
+              ? t('noAppointmentsForSelectedService', 'No appointments scheduled for the selected service')
+              : t('noAppointments', 'No appointments scheduled')}
+          </p>
         </div>
       )}
       {hourSlots.map(({ hour, appointments: hourAppointments, peakOverlapCount, shouldSummarize }) => (
@@ -53,6 +87,8 @@ const DailyCalendarView: React.FC<DailyCalendarViewProps> = ({
                 peakOverlapCount={peakOverlapCount}
                 isoDate={isoDate}
                 serviceColorMap={serviceColorMap}
+                selectedServiceUuids={activeServiceUuids}
+                onSelectService={handleSelectService}
                 onOpenInTable={onOpenInTable}
               />
             ) : (

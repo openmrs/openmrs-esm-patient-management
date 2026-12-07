@@ -142,12 +142,56 @@
   gap: layout.$spacing-02;
 }
 
-.serviceChip {
-  --cds-tag-background-gray: color-mix(in srgb, var(--service-color, #{colors.$gray-40}) 15%, #{colors.$white});
-  --cds-tag-color-gray: #{colors.$gray-100};
+.summaryCard .serviceChips button.serviceChip {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  width: auto;
+  min-height: 1.5rem;
+  padding: 0 layout.$spacing-03;
   margin: 0;
+  border-radius: 1.5rem;
   border: 1px solid color-mix(in srgb, var(--service-color, #{colors.$gray-40}) 35%, #{colors.$white});
+  background-color: color-mix(in srgb, var(--service-color, #{colors.$gray-40}) 15%, #{colors.$white});
+  color: colors.$gray-100;
+  font: inherit;
+  line-height: 1.25;
   max-width: 100%;
+  cursor: pointer;
+  transition:
+    background-color 110ms ease,
+    border-color 110ms ease,
+    box-shadow 110ms ease;
+
+  &:hover:not(:disabled) {
+    background-color: color-mix(in srgb, var(--service-color, #{colors.$gray-40}) 24%, #{colors.$white});
+    border-color: var(--service-color, #{colors.$gray-60});
+  }
+
+  &:focus:not(:focus-visible) {
+    outline: none;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--brand-03, #{colors.$blue-60});
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+}
+
+.summaryCard .serviceChips button.serviceChipSelected,
+.summaryCard .serviceChips button.serviceChip[aria-pressed='true'] {
+  background-color: color-mix(in srgb, var(--service-color, #{colors.$teal-60}) 28%, #{colors.$white});
+  border-color: var(--service-color, #{colors.$gray-80});
+  box-shadow: inset 0 0 0 1px var(--service-color, #{colors.$gray-80});
+
+  .serviceChipName {
+    font-weight: 600;
+  }
 }
 
 .serviceChipContent {
