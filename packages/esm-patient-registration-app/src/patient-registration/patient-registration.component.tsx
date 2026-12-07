@@ -61,8 +61,7 @@ const PatientRegistrationForm: React.FC<PatientRegistrationProps> = ({ savePatie
   const form = useForm<FormValues>({
     defaultValues: initialFormValues,
     resolver: createRegistrationResolver(validationSchema),
-    mode: 'onSubmit',
-    reValidateMode: 'onSubmit',
+    mode: 'all',
     // Formik does not move the focus on a failed submit.
     shouldFocusError: false,
   });

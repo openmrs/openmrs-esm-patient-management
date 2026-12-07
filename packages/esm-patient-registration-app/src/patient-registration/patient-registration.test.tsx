@@ -446,6 +446,54 @@ describe('Registering a new patient', () => {
     );
   });
 
+  it('saves an unidentified patient with the default names and the unidentified patient attribute', async () => {
+    const user = userEvent.setup();
+
+    renderWithContext(
+      <PatientRegistration savePatientForm={FormManager.savePatientFormOnline} />,
+      ResourcesContextProvider,
+      mockResourcesContextValue,
+    );
+
+    await fillRequiredFields();
+    const demographicsSection = screen.getByLabelText('Demographics Section');
+    const [nameKnownToggle] = within(demographicsSection).getAllByRole('tablist');
+    await user.click(within(nameKnownToggle).getByRole('tab', { name: 'No' }));
+    await user.click(await screen.findByRole('button', { name: /register patient/i }));
+
+    await waitFor(() => expect(mockSavePatient).toHaveBeenCalled());
+    const savedPerson = mockSavePatient.mock.lastCall[0].person;
+    expect(savedPerson.names).toEqual([
+      { givenName: 'UNKNOWN', middleName: '', familyName: 'UNKNOWN', preferred: true, uuid: undefined },
+    ]);
+    expect(savedPerson.attributes).toEqual([{ attributeType: '8b56eac7-5c76-4b9c-8c6f-1deab8d3fc47', value: 'true' }]);
+  });
+
+  it('saves the birthdate from the estimated years as estimated', async () => {
+    const user = userEvent.setup();
+
+    renderWithContext(
+      <PatientRegistration savePatientForm={FormManager.savePatientFormOnline} />,
+      ResourcesContextProvider,
+      mockResourcesContextValue,
+    );
+
+    await fillRequiredFields();
+    const demographicsSection = screen.getByLabelText('Demographics Section');
+    const dobToggle = within(demographicsSection).getAllByRole('tablist')[1];
+    await user.click(within(dobToggle).getByRole('tab', { name: 'No' }));
+    await user.type(within(demographicsSection).getByLabelText(/estimated age in years/i), '30');
+    await user.tab();
+    await user.click(await screen.findByRole('button', { name: /register patient/i }));
+
+    await waitFor(() => expect(mockSavePatient).toHaveBeenCalled());
+    // The config estimates the birthdate on today's day and month, 30 years ago.
+    const today = new Date();
+    const savedPerson = mockSavePatient.mock.lastCall[0].person;
+    expect(savedPerson.birthdateEstimated).toBe(true);
+    expect(savedPerson.birthdate).toBe(`${today.getFullYear() - 30}-${today.getMonth() + 1}-${today.getDate()}`);
+  });
+
   it('should not save the patient if validation fails', async () => {
     const user = userEvent.setup();
     const mockSavePatientForm = vi.fn();
@@ -544,6 +592,82 @@ describe('Registering a new patient', () => {
       'familyName',
       'gender',
       'birthdate',
+      'attributes',
+      'identifiers',
+    ]);
+  });
+
+  it('lists obs pattern errors in form order with attribute and identifier errors, after schema errors', async () => {
+    const user = userEvent.setup();
+    const defaultConfig = getDefaultsFromConfigSchema<RegistrationConfig>(esmPatientRegistrationSchema);
+    mockUseConfig.mockReturnValue({
+      ...defaultConfig,
+      ...mockOpenmrsConfig,
+      sectionDefinitions: [
+        {
+          id: 'demographics',
+          name: 'Demographics',
+          fields: ['name', 'gender', 'dob', 'chief complaint', 'nickname', 'id'],
+        },
+        { id: 'contact', name: 'Contact Info', fields: ['address'] },
+      ],
+      fieldDefinitions: [
+        {
+          id: 'chief complaint',
+          type: 'obs',
+          label: null,
+          uuid: 'chief-complaint-uuid',
+          placeholder: '',
+          validation: { required: false, matches: '^[A-Z]+$' },
+          answerConceptSetUuid: null,
+          customConceptAnswers: [],
+        },
+        {
+          id: 'nickname',
+          type: 'person attribute',
+          label: 'Nickname',
+          uuid: 'nickname-uuid',
+          placeholder: '',
+          validation: { required: false, matches: '^\\d+$' },
+          answerConceptSetUuid: null,
+          customConceptAnswers: [],
+        },
+      ],
+      defaultPatientIdentifierTypes: ['ssn-uuid'],
+      registrationObs: { ...mockOpenmrsConfig.registrationObs, encounterTypeUuid: 'reg-enc-uuid' },
+    } as RegistrationConfig);
+    renderWithContext(<PatientRegistration savePatientForm={vi.fn()} />, ResourcesContextProvider, {
+      ...mockResourcesContextValue,
+      identifierTypes: [
+        {
+          uuid: 'ssn-uuid',
+          name: 'SSN',
+          fieldName: 'ssn',
+          format: '^A-\\d+$',
+          formatDescription: 'SSN must look like A-123',
+          isPrimary: false,
+          required: false,
+          uniquenessBehavior: null,
+          identifierSources: [],
+        },
+      ],
+    });
+
+    await user.type(await screen.findByRole('textbox', { name: /chief complaint/i }), 'abc');
+    await user.type(await screen.findByRole('textbox', { name: /ssn/i }), 'B');
+    act(() => personAttributeTypeGate.release());
+    await user.type(await screen.findByRole('textbox', { name: /nickname/i }), 'abc');
+    await user.click(screen.getByRole('button', { name: /register patient/i }));
+
+    await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalled());
+    const { subtitle } = mockShowSnackbar.mock.calls.at(-1)[0];
+    render(<>{subtitle}</>);
+    expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      'givenName',
+      'familyName',
+      'gender',
+      'birthdate',
+      'obs',
       'attributes',
       'identifiers',
     ]);

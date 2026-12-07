@@ -1,7 +1,15 @@
 import React, { useEffect } from 'react';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { FormProvider, type Resolver, useForm, useFormContext, type UseFormReturn } from 'react-hook-form';
+import {
+  FormProvider,
+  type FieldPath,
+  type Resolver,
+  useController,
+  useForm,
+  useFormContext,
+  type UseFormReturn,
+} from 'react-hook-form';
 import { describe, expect, it, vi } from 'vitest';
 import { Field, useField, useFormHelpers, useRevalidateOnChange } from './form-adapter';
 import { createRegistrationResolver } from './registration-resolver';
@@ -53,12 +61,14 @@ function TestForm({
   children,
   defaultValues = validValues,
   resolver = createResolver(),
+  mode,
 }: {
   children?: React.ReactNode;
   defaultValues?: FormValues;
   resolver?: Resolver<FormValues>;
+  mode?: 'all';
 }) {
-  form = useForm<FormValues>({ defaultValues, resolver });
+  form = useForm<FormValues>({ defaultValues, resolver, mode });
   return (
     <FormProvider {...form}>
       <Revalidate />
@@ -452,5 +462,79 @@ describe('form adapter', () => {
     expect(formProps.values.givenName).toBe('John');
     expect(formProps.setFieldValue).toEqual(expect.any(Function));
     expect(formProps.setFieldTouched).toEqual(expect.any(Function));
+  });
+
+  describe('next to fields that use React Hook Form directly', () => {
+    function ControlledField({ name }: { name: string }) {
+      const { field } = useController<FormValues>({ name: name as FieldPath<FormValues> });
+      return <input aria-label={name} {...field} value={(field.value as string) ?? ''} />;
+    }
+
+    function HelperButtons() {
+      const { setFieldValue, setFieldTouched } = useFormHelpers();
+      return (
+        <>
+          <button type="button" onClick={() => setFieldValue('familyName', 'Smith')}>
+            Write family name
+          </button>
+          <button type="button" onClick={() => setFieldTouched('givenName', true, false)}>
+            Touch given name
+          </button>
+        </>
+      );
+    }
+
+    async function renderMixedForm() {
+      const resolver = vi.fn(async (values: FormValues) => ({ values, errors: {} }));
+      const user = userEvent.setup();
+      render(
+        <TestForm resolver={resolver} mode="all">
+          <ControlledField name="givenName" />
+          <TextField name="familyName" />
+          <HelperButtons />
+        </TestForm>,
+      );
+      await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+      return { resolver, user };
+    }
+
+    const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+
+    it('leaves a controller change and blur to React Hook Form, which validates once each', async () => {
+      const { resolver, user } = await renderMixedForm();
+
+      await user.click(screen.getByLabelText('givenName'));
+      resolver.mockClear();
+      await user.keyboard('a');
+      await settle();
+      expect(resolver).toHaveBeenCalledTimes(1);
+
+      resolver.mockClear();
+      await user.tab();
+      await settle();
+      expect(resolver).toHaveBeenCalledTimes(1);
+    });
+
+    it('validates the whole form once after a setValue write of a field that uses the adapter', async () => {
+      const { resolver, user } = await renderMixedForm();
+
+      resolver.mockClear();
+      await user.click(screen.getByRole('button', { name: 'Write family name' }));
+      await settle();
+
+      expect(resolver).toHaveBeenCalledTimes(1);
+      expect(form.getValues('familyName')).toBe('Smith');
+    });
+
+    it('does not validate when a field is marked touched without validation', async () => {
+      const { resolver, user } = await renderMixedForm();
+
+      resolver.mockClear();
+      await user.click(screen.getByRole('button', { name: 'Touch given name' }));
+      await settle();
+
+      expect(resolver).not.toHaveBeenCalled();
+      expect(form.getFieldState('givenName').isTouched).toBe(true);
+    });
   });
 });
