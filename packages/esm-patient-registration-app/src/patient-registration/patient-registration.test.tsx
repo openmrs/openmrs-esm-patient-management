@@ -1016,6 +1016,44 @@ describe('Registering a new patient', () => {
       expect(mockShowModal).not.toHaveBeenCalled();
     });
 
+    it('does not open when a person attribute field is focused and left without a value', async () => {
+      const user = userEvent.setup();
+      mockUseConfig.mockReturnValue({
+        ...getDefaultsFromConfigSchema(esmPatientRegistrationSchema),
+        ...mockOpenmrsConfig,
+        sections: ['demographics'],
+        sectionDefinitions: [
+          { id: 'demographics', name: 'Demographics', fields: ['name', 'gender', 'dob', 'nickname'] },
+        ],
+        fieldDefinitions: [
+          {
+            id: 'nickname',
+            type: 'person attribute',
+            label: 'Nickname',
+            uuid: 'nickname-uuid',
+            placeholder: '',
+            validation: { required: false, matches: null },
+            answerConceptSetUuid: null,
+            customConceptAnswers: [],
+          },
+        ],
+      } as RegistrationConfig);
+
+      renderWithContext(
+        <PatientRegistration savePatientForm={vi.fn()} />,
+        ResourcesContextProvider,
+        mockResourcesContextValue,
+      );
+      act(() => personAttributeTypeGate.release());
+
+      await user.click(await screen.findByRole('textbox', { name: /nickname/i }));
+      await user.tab();
+
+      const cancelNavigation = navigateAway();
+      expect(cancelNavigation).not.toHaveBeenCalled();
+      expect(mockShowModal).not.toHaveBeenCalled();
+    });
+
     it('opens when a field value changes and disarms if the change is reverted', async () => {
       const user = userEvent.setup();
 

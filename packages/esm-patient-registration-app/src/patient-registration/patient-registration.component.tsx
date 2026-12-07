@@ -5,7 +5,7 @@ import { XAxis } from '@carbon/react/icons';
 import { useLocation, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { FormProvider, type FieldPath, useForm, useFormContext, useFormState } from 'react-hook-form';
-import { cloneDeep, has, isEqual, set } from 'lodash-es';
+import { cloneDeep, has, isEmpty, isEqual, isPlainObject, omitBy, set } from 'lodash-es';
 import {
   createErrorHandler,
   interpolateUrl,
@@ -362,6 +362,14 @@ const PatientRegistrationFormContent: React.FC<PatientRegistrationFormContentPro
   );
 };
 
+/**
+ * The values without the keys React Hook Form stores as `undefined` for a field touched without a value, and without
+ * the empty groups such a field can leave behind, for example `attributes: {}`.
+ */
+function withoutEmptyValues(values: FormValues | null) {
+  return omitBy(removeUndefinedLeaves(values), (value) => isPlainObject(value) && isEmpty(value));
+}
+
 interface UnsavedChangesPromptProps {
   baselineValues: React.RefObject<FormValues | null>;
   hasNewPhoto: boolean;
@@ -374,8 +382,7 @@ interface UnsavedChangesPromptProps {
  */
 const UnsavedChangesPrompt: React.FC<UnsavedChangesPromptProps> = ({ baselineValues, hasNewPhoto, redirect }) => {
   const values = useStableFormValues();
-  // React Hook Form stores `undefined` for a field touched without a value, so compare without those keys.
-  const hasChanges = !isEqual(removeUndefinedLeaves(baselineValues.current), removeUndefinedLeaves(values));
+  const hasChanges = !isEqual(withoutEmptyValues(baselineValues.current), withoutEmptyValues(values));
 
   return <BeforeSavePrompt when={hasChanges || hasNewPhoto} redirect={redirect} />;
 };
