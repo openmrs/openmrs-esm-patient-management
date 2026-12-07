@@ -124,7 +124,6 @@ const PatientRegistrationFormContent: React.FC<PatientRegistrationFormContentPro
   const { search } = useLocation();
   const config = useConfig<RegistrationConfig>();
   const { control, getValues, setValue, trigger, handleSubmit, reset } = useFormContext<FormValues>();
-  const values = useStableFormValues();
   const { isSubmitting } = useFormState({ control });
   const revalidation = useRevalidateOnChange();
   const { setFieldValue, setFieldTouched } = useFormHelpers();
@@ -288,7 +287,6 @@ const PatientRegistrationFormContent: React.FC<PatientRegistrationFormContentPro
 
   const contextValue = {
     identifierTypes,
-    values,
     inEditMode,
     setFieldValue,
     setFieldTouched,
@@ -301,12 +299,9 @@ const PatientRegistrationFormContent: React.FC<PatientRegistrationFormContentPro
 
   return (
     <form className={styles.form} onSubmit={onSubmit}>
-      <BeforeSavePrompt
-        // React Hook Form stores `undefined` for a field touched without a value, so compare without those keys.
-        when={
-          !isEqual(removeUndefinedLeaves(baselineValuesRef.current), removeUndefinedLeaves(values)) ||
-          Boolean(capturePhotoProps)
-        }
+      <UnsavedChangesPrompt
+        baselineValues={baselineValuesRef}
+        hasNewPhoto={Boolean(capturePhotoProps)}
         redirect={target}
       />
       <div className={styles.formContainer}>
@@ -365,6 +360,24 @@ const PatientRegistrationFormContent: React.FC<PatientRegistrationFormContentPro
       </div>
     </form>
   );
+};
+
+interface UnsavedChangesPromptProps {
+  baselineValues: React.RefObject<FormValues | null>;
+  hasNewPhoto: boolean;
+  redirect: string | undefined;
+}
+
+/**
+ * Arms the unsaved-changes prompt when the form values differ from the baseline. It watches the values itself, so
+ * only this component re-renders when a value changes, not the whole form.
+ */
+const UnsavedChangesPrompt: React.FC<UnsavedChangesPromptProps> = ({ baselineValues, hasNewPhoto, redirect }) => {
+  const values = useStableFormValues();
+  // React Hook Form stores `undefined` for a field touched without a value, so compare without those keys.
+  const hasChanges = !isEqual(removeUndefinedLeaves(baselineValues.current), removeUndefinedLeaves(values));
+
+  return <BeforeSavePrompt when={hasChanges || hasNewPhoto} redirect={redirect} />;
 };
 
 /**

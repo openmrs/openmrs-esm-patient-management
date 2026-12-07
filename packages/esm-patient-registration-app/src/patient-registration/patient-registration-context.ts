@@ -15,7 +15,6 @@ export interface PatientRegistrationContextProps {
   setInitialFormValues?: React.Dispatch<SetStateAction<FormValues>>;
   /** Records a programmatically applied default value in the unsaved-changes baseline. */
   recordInitialFieldValue?: (field: string, value: unknown) => void;
-  values: FormValues;
 }
 
 export const PatientRegistrationContext = createContext<PatientRegistrationContextProps | undefined>(undefined);
