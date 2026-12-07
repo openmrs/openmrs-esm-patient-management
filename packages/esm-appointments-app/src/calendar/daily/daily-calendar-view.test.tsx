@@ -1,6 +1,6 @@
 import React from 'react';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import dayjs from 'dayjs';
 import { type FetchResponse, navigate, openmrsFetch } from '@openmrs/esm-framework';
@@ -395,6 +395,37 @@ describe('DailyCalendarView', () => {
     rerender(<DailyCalendarView {...defaultProps} onOpenInTable={onOpenInTable} />);
 
     await user.click(screen.getByRole('link', { name: /open in table/i }));
+    expect(onOpenInTable).toHaveBeenCalledTimes(1);
+    expect(onOpenInTable).toHaveBeenCalledWith(9, busyHourAppointments);
+  });
+
+  it('does not intercept modified or non-primary clicks on Open in table link', async () => {
+    const busyHourAppointments = [1, 2, 3, 4, 5].map((index) =>
+      mockAppointment({
+        uuid: `mod-${index}`,
+        patient: { identifier: `M-${index}`, name: `Mod Patient ${index}`, uuid: `pat-m-${index}` },
+        startDateTime: new Date('2026-06-09T09:00:00').getTime(),
+        endDateTime: new Date('2026-06-09T09:30:00').getTime(),
+      }),
+    );
+
+    mockOpenmrsFetch.mockResolvedValue({ data: busyHourAppointments } as FetchResponse);
+
+    const onOpenInTable = vi.fn();
+    renderWithSwr(<DailyCalendarView {...defaultProps} onOpenInTable={onOpenInTable} />);
+
+    const link = await screen.findByRole('link', { name: /open in table/i });
+
+    expect(fireEvent.click(link, { ctrlKey: true })).toBe(true);
+    expect(fireEvent.click(link, { metaKey: true })).toBe(true);
+    expect(fireEvent.click(link, { shiftKey: true })).toBe(true);
+    expect(fireEvent.click(link, { altKey: true })).toBe(true);
+    expect(fireEvent.click(link, { button: 1 })).toBe(true);
+    expect(mockNavigate).not.toHaveBeenCalled();
+    expect(onOpenInTable).not.toHaveBeenCalled();
+
+    // Unmodified primary left-click still calls preventDefault and handles navigation
+    expect(fireEvent.click(link, { button: 0 })).toBe(false);
     expect(onOpenInTable).toHaveBeenCalledTimes(1);
     expect(onOpenInTable).toHaveBeenCalledWith(9, busyHourAppointments);
   });

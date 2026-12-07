@@ -36,6 +36,17 @@ const DailyHourSummaryCard: React.FC<DailyHourSummaryCardProps> = ({
   const tableHref = `${spaHomePage}/appointments/${isoDate}`;
 
   const handleOpenInTable = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    if (
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.metaKey ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.shiftKey
+    ) {
+      return;
+    }
+
     event.preventDefault();
     if (onOpenInTable) {
       onOpenInTable(hour, appointments);
