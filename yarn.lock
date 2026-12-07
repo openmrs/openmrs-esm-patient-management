@@ -2626,10 +2626,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@openmrs/carbon-css-guard@npm:11.0.1-pre.6241":
-  version: 11.0.1-pre.6241
-  resolution: "@openmrs/carbon-css-guard@npm:11.0.1-pre.6241"
-  checksum: 10/fd211ccf02773848c008c50cf59ad1f9d2a594cb1ea022cf65dcfcce0f524675253b902439991d91370e776108921f07a8360b45622d315e4b52ca13b5149a79
+"@openmrs/carbon-css-guard@npm:11.0.1-pre.6246":
+  version: 11.0.1-pre.6246
+  resolution: "@openmrs/carbon-css-guard@npm:11.0.1-pre.6246"
+  checksum: 10/bb8e0ba194aacbc1f9066dbf48eaff3d0c02c4c52bc9b72bb365d25f8f07ef20d97800fd3e6b6d62af8753dfd93edc8f3567041be86b2f81ec35435a41097c47
   languageName: node
   linkType: hard
 
@@ -2673,31 +2673,31 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@openmrs/esm-api@npm:11.0.1-pre.6241":
-  version: 11.0.1-pre.6241
-  resolution: "@openmrs/esm-api@npm:11.0.1-pre.6241"
+"@openmrs/esm-api@npm:11.0.1-pre.6246":
+  version: 11.0.1-pre.6246
+  resolution: "@openmrs/esm-api@npm:11.0.1-pre.6246"
   dependencies:
     lodash-es: "npm:^4.18.1"
   peerDependencies:
-    "@openmrs/esm-config": ^11.0.1-pre.6241
-    "@openmrs/esm-error-handling": ^11.0.1-pre.6241
-    "@openmrs/esm-globals": ^11.0.1-pre.6241
-    "@openmrs/esm-navigation": ^11.0.1-pre.6241
-  checksum: 10/2976516766c9f72be85f5aa5f56aa4183cf578b2a2c33c0a130b6403bbfc8d13a80e64bfa1d5782ddef384447a44b4c6622efcaa202a5cbd1673a3dfa8befe0a
+    "@openmrs/esm-config": ^11.0.1-pre.6246
+    "@openmrs/esm-error-handling": ^11.0.1-pre.6246
+    "@openmrs/esm-globals": ^11.0.1-pre.6246
+    "@openmrs/esm-navigation": ^11.0.1-pre.6246
+  checksum: 10/37ff041fc98fa0a6103ff01cfaff7f506f911b14227e2d1396e286036eb8b43b09b5dbeda5bb94bfa4824549a3f836cd9455cd73472a9ada540713fb945b4b09
   languageName: node
   linkType: hard
 
-"@openmrs/esm-app-shell@npm:11.0.1-pre.6241":
-  version: 11.0.1-pre.6241
-  resolution: "@openmrs/esm-app-shell@npm:11.0.1-pre.6241"
+"@openmrs/esm-app-shell@npm:11.0.1-pre.6246":
+  version: 11.0.1-pre.6246
+  resolution: "@openmrs/esm-app-shell@npm:11.0.1-pre.6246"
   dependencies:
     "@carbon/react": "npm:1.121.0"
     "@internationalized/date": "npm:^3.12.4"
     "@module-federation/enhanced": "npm:2.9.3"
     "@module-federation/error-codes": "npm:2.9.3"
     "@module-federation/sdk": "npm:2.9.3"
-    "@openmrs/esm-framework": "npm:11.0.1-pre.6241"
-    "@openmrs/esm-styleguide": "npm:11.0.1-pre.6241"
+    "@openmrs/esm-framework": "npm:11.0.1-pre.6246"
+    "@openmrs/esm-styleguide": "npm:11.0.1-pre.6246"
     "@rspack/cli": "npm:1.7.9"
     "@rspack/core": "npm:1.7.9"
     browserslist-config-openmrs: "npm:^1.0.1"
@@ -2716,7 +2716,7 @@ __metadata:
     swc-loader: "npm:0.2.7"
     swr: "npm:2.5.1"
     webpack-pwa-manifest: "npm:4.3.0"
-  checksum: 10/01017bc153e94fa1792d31ed6c58ddf63b6376b46b9212eab4904ad62fdb24926034a0a70356d5db5fcf0136f7f4e21b6740d7342013317d5e2cc4ef062df750
+  checksum: 10/5e576c7248527798536b86df71a192042a2abd8aa95711d97e01d36d6673266b03cc0e2136dc1178d7cbf5f8c3cef2da003e405c022decbac5586a19254f8fda
   languageName: node
   linkType: hard
 
@@ -2769,65 +2769,65 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@openmrs/esm-config@npm:11.0.1-pre.6241":
-  version: 11.0.1-pre.6241
-  resolution: "@openmrs/esm-config@npm:11.0.1-pre.6241"
+"@openmrs/esm-config@npm:11.0.1-pre.6246":
+  version: 11.0.1-pre.6246
+  resolution: "@openmrs/esm-config@npm:11.0.1-pre.6246"
   dependencies:
     lodash-es: "npm:^4.18.1"
   peerDependencies:
-    "@openmrs/esm-globals": ^11.0.1-pre.6241
-    "@openmrs/esm-state": ^11.0.1-pre.6241
-    "@openmrs/esm-utils": ^11.0.1-pre.6241
+    "@openmrs/esm-globals": ^11.0.1-pre.6246
+    "@openmrs/esm-state": ^11.0.1-pre.6246
+    "@openmrs/esm-utils": ^11.0.1-pre.6246
     single-spa: 6.x
-  checksum: 10/99508e32755aee4c30bda19a15b4c666aa7f96624dde1714992751964e8a292dda728fd9f3a4544b23c49524649f1ac90fe8f0120307c214b15262b243e29082
+  checksum: 10/2e0b625ff6cfe9205f33437de36bb7b148e2d005fc992817b120c79ae9a2d6174bc15123620006b91c2e0528485569be02c487b681084333e38aae0fb896cc49
   languageName: node
   linkType: hard
 
-"@openmrs/esm-context@npm:11.0.1-pre.6241":
-  version: 11.0.1-pre.6241
-  resolution: "@openmrs/esm-context@npm:11.0.1-pre.6241"
+"@openmrs/esm-context@npm:11.0.1-pre.6246":
+  version: 11.0.1-pre.6246
+  resolution: "@openmrs/esm-context@npm:11.0.1-pre.6246"
   peerDependencies:
-    "@openmrs/esm-globals": ^11.0.1-pre.6241
-    "@openmrs/esm-state": ^11.0.1-pre.6241
-  checksum: 10/c73802a8335b3f7e53a522f1e0b1c08199bb9e453811c80c18d663355d772015470d5b8847b6159ca2c435f470970108f04edc74814f822ed00ed14272685647
+    "@openmrs/esm-globals": ^11.0.1-pre.6246
+    "@openmrs/esm-state": ^11.0.1-pre.6246
+  checksum: 10/a97e3f8452d104568b6899e0a155298845465977e7a4cc7454d25f2b7282245bbeb1c8e146810f70c4a6ba08a10c253f9f58fbe7c68ec53d77a0493a835e072b
   languageName: node
   linkType: hard
 
-"@openmrs/esm-dynamic-loading@npm:11.0.1-pre.6241":
-  version: 11.0.1-pre.6241
-  resolution: "@openmrs/esm-dynamic-loading@npm:11.0.1-pre.6241"
+"@openmrs/esm-dynamic-loading@npm:11.0.1-pre.6246":
+  version: 11.0.1-pre.6246
+  resolution: "@openmrs/esm-dynamic-loading@npm:11.0.1-pre.6246"
   peerDependencies:
-    "@openmrs/esm-globals": ^11.0.1-pre.6241
-    "@openmrs/esm-translations": ^11.0.1-pre.6241
-  checksum: 10/12ec4a11d211ae728a6917a2199c609d746f98388cdb6f9983c12ea5ace4dce8c89ca684a73c56c8c56cd92d532fbd92d29b9960932b7f4afa594998873c7c2c
+    "@openmrs/esm-globals": ^11.0.1-pre.6246
+    "@openmrs/esm-translations": ^11.0.1-pre.6246
+  checksum: 10/fbe090416b2fed9f377297206d803df2e40cb2bcf454abb3bc8c7210b684b038290db00caff942180ce0e6200c1892137f473124ebeff1c3aaf6a1155c16e3f1
   languageName: node
   linkType: hard
 
-"@openmrs/esm-emr-api@npm:11.0.1-pre.6241":
-  version: 11.0.1-pre.6241
-  resolution: "@openmrs/esm-emr-api@npm:11.0.1-pre.6241"
+"@openmrs/esm-emr-api@npm:11.0.1-pre.6246":
+  version: 11.0.1-pre.6246
+  resolution: "@openmrs/esm-emr-api@npm:11.0.1-pre.6246"
   dependencies:
     "@types/fhir": "npm:0.0.31"
     lodash-es: "npm:^4.18.1"
   peerDependencies:
-    "@openmrs/esm-api": ^11.0.1-pre.6241
-    "@openmrs/esm-state": ^11.0.1-pre.6241
-  checksum: 10/5c3ca467bfefdaf8e1481f03e85efb2a3db440c075885473950417991669a1d92aaae5cd3bbd1e0864843eb9c4510b0b54b4ff1f9dcdefb4bdc9e39f22202c59
+    "@openmrs/esm-api": ^11.0.1-pre.6246
+    "@openmrs/esm-state": ^11.0.1-pre.6246
+  checksum: 10/08a341ffcfa3f1550692420304f3f5a8b3a1f9992004e42168cb59307117862ba770f913f9730b4fa92fee8d3e55f8085167875160d8c0d5142fbf2a3d73ca40
   languageName: node
   linkType: hard
 
-"@openmrs/esm-error-handling@npm:11.0.1-pre.6241":
-  version: 11.0.1-pre.6241
-  resolution: "@openmrs/esm-error-handling@npm:11.0.1-pre.6241"
+"@openmrs/esm-error-handling@npm:11.0.1-pre.6246":
+  version: 11.0.1-pre.6246
+  resolution: "@openmrs/esm-error-handling@npm:11.0.1-pre.6246"
   peerDependencies:
-    "@openmrs/esm-globals": ^11.0.1-pre.6241
-  checksum: 10/e4fd9eb5a918d7f18a0d857df7996c45b0501df3196729cb79440836bede9fcfba529bd0329109c420c230535b9d2e11e387fa81df85a33bd23446e12241dbb1
+    "@openmrs/esm-globals": ^11.0.1-pre.6246
+  checksum: 10/c572f209c4728d07e4af34a58f78a0114f7d3c08f5fbc09b72300ce5275338f2f67e04203996fc9b3edde82a7184734ff8e6440b12ceb92e8375c55abfb8ff83
   languageName: node
   linkType: hard
 
-"@openmrs/esm-expression-evaluator@npm:11.0.1-pre.6241":
-  version: 11.0.1-pre.6241
-  resolution: "@openmrs/esm-expression-evaluator@npm:11.0.1-pre.6241"
+"@openmrs/esm-expression-evaluator@npm:11.0.1-pre.6246":
+  version: 11.0.1-pre.6246
+  resolution: "@openmrs/esm-expression-evaluator@npm:11.0.1-pre.6246"
   dependencies:
     "@jsep-plugin/arrow": "npm:^1.1.0"
     "@jsep-plugin/new": "npm:^1.1.0"
@@ -2836,59 +2836,59 @@ __metadata:
     "@jsep-plugin/template": "npm:^1.1.0"
     "@jsep-plugin/ternary": "npm:^1.2.0"
     jsep: "npm:^1.6.0"
-  checksum: 10/48912eac977657dd35c9d667b4e909dfdb6c2caed73b47c6bdd6d8eb3b369749e564fc6786876d0539dd781a150293cf0aaa0c267ae0ecc18905657271ad814a
+  checksum: 10/f527afd527942c22f311597f618df934cf464802a3e15e9ab759afd773e17cb3381f69106fc69750a1946ae1fb8a36ebd4dc57934e6fb8e255dd99e834b92624
   languageName: node
   linkType: hard
 
-"@openmrs/esm-extensions@npm:11.0.1-pre.6241":
-  version: 11.0.1-pre.6241
-  resolution: "@openmrs/esm-extensions@npm:11.0.1-pre.6241"
+"@openmrs/esm-extensions@npm:11.0.1-pre.6246":
+  version: 11.0.1-pre.6246
+  resolution: "@openmrs/esm-extensions@npm:11.0.1-pre.6246"
   dependencies:
     lodash-es: "npm:^4.18.1"
   peerDependencies:
-    "@openmrs/esm-api": ^11.0.1-pre.6241
-    "@openmrs/esm-config": ^11.0.1-pre.6241
-    "@openmrs/esm-expression-evaluator": ^11.0.1-pre.6241
-    "@openmrs/esm-feature-flags": ^11.0.1-pre.6241
-    "@openmrs/esm-state": ^11.0.1-pre.6241
-    "@openmrs/esm-utils": ^11.0.1-pre.6241
+    "@openmrs/esm-api": ^11.0.1-pre.6246
+    "@openmrs/esm-config": ^11.0.1-pre.6246
+    "@openmrs/esm-expression-evaluator": ^11.0.1-pre.6246
+    "@openmrs/esm-feature-flags": ^11.0.1-pre.6246
+    "@openmrs/esm-state": ^11.0.1-pre.6246
+    "@openmrs/esm-utils": ^11.0.1-pre.6246
     single-spa: 6.x
-  checksum: 10/8a8fd162495977c9b9f9b0ed849e390cca4dfbbe25fa5d17e4524c24ff3ec2d56c0b5d8166f860858d7c82f3c42ea0c7d37c21ad27fca258141b6059af990ff2
+  checksum: 10/0a97712c3839bcf38536dd04b045ef8472a6ba42414a0b816464a44efd0a8ec85abce62539025ee04936d9d24ec78036cbecc8a52d68f772d6b5a9007115ea8c
   languageName: node
   linkType: hard
 
-"@openmrs/esm-feature-flags@npm:11.0.1-pre.6241":
-  version: 11.0.1-pre.6241
-  resolution: "@openmrs/esm-feature-flags@npm:11.0.1-pre.6241"
+"@openmrs/esm-feature-flags@npm:11.0.1-pre.6246":
+  version: 11.0.1-pre.6246
+  resolution: "@openmrs/esm-feature-flags@npm:11.0.1-pre.6246"
   peerDependencies:
-    "@openmrs/esm-globals": ^11.0.1-pre.6241
-    "@openmrs/esm-state": ^11.0.1-pre.6241
+    "@openmrs/esm-globals": ^11.0.1-pre.6246
+    "@openmrs/esm-state": ^11.0.1-pre.6246
     single-spa: 6.x
-  checksum: 10/e9fef0f356462631a145bce1ea89d492b6fd7b517aae5e694c90a2317d82714a8111092ad1764d55c0a164b40d1f2ebdb77d063e884e4a2bb85780841a3b9642
+  checksum: 10/a1f1d56dd338e40ca3e072fa6bddd7a5c52315a55a69510771364a1de75baa48b4159e84bd1272e9141dee40f6029042a3d43fc3a51678db9762bb8ce76ac535
   languageName: node
   linkType: hard
 
-"@openmrs/esm-framework@npm:11.0.1-pre.6241, @openmrs/esm-framework@npm:next":
-  version: 11.0.1-pre.6241
-  resolution: "@openmrs/esm-framework@npm:11.0.1-pre.6241"
+"@openmrs/esm-framework@npm:11.0.1-pre.6246, @openmrs/esm-framework@npm:next":
+  version: 11.0.1-pre.6246
+  resolution: "@openmrs/esm-framework@npm:11.0.1-pre.6246"
   dependencies:
-    "@openmrs/esm-api": "npm:11.0.1-pre.6241"
-    "@openmrs/esm-config": "npm:11.0.1-pre.6241"
-    "@openmrs/esm-context": "npm:11.0.1-pre.6241"
-    "@openmrs/esm-dynamic-loading": "npm:11.0.1-pre.6241"
-    "@openmrs/esm-emr-api": "npm:11.0.1-pre.6241"
-    "@openmrs/esm-error-handling": "npm:11.0.1-pre.6241"
-    "@openmrs/esm-expression-evaluator": "npm:11.0.1-pre.6241"
-    "@openmrs/esm-extensions": "npm:11.0.1-pre.6241"
-    "@openmrs/esm-feature-flags": "npm:11.0.1-pre.6241"
-    "@openmrs/esm-globals": "npm:11.0.1-pre.6241"
-    "@openmrs/esm-navigation": "npm:11.0.1-pre.6241"
-    "@openmrs/esm-react-utils": "npm:11.0.1-pre.6241"
-    "@openmrs/esm-routes": "npm:11.0.1-pre.6241"
-    "@openmrs/esm-state": "npm:11.0.1-pre.6241"
-    "@openmrs/esm-styleguide": "npm:11.0.1-pre.6241"
-    "@openmrs/esm-translations": "npm:11.0.1-pre.6241"
-    "@openmrs/esm-utils": "npm:11.0.1-pre.6241"
+    "@openmrs/esm-api": "npm:11.0.1-pre.6246"
+    "@openmrs/esm-config": "npm:11.0.1-pre.6246"
+    "@openmrs/esm-context": "npm:11.0.1-pre.6246"
+    "@openmrs/esm-dynamic-loading": "npm:11.0.1-pre.6246"
+    "@openmrs/esm-emr-api": "npm:11.0.1-pre.6246"
+    "@openmrs/esm-error-handling": "npm:11.0.1-pre.6246"
+    "@openmrs/esm-expression-evaluator": "npm:11.0.1-pre.6246"
+    "@openmrs/esm-extensions": "npm:11.0.1-pre.6246"
+    "@openmrs/esm-feature-flags": "npm:11.0.1-pre.6246"
+    "@openmrs/esm-globals": "npm:11.0.1-pre.6246"
+    "@openmrs/esm-navigation": "npm:11.0.1-pre.6246"
+    "@openmrs/esm-react-utils": "npm:11.0.1-pre.6246"
+    "@openmrs/esm-routes": "npm:11.0.1-pre.6246"
+    "@openmrs/esm-state": "npm:11.0.1-pre.6246"
+    "@openmrs/esm-styleguide": "npm:11.0.1-pre.6246"
+    "@openmrs/esm-translations": "npm:11.0.1-pre.6246"
+    "@openmrs/esm-utils": "npm:11.0.1-pre.6246"
   peerDependencies:
     dayjs: 1.x
     i18next: 25.x
@@ -2897,18 +2897,18 @@ __metadata:
     react-i18next: 16.x
     single-spa: 6.x
     swr: 2.x
-  checksum: 10/78d163e8319449ba991428317ef96eeceed369028f0c6a3ecadd25a467dc02fed944cc1b63d96b9d70576e7451a8b44d5f80561f479b58c5f08260f96c4fec1b
+  checksum: 10/f07f93d4c327ebc2d58d58d7154c55277cb9dac65d4938488e4ef89271a0a1355c142afedc2c8bbcdfb59d90f8be4d48d584c519a8aeb122ef9629e4bb08f174
   languageName: node
   linkType: hard
 
-"@openmrs/esm-globals@npm:11.0.1-pre.6241":
-  version: 11.0.1-pre.6241
-  resolution: "@openmrs/esm-globals@npm:11.0.1-pre.6241"
+"@openmrs/esm-globals@npm:11.0.1-pre.6246":
+  version: 11.0.1-pre.6246
+  resolution: "@openmrs/esm-globals@npm:11.0.1-pre.6246"
   dependencies:
     "@types/fhir": "npm:0.0.31"
   peerDependencies:
     single-spa: 6.x
-  checksum: 10/d7735254348e50974e80bcec1c31d93ee4895a31cf75abf05d30af42654c342f939638680c7ae4dbf01dd960d152fdc6df4142b78fc470d16fb1d3d72ccaa230
+  checksum: 10/d54873572a0ceae2f0e7b42e7be3ec2500964f0fd34666b1af579832f597747eb40f4a4c43585b9402f4e0f4a7badddda02c587ea9dae6e5fa54f0346b2e3518
   languageName: node
   linkType: hard
 
@@ -2930,15 +2930,15 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@openmrs/esm-navigation@npm:11.0.1-pre.6241":
-  version: 11.0.1-pre.6241
-  resolution: "@openmrs/esm-navigation@npm:11.0.1-pre.6241"
+"@openmrs/esm-navigation@npm:11.0.1-pre.6246":
+  version: 11.0.1-pre.6246
+  resolution: "@openmrs/esm-navigation@npm:11.0.1-pre.6246"
   dependencies:
     path-to-regexp: "npm:^8.3.0"
   peerDependencies:
-    "@openmrs/esm-state": ^11.0.1-pre.6241
-    "@openmrs/esm-translations": ^11.0.1-pre.6241
-  checksum: 10/eca7b93efeef7bccdec08bfbb927c8a76e7b8d2a9ae830b08727132ee042d42b8bc99e5ca4c736f15b82432384ce5d96a0cd72e473a21583cb48168e2ae23d4d
+    "@openmrs/esm-state": ^11.0.1-pre.6246
+    "@openmrs/esm-translations": ^11.0.1-pre.6246
+  checksum: 10/1e532e6085e22f74b149cf0ba039fc767500d84c29735d1b8c882c20bc35e188716d0d549dff009628d8868c2abe5ece87027e1892d8bff05a30833f283f5e8b
   languageName: node
   linkType: hard
 
@@ -3064,46 +3064,46 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@openmrs/esm-react-utils@npm:11.0.1-pre.6241":
-  version: 11.0.1-pre.6241
-  resolution: "@openmrs/esm-react-utils@npm:11.0.1-pre.6241"
+"@openmrs/esm-react-utils@npm:11.0.1-pre.6246":
+  version: 11.0.1-pre.6246
+  resolution: "@openmrs/esm-react-utils@npm:11.0.1-pre.6246"
   dependencies:
     lodash-es: "npm:^4.18.1"
     single-spa-react: "npm:^6.0.2"
   peerDependencies:
-    "@openmrs/esm-api": ^11.0.1-pre.6241
-    "@openmrs/esm-config": ^11.0.1-pre.6241
-    "@openmrs/esm-context": ^11.0.1-pre.6241
-    "@openmrs/esm-emr-api": ^11.0.1-pre.6241
-    "@openmrs/esm-error-handling": ^11.0.1-pre.6241
-    "@openmrs/esm-extensions": ^11.0.1-pre.6241
-    "@openmrs/esm-feature-flags": ^11.0.1-pre.6241
-    "@openmrs/esm-globals": ^11.0.1-pre.6241
-    "@openmrs/esm-navigation": ^11.0.1-pre.6241
-    "@openmrs/esm-state": ^11.0.1-pre.6241
-    "@openmrs/esm-utils": ^11.0.1-pre.6241
+    "@openmrs/esm-api": ^11.0.1-pre.6246
+    "@openmrs/esm-config": ^11.0.1-pre.6246
+    "@openmrs/esm-context": ^11.0.1-pre.6246
+    "@openmrs/esm-emr-api": ^11.0.1-pre.6246
+    "@openmrs/esm-error-handling": ^11.0.1-pre.6246
+    "@openmrs/esm-extensions": ^11.0.1-pre.6246
+    "@openmrs/esm-feature-flags": ^11.0.1-pre.6246
+    "@openmrs/esm-globals": ^11.0.1-pre.6246
+    "@openmrs/esm-navigation": ^11.0.1-pre.6246
+    "@openmrs/esm-state": ^11.0.1-pre.6246
+    "@openmrs/esm-utils": ^11.0.1-pre.6246
     dayjs: 1.x
     i18next: 25.x
     react: 18.x || 19.x
     react-dom: 18.x || 19.x
     react-i18next: 16.x
     swr: 2.x
-  checksum: 10/e8ab87e3b0f42089b215c966aff1f5ca8c2cd1737451d1ea29383c02879971f419aee0dac111ced7dc1e90d303e82baa0923af96d76ae0e1773a5da2080e45fc
+  checksum: 10/272b83212ed6ec61d188133ff8c94a4879540d008928c97991656ff9ac98bc2bbcf89af17e5aeb6bc24b03516c2fbcc741df828f3eed6633b17f984db2c4bac9
   languageName: node
   linkType: hard
 
-"@openmrs/esm-routes@npm:11.0.1-pre.6241":
-  version: 11.0.1-pre.6241
-  resolution: "@openmrs/esm-routes@npm:11.0.1-pre.6241"
+"@openmrs/esm-routes@npm:11.0.1-pre.6246":
+  version: 11.0.1-pre.6246
+  resolution: "@openmrs/esm-routes@npm:11.0.1-pre.6246"
   peerDependencies:
-    "@openmrs/esm-config": ^11.0.1-pre.6241
-    "@openmrs/esm-dynamic-loading": ^11.0.1-pre.6241
-    "@openmrs/esm-extensions": ^11.0.1-pre.6241
-    "@openmrs/esm-feature-flags": ^11.0.1-pre.6241
-    "@openmrs/esm-globals": ^11.0.1-pre.6241
-    "@openmrs/esm-utils": ^11.0.1-pre.6241
+    "@openmrs/esm-config": ^11.0.1-pre.6246
+    "@openmrs/esm-dynamic-loading": ^11.0.1-pre.6246
+    "@openmrs/esm-extensions": ^11.0.1-pre.6246
+    "@openmrs/esm-feature-flags": ^11.0.1-pre.6246
+    "@openmrs/esm-globals": ^11.0.1-pre.6246
+    "@openmrs/esm-utils": ^11.0.1-pre.6246
     single-spa: 6.x
-  checksum: 10/2194759f4d06e9267d3cb161c1a8ba0ac9d12a4dbb974a912ab304490a96397da98c8829cb36f01b577de67988690f4f7f3dd7a59b3a50044999c2e2fa4c416a
+  checksum: 10/f8f789060bc997cf756bebadd4993f32d72d56ac496e5dc57885196a97342e96ee9576233073dc2b9fdcb4b0ebc7ca8933290abf8e4fbf7f65a78a7b4aeeed14
   languageName: node
   linkType: hard
 
@@ -3130,21 +3130,21 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@openmrs/esm-state@npm:11.0.1-pre.6241":
-  version: 11.0.1-pre.6241
-  resolution: "@openmrs/esm-state@npm:11.0.1-pre.6241"
+"@openmrs/esm-state@npm:11.0.1-pre.6246":
+  version: 11.0.1-pre.6246
+  resolution: "@openmrs/esm-state@npm:11.0.1-pre.6246"
   dependencies:
     zustand: "npm:^4.5.7"
   peerDependencies:
-    "@openmrs/esm-globals": ^11.0.1-pre.6241
-    "@openmrs/esm-utils": ^11.0.1-pre.6241
-  checksum: 10/e30703caa1c2be9ffc80598e2bd288ed4f136212426b433c7b08f2e68f79fa153326b175a553fb954aff3a46823289c4904fe869aa7ea26a1026fadc9a6f971f
+    "@openmrs/esm-globals": ^11.0.1-pre.6246
+    "@openmrs/esm-utils": ^11.0.1-pre.6246
+  checksum: 10/5a2d22ceb89ab02cde9017cdd5b7d1ff729aaae0ad58c5d52e32b527083ff0f9515ad8efa8aacac04dd33fe6dd3caa26f3cd90f50020b277340fd41295d3008b
   languageName: node
   linkType: hard
 
-"@openmrs/esm-styleguide@npm:11.0.1-pre.6241":
-  version: 11.0.1-pre.6241
-  resolution: "@openmrs/esm-styleguide@npm:11.0.1-pre.6241"
+"@openmrs/esm-styleguide@npm:11.0.1-pre.6246":
+  version: 11.0.1-pre.6246
+  resolution: "@openmrs/esm-styleguide@npm:11.0.1-pre.6246"
   dependencies:
     "@carbon/charts": "npm:^1.27.0"
     "@carbon/react": "npm:1.121.0"
@@ -3156,42 +3156,42 @@ __metadata:
     react-aria-components: "npm:^1.22.1"
     uuid: "npm:^11.1.1"
   peerDependencies:
-    "@openmrs/esm-api": ^11.0.1-pre.6241
-    "@openmrs/esm-config": ^11.0.1-pre.6241
-    "@openmrs/esm-emr-api": ^11.0.1-pre.6241
-    "@openmrs/esm-error-handling": ^11.0.1-pre.6241
-    "@openmrs/esm-extensions": ^11.0.1-pre.6241
-    "@openmrs/esm-globals": ^11.0.1-pre.6241
-    "@openmrs/esm-navigation": ^11.0.1-pre.6241
-    "@openmrs/esm-react-utils": ^11.0.1-pre.6241
-    "@openmrs/esm-routes": ^11.0.1-pre.6241
-    "@openmrs/esm-state": ^11.0.1-pre.6241
-    "@openmrs/esm-translations": ^11.0.1-pre.6241
-    "@openmrs/esm-utils": ^11.0.1-pre.6241
+    "@openmrs/esm-api": ^11.0.1-pre.6246
+    "@openmrs/esm-config": ^11.0.1-pre.6246
+    "@openmrs/esm-emr-api": ^11.0.1-pre.6246
+    "@openmrs/esm-error-handling": ^11.0.1-pre.6246
+    "@openmrs/esm-extensions": ^11.0.1-pre.6246
+    "@openmrs/esm-globals": ^11.0.1-pre.6246
+    "@openmrs/esm-navigation": ^11.0.1-pre.6246
+    "@openmrs/esm-react-utils": ^11.0.1-pre.6246
+    "@openmrs/esm-routes": ^11.0.1-pre.6246
+    "@openmrs/esm-state": ^11.0.1-pre.6246
+    "@openmrs/esm-translations": ^11.0.1-pre.6246
+    "@openmrs/esm-utils": ^11.0.1-pre.6246
     dayjs: 1.x
     i18next: 25.x
     react: 18.x || 19.x
     react-dom: 18.x || 19.x
     react-i18next: 16.x
     swr: 2.x
-  checksum: 10/a26490a40691ea88eff75fcb6cd5ab083df572334acd3295d0d090ff100f14befc59799e35889ff59baba4b2ed961daf0bd651cfda5188948d5da5e3ac736c3c
+  checksum: 10/1889e74e0338c42ca2df0f6e9112c65ea169044a635df6fc1dd8efa799599845904d57fccf7337dfb8129b7fe583d1d9cdbaafd40e7e54017272e6efb78eb9ab
   languageName: node
   linkType: hard
 
-"@openmrs/esm-translations@npm:11.0.1-pre.6241":
-  version: 11.0.1-pre.6241
-  resolution: "@openmrs/esm-translations@npm:11.0.1-pre.6241"
+"@openmrs/esm-translations@npm:11.0.1-pre.6246":
+  version: 11.0.1-pre.6246
+  resolution: "@openmrs/esm-translations@npm:11.0.1-pre.6246"
   dependencies:
     i18next: "npm:^25.5.3"
   peerDependencies:
     i18next: 25.x
-  checksum: 10/367fbb2bba5a1c5da3bcb5638544f50fe31acf56314bf11c45cf4360e35234d3a1ea440439a081fa9f317661911c21fc7c00ac83e4cffc5c535a91e9abe035a2
+  checksum: 10/58ff6bc18b40739d944ccfd90ee52ea8b8d6a63b80a1fd73576b284c2b9d7f4b5cd75e2ae7b77a643e1257add3a855353532a3b425b2e08a8cb1a2d2bfc320ca
   languageName: node
   linkType: hard
 
-"@openmrs/esm-utils@npm:11.0.1-pre.6241":
-  version: 11.0.1-pre.6241
-  resolution: "@openmrs/esm-utils@npm:11.0.1-pre.6241"
+"@openmrs/esm-utils@npm:11.0.1-pre.6246":
+  version: 11.0.1-pre.6246
+  resolution: "@openmrs/esm-utils@npm:11.0.1-pre.6246"
   dependencies:
     "@formatjs/intl-durationformat": "npm:^0.12.4"
     "@internationalized/date": "npm:^3.12.4"
@@ -3199,10 +3199,10 @@ __metadata:
     lodash-es: "npm:^4.18.1"
     semver: "npm:^7.8.6"
   peerDependencies:
-    "@openmrs/esm-globals": ^11.0.1-pre.6241
+    "@openmrs/esm-globals": ^11.0.1-pre.6246
     dayjs: 1.x
     i18next: 25.x
-  checksum: 10/28c4c2acce7194d2660ad52ad734c67861d14265cd4a400281395c335aacf31b19c76c89dc8afdcd709434cb1c61062b50f8023c7d21133fa66288eda6fc6a6c
+  checksum: 10/ec2ef927cf6e9dba5347c83ac76e23a97f8cfbc4529b30fc5c1c957018acb83d164dbded5c3f846fa031308d67d78d03629178177e4989504476a8bb8517d567
   languageName: node
   linkType: hard
 
@@ -3237,12 +3237,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@openmrs/rspack-config@npm:11.0.1-pre.6241":
-  version: 11.0.1-pre.6241
-  resolution: "@openmrs/rspack-config@npm:11.0.1-pre.6241"
+"@openmrs/rspack-config@npm:11.0.1-pre.6246":
+  version: 11.0.1-pre.6246
+  resolution: "@openmrs/rspack-config@npm:11.0.1-pre.6246"
   dependencies:
     "@module-federation/enhanced": "npm:2.9.3"
-    "@openmrs/carbon-css-guard": "npm:11.0.1-pre.6241"
+    "@openmrs/carbon-css-guard": "npm:11.0.1-pre.6246"
     "@rspack/cli": "npm:1.7.9"
     "@rspack/core": "npm:1.7.9"
     "@swc/core": "npm:1.16.22"
@@ -3259,16 +3259,16 @@ __metadata:
     swc-loader: "npm:0.2.7"
     ts-checker-rspack-plugin: "npm:1.8.0"
     webpack-bundle-analyzer: "npm:4.10.2"
-  checksum: 10/cc05b4086d4b97af5b9032f535b6f4436bcce7bbcff2e882be03b9b18dbcc66f4fd1a74f8852b1ac9b5ec7caa4b01ad32eb0d0b1c91885d355014bdef6d2d312
+  checksum: 10/77560384989c3eb07d1d74f36412f1017c7d602d942d19a063cae41e21350440de00cb7acfa71a26b250fe2be76544352ae4c6a9893af088f3f31dfb217ddd11
   languageName: node
   linkType: hard
 
-"@openmrs/webpack-config@npm:11.0.1-pre.6241":
-  version: 11.0.1-pre.6241
-  resolution: "@openmrs/webpack-config@npm:11.0.1-pre.6241"
+"@openmrs/webpack-config@npm:11.0.1-pre.6246":
+  version: 11.0.1-pre.6246
+  resolution: "@openmrs/webpack-config@npm:11.0.1-pre.6246"
   dependencies:
     "@module-federation/enhanced": "npm:2.9.3"
-    "@openmrs/carbon-css-guard": "npm:11.0.1-pre.6241"
+    "@openmrs/carbon-css-guard": "npm:11.0.1-pre.6246"
     "@swc/core": "npm:1.16.22"
     browserslist: "npm:4.29.5"
     browserslist-config-openmrs: "npm:^1.0.1"
@@ -3288,7 +3288,7 @@ __metadata:
     webpack: "npm:5.105.3"
     webpack-bundle-analyzer: "npm:4.10.2"
     webpack-cli: "npm:6.0.1"
-  checksum: 10/cdc5bf447c4c351f694127881d8abf1922a2fd8b50e9467f3233c92ddf926e48413eb47abe6566e677a1256b7a63a5cc80b228fcd7a87e6886f9b6865e082d4a
+  checksum: 10/a0a533a1aa02e65d5858f73755a7b8a0fea30f84bef372f3f3959fe9e57d5adc62a3e361674dfc4a0ff78dbc7446d43c98bf623e9eee2463639c0235ff2d29c9
   languageName: node
   linkType: hard
 
@@ -12643,14 +12643,14 @@ __metadata:
   linkType: hard
 
 "openmrs@npm:next":
-  version: 11.0.1-pre.6241
-  resolution: "openmrs@npm:11.0.1-pre.6241"
+  version: 11.0.1-pre.6246
+  resolution: "openmrs@npm:11.0.1-pre.6246"
   dependencies:
     "@inquirer/prompts": "npm:8.8.0"
-    "@openmrs/carbon-css-guard": "npm:11.0.1-pre.6241"
-    "@openmrs/esm-app-shell": "npm:11.0.1-pre.6241"
-    "@openmrs/rspack-config": "npm:11.0.1-pre.6241"
-    "@openmrs/webpack-config": "npm:11.0.1-pre.6241"
+    "@openmrs/carbon-css-guard": "npm:11.0.1-pre.6246"
+    "@openmrs/esm-app-shell": "npm:11.0.1-pre.6246"
+    "@openmrs/rspack-config": "npm:11.0.1-pre.6246"
+    "@openmrs/webpack-config": "npm:11.0.1-pre.6246"
     "@pnpm/npm-conf": "npm:^3.0.3"
     "@rspack/cli": "npm:1.7.9"
     "@rspack/core": "npm:1.7.9"
@@ -12692,7 +12692,7 @@ __metadata:
     openmrs: ./dist/cli.js
     rspack: ./bin/rspack.cjs
     webpack: ./bin/webpack.cjs
-  checksum: 10/0ba79f1e213c48933bf15e7f5eef6ea9b4f513c4d58a800b4915dfbfdd3c7d56126734df9e34d70161fb95f98e4a0711158afac4ebf8477327bfe896a4570171
+  checksum: 10/e9111c129b93c5f6697359bcc8142a9627eeddbde2dc4a2699daac198d7c9cb2ee6e27e6f7a8127af6b084faf93ade36288fb334f74d7af0adb2942ae69e8fc4
   languageName: node
   linkType: hard
 
