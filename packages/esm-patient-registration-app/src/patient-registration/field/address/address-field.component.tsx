@@ -18,7 +18,7 @@ export const AddressComponent: React.FC = () => {
   const { t } = useTranslation();
   const { setFieldValue } = useFormHelpers();
   const { recordInitialFieldValue } = usePatientRegistrationContext();
-  const { trigger } = useFormContext<FormValues>();
+  const { getValues, trigger } = useFormContext<FormValues>();
   const { orderedFields, isLoadingFieldOrder, errorFetchingFieldOrder } = useOrderedAddressHierarchyLevels();
 
   const {
@@ -52,14 +52,19 @@ export const AddressComponent: React.FC = () => {
 
   useEffect(() => {
     if (addressTemplate?.elementDefaults && Object.keys(addressTemplate.elementDefaults).length) {
-      // One validation for all the defaults.
+      // A default fills only an empty field, so it does not replace a saved address value when the template loads
+      // after the patient. One validation for all the defaults.
       Object.entries(addressTemplate.elementDefaults).forEach(([name, defaultValue]) => {
-        recordInitialFieldValue?.(`address.${name}`, defaultValue);
-        setFieldValue(`address.${name}`, defaultValue, false);
+        const path = `address.${name}` as const;
+        if (getValues(path)) {
+          return;
+        }
+        recordInitialFieldValue?.(path, defaultValue);
+        setFieldValue(path, defaultValue, false);
       });
       trigger();
     }
-  }, [addressTemplate, setFieldValue, trigger, recordInitialFieldValue]);
+  }, [addressTemplate, getValues, setFieldValue, trigger, recordInitialFieldValue]);
 
   const orderedAddressFields = useMemo(() => {
     if (isLoadingFieldOrder || errorFetchingFieldOrder) {

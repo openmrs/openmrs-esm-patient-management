@@ -1293,6 +1293,29 @@ describe('Updating an existing patient record', () => {
     expect(Object.keys(savedAttributes)).toEqual(['missing-concept-attribute-type-uuid']);
   });
 
+  it('keeps a saved address value when the address template loads after the patient', async () => {
+    const user = userEvent.setup();
+    const [patientValues] = mockUseInitialFormValues(mockPatient, mockPatient.id);
+    mockUseInitialFormValues.mockReturnValue([{ ...patientValues, address: { country: 'Kenya' } }, vi.fn()]);
+    const mockSavePatientForm = vi.fn();
+    const renderForm = (addressTemplate: AddressTemplate) => (
+      <ResourcesContextProvider value={{ ...mockResourcesContextValue, addressTemplate }}>
+        <PatientRegistration savePatientForm={mockSavePatientForm} />
+      </ResourcesContextProvider>
+    );
+    const { rerender } = render(renderForm({} as AddressTemplate));
+    await screen.findByRole('heading', { name: /edit patient details/i });
+
+    rerender(renderForm(mockedAddressTemplate as AddressTemplate));
+
+    navigateAway();
+    expect(mockShowModal).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: /update patient/i }));
+    await waitFor(() => expect(mockSavePatientForm).toHaveBeenCalled());
+    expect(mockSavePatientForm.mock.calls[0][1].address).toEqual({ country: 'Kenya' });
+  });
+
   it('resets values and touched state when initial values change', async () => {
     const user = userEvent.setup();
     const [patientValues] = mockUseInitialFormValues(mockPatient, mockPatient.id);
