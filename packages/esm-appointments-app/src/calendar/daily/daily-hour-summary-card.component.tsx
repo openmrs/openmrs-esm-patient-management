@@ -15,6 +15,7 @@ interface DailyHourSummaryCardProps {
   isoDate: string;
   serviceColorMap?: Map<string, string>;
   onOpenInTable?: (hour: number, appointments: Array<Appointment>) => void;
+  openInTableRef?: React.Ref<HTMLAnchorElement>;
 }
 
 const DailyHourSummaryCard: React.FC<DailyHourSummaryCardProps> = ({
@@ -24,6 +25,7 @@ const DailyHourSummaryCard: React.FC<DailyHourSummaryCardProps> = ({
   isoDate,
   serviceColorMap,
   onOpenInTable,
+  openInTableRef,
 }) => {
   const { t } = useTranslation();
   const fallbackServiceName = t('unknownService', 'Unknown service');
@@ -65,6 +67,7 @@ const DailyHourSummaryCard: React.FC<DailyHourSummaryCardProps> = ({
           })}
         </div>
         <Link
+          ref={openInTableRef}
           href={tableHref}
           size="sm"
           renderIcon={ArrowRight}

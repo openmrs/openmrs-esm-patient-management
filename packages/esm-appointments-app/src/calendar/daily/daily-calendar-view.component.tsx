@@ -18,11 +18,6 @@ interface DailyCalendarViewProps {
   onBusyHourViewChange?: (isOpen: boolean) => void;
 }
 
-interface BusyHourState {
-  hour: number;
-  appointments: Array<Appointment>;
-}
-
 interface SavedScrollPosition {
   windowScrollY: number;
   ancestorScrolls: Array<{ element: HTMLElement; scrollTop: number }>;
@@ -37,18 +32,44 @@ const DailyCalendarView: React.FC<DailyCalendarViewProps> = ({
   const { t } = useTranslation();
   const isoDate = calendarSelectedDate.format('YYYY-MM-DD');
   const { appointments, isLoading } = useAppointmentsByDate(isoDate);
-  const [busyHourState, setBusyHourState] = useState<BusyHourState | null>(null);
+  const [selectedBusyHour, setSelectedBusyHour] = useState<number | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const openInTableLinkRefs = useRef<Map<number, HTMLAnchorElement>>(new Map());
+  const openInTableRefCallbacks = useRef<Map<number, (node: HTMLAnchorElement | null) => void>>(new Map());
   const savedScrollRef = useRef<SavedScrollPosition | null>(null);
   const shouldRestoreScrollRef = useRef(false);
   const shouldScrollTableIntoViewRef = useRef(false);
+  const lastReturnedBusyHourRef = useRef<number | null>(null);
 
   const hourSlots = useMemo(() => groupAppointmentsByHour(appointments), [appointments]);
 
+  const selectedBusyHourAppointments = useMemo(() => {
+    if (selectedBusyHour === null) {
+      return [];
+    }
+    return hourSlots.find((slot) => slot.hour === selectedBusyHour)?.appointments ?? [];
+  }, [hourSlots, selectedBusyHour]);
+
+  const getOpenInTableRef = useCallback((hour: number) => {
+    let callback = openInTableRefCallbacks.current.get(hour);
+    if (!callback) {
+      callback = (node: HTMLAnchorElement | null) => {
+        if (node) {
+          openInTableLinkRefs.current.set(hour, node);
+        } else {
+          openInTableLinkRefs.current.delete(hour);
+        }
+      };
+      openInTableRefCallbacks.current.set(hour, callback);
+    }
+    return callback;
+  }, []);
+
   useEffect(() => {
-    setBusyHourState(null);
+    setSelectedBusyHour(null);
     savedScrollRef.current = null;
     shouldRestoreScrollRef.current = false;
+    lastReturnedBusyHourRef.current = null;
     onBusyHourViewChange?.(false);
   }, [isoDate, onBusyHourViewChange]);
 
@@ -78,7 +99,8 @@ const DailyCalendarView: React.FC<DailyCalendarViewProps> = ({
 
       savedScrollRef.current = captureScrollPosition();
       shouldScrollTableIntoViewRef.current = true;
-      setBusyHourState({ hour, appointments: hourAppointments });
+      lastReturnedBusyHourRef.current = null;
+      setSelectedBusyHour(hour);
       onBusyHourViewChange?.(true);
     },
     [captureScrollPosition, onBusyHourViewChange, onOpenInTable],
@@ -86,12 +108,13 @@ const DailyCalendarView: React.FC<DailyCalendarViewProps> = ({
 
   const handleBackToDay = useCallback(() => {
     shouldRestoreScrollRef.current = true;
-    setBusyHourState(null);
+    lastReturnedBusyHourRef.current = selectedBusyHour;
+    setSelectedBusyHour(null);
     onBusyHourViewChange?.(false);
-  }, [onBusyHourViewChange]);
+  }, [onBusyHourViewChange, selectedBusyHour]);
 
   useLayoutEffect(() => {
-    if (busyHourState === null && shouldRestoreScrollRef.current) {
+    if (selectedBusyHour === null && shouldRestoreScrollRef.current) {
       shouldRestoreScrollRef.current = false;
       const saved = savedScrollRef.current;
       savedScrollRef.current = null;
@@ -101,7 +124,18 @@ const DailyCalendarView: React.FC<DailyCalendarViewProps> = ({
         });
         window.scrollTo(0, saved.windowScrollY);
       }
-    } else if (busyHourState !== null && shouldScrollTableIntoViewRef.current) {
+
+      const returnedHour = lastReturnedBusyHourRef.current;
+      lastReturnedBusyHourRef.current = null;
+      if (returnedHour !== null) {
+        const originLink = openInTableLinkRefs.current.get(returnedHour);
+        if (originLink) {
+          originLink.focus({ preventScroll: true });
+        } else {
+          containerRef.current?.focus({ preventScroll: true });
+        }
+      }
+    } else if (selectedBusyHour !== null && shouldScrollTableIntoViewRef.current) {
       shouldScrollTableIntoViewRef.current = false;
       const containerEl = containerRef.current;
       if (containerEl) {
@@ -121,7 +155,7 @@ const DailyCalendarView: React.FC<DailyCalendarViewProps> = ({
         }
       }
     }
-  }, [busyHourState]);
+  }, [selectedBusyHour]);
 
   if (isLoading) {
     return (
@@ -132,12 +166,12 @@ const DailyCalendarView: React.FC<DailyCalendarViewProps> = ({
   }
 
   return (
-    <div ref={containerRef}>
-      {busyHourState ? (
+    <div ref={containerRef} tabIndex={-1} className={styles.viewRoot} data-testid="daily-calendar-root">
+      {selectedBusyHour !== null ? (
         <DailyBusyHourTable
           calendarSelectedDate={calendarSelectedDate}
-          hour={busyHourState.hour}
-          appointments={busyHourState.appointments}
+          hour={selectedBusyHour}
+          appointments={selectedBusyHourAppointments}
           serviceColorMap={serviceColorMap}
           onBackToDay={handleBackToDay}
         />
@@ -160,6 +194,7 @@ const DailyCalendarView: React.FC<DailyCalendarViewProps> = ({
                     isoDate={isoDate}
                     serviceColorMap={serviceColorMap}
                     onOpenInTable={handleOpenInTable}
+                    openInTableRef={getOpenInTableRef(hour)}
                   />
                 ) : (
                   hourAppointments.map((appointment) => (

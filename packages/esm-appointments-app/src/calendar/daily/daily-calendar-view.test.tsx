@@ -1,8 +1,9 @@
 import React from 'react';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import dayjs from 'dayjs';
+import { useSWRConfig } from 'swr';
 import { type FetchResponse, navigate, openmrsFetch } from '@openmrs/esm-framework';
 import { renderWithSwr } from 'tools';
 import { spaHomePage } from '../../constants';
@@ -622,5 +623,138 @@ describe('DailyCalendarView', () => {
       expect(screen.queryByTestId('busy-hour-table-view-9')).not.toBeInTheDocument();
       expect(screen.getByText(/No appointments scheduled/i)).toBeInTheDocument();
     });
+  });
+
+  it('refreshes the open busy-hour table immediately when appointment data updates via SWR', async () => {
+    const user = userEvent.setup();
+    const initialAppointments = [1, 2, 3, 4, 5].map((index) =>
+      mockAppointment({
+        uuid: `live-${index}`,
+        patient: { identifier: `L-${index}`, name: `Live Patient ${index}`, uuid: `pat-l-${index}` },
+        startDateTime: new Date(`2026-06-09T09:0${index}:00`).getTime(),
+        endDateTime: new Date(`2026-06-09T09:3${index}:00`).getTime(),
+      }),
+    );
+    const newlySavedAppointment = mockAppointment({
+      uuid: 'live-6',
+      patient: { identifier: 'L-6', name: 'Newly Saved Patient', uuid: 'pat-l-6' },
+      startDateTime: new Date('2026-06-09T09:25:00').getTime(),
+      endDateTime: new Date('2026-06-09T09:55:00').getTime(),
+    });
+
+    let triggerMutate: (() => Promise<unknown>) | undefined;
+    const MutateProbe: React.FC = () => {
+      const { mutate } = useSWRConfig();
+      triggerMutate = () => mutate(() => true);
+      return null;
+    };
+
+    mockOpenmrsFetch.mockResolvedValue({ data: initialAppointments } as FetchResponse);
+
+    renderWithSwr(
+      <>
+        <MutateProbe />
+        <DailyCalendarView {...defaultProps} />
+      </>,
+    );
+
+    const summaryCard = await screen.findByTestId('hour-summary-card-9');
+    await user.click(within(summaryCard).getByRole('link', { name: /open in table/i }));
+
+    expect(screen.getByRole('heading', { name: 'Tuesday, Jun 9 · 9 AM – 10 AM · 5 appointments' })).toBeInTheDocument();
+    expect(screen.queryByText('Newly Saved Patient')).not.toBeInTheDocument();
+
+    mockOpenmrsFetch.mockResolvedValue({ data: [...initialAppointments, newlySavedAppointment] } as FetchResponse);
+    await act(async () => {
+      await triggerMutate?.();
+    });
+
+    expect(
+      await screen.findByRole('heading', { name: 'Tuesday, Jun 9 · 9 AM – 10 AM · 6 appointments' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Newly Saved Patient')).toBeInTheDocument();
+  });
+
+  it('moves focus to Back to day on entry and restores focus to the originating Open in table link on return', async () => {
+    const user = userEvent.setup();
+    const nineAmAppointments = [1, 2, 3, 4, 5].map((index) =>
+      mockAppointment({
+        uuid: `focus-9-${index}`,
+        patient: { identifier: `F9-${index}`, name: `Focus Nine ${index}`, uuid: `pat-f9-${index}` },
+        startDateTime: new Date('2026-06-09T09:00:00').getTime(),
+        endDateTime: new Date('2026-06-09T09:30:00').getTime(),
+      }),
+    );
+    const tenAmAppointments = [1, 2, 3, 4, 5].map((index) =>
+      mockAppointment({
+        uuid: `focus-10-${index}`,
+        patient: { identifier: `F10-${index}`, name: `Focus Ten ${index}`, uuid: `pat-f10-${index}` },
+        startDateTime: new Date('2026-06-09T10:00:00').getTime(),
+        endDateTime: new Date('2026-06-09T10:30:00').getTime(),
+      }),
+    );
+
+    mockOpenmrsFetch.mockResolvedValue({ data: [...nineAmAppointments, ...tenAmAppointments] } as FetchResponse);
+
+    renderWithSwr(<DailyCalendarView {...defaultProps} />);
+
+    const tenSummary = await screen.findByTestId('hour-summary-card-10');
+    const tenOpenLink = within(tenSummary).getByRole('link', { name: /open in table/i });
+
+    await user.click(tenOpenLink);
+
+    const backToDayButton = await screen.findByRole('button', { name: /back to day/i });
+    expect(backToDayButton).toHaveFocus();
+
+    await user.click(backToDayButton);
+
+    const restoredTenSummary = await screen.findByTestId('hour-summary-card-10');
+    expect(within(restoredTenSummary).getByRole('link', { name: /open in table/i })).toHaveFocus();
+  });
+
+  it('gracefully focuses the day view container if the originating summary card is gone upon Back to day', async () => {
+    const user = userEvent.setup();
+    const initialAppointments = [1, 2, 3, 4, 5].map((index) =>
+      mockAppointment({
+        uuid: `gone-${index}`,
+        patient: { identifier: `G-${index}`, name: `Gone Patient ${index}`, uuid: `pat-g-${index}` },
+        startDateTime: new Date('2026-06-09T09:00:00').getTime(),
+        endDateTime: new Date('2026-06-09T09:30:00').getTime(),
+      }),
+    );
+
+    let triggerMutate: (() => Promise<unknown>) | undefined;
+    const MutateProbe: React.FC = () => {
+      const { mutate } = useSWRConfig();
+      triggerMutate = () => mutate(() => true);
+      return null;
+    };
+
+    mockOpenmrsFetch.mockResolvedValue({ data: initialAppointments } as FetchResponse);
+
+    renderWithSwr(
+      <>
+        <MutateProbe />
+        <DailyCalendarView {...defaultProps} />
+      </>,
+    );
+
+    const summaryCard = await screen.findByTestId('hour-summary-card-9');
+    await user.click(within(summaryCard).getByRole('link', { name: /open in table/i }));
+
+    const backToDayButton = await screen.findByRole('button', { name: /back to day/i });
+    expect(backToDayButton).toHaveFocus();
+
+    // Reduce appointments below summary threshold while table is open
+    mockOpenmrsFetch.mockResolvedValue({ data: initialAppointments.slice(0, 2) } as FetchResponse);
+    await act(async () => {
+      await triggerMutate?.();
+    });
+
+    await user.click(backToDayButton);
+
+    expect(await screen.findByText('Gone Patient 1')).toBeInTheDocument();
+    expect(screen.queryByTestId('hour-summary-card-9')).not.toBeInTheDocument();
+    expect(screen.getByTestId('daily-calendar-root')).toHaveFocus();
   });
 });

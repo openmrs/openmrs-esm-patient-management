@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Button,
   DataTable,
@@ -52,9 +52,14 @@ const DailyBusyHourTable: React.FC<DailyBusyHourTableProps> = ({
   const patientChartUrl = customPatientChartUrl || DEFAULT_PATIENT_CHART_URL;
   const { locale, calendar } = getCalendarFormat();
   const [sortDirection, setSortDirection] = useState<SortDirection>('ASC');
+  const backToDayButtonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     setSortDirection('ASC');
+  }, [hour]);
+
+  useLayoutEffect(() => {
+    backToDayButtonRef.current?.focus({ preventScroll: true });
   }, [hour]);
 
   const isoDate = calendarSelectedDate.format('YYYY-MM-DD');
@@ -209,7 +214,13 @@ const DailyBusyHourTable: React.FC<DailyBusyHourTableProps> = ({
   return (
     <div className={styles.container} data-testid={`busy-hour-table-view-${hour}`}>
       <div className={styles.busyHourHeader}>
-        <Button kind="ghost" size="sm" renderIcon={ArrowLeft} onClick={onBackToDay} className={styles.backToDayButton}>
+        <Button
+          ref={backToDayButtonRef}
+          kind="ghost"
+          size="sm"
+          renderIcon={ArrowLeft}
+          onClick={onBackToDay}
+          className={styles.backToDayButton}>
           <span>{t('backToDay', 'Back to day')}</span>
         </Button>
         <h3 className={styles.busyHourTitle}>{summaryHeading}</h3>

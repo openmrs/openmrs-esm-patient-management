@@ -233,3 +233,7 @@
   align-items: center;
   gap: layout.$spacing-02;
 }
+
+.viewRoot:focus {
+  outline: none;
+}
