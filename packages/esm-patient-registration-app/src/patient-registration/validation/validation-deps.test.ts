@@ -84,6 +84,65 @@ const cases: Array<{ name: string; start: Record<string, unknown>; writes: Recor
     start: { ...validValues, birthdateEstimated: true },
     writes: { monthsEstimated: -1 },
   },
+  { name: 'marking the patient dead', start: validValues, writes: { isDead: true } },
+  {
+    name: 'unmarking the patient dead',
+    start: { ...validValues, isDead: true, deathCause: 'free-text-uuid' },
+    writes: { isDead: false },
+  },
+  {
+    name: 'a death date before the birthdate',
+    start: { ...validValues, isDead: true },
+    writes: { deathDate: new Date('1980-01-01') },
+  },
+  {
+    name: 'a death time later today',
+    start: {
+      ...validValues,
+      isDead: true,
+      deathDate: new Date('2026-06-15'),
+      deathTime: '09:00',
+      deathTimeFormat: 'AM',
+    },
+    writes: { deathTime: '11:00' },
+  },
+  {
+    name: 'a death time earlier today again',
+    start: {
+      ...validValues,
+      isDead: true,
+      deathDate: new Date('2026-06-15'),
+      deathTime: '11:00',
+      deathTimeFormat: 'AM',
+    },
+    writes: { deathTime: '09:00' },
+  },
+  {
+    name: 'a death time format that makes the time later today',
+    start: {
+      ...validValues,
+      isDead: true,
+      deathDate: new Date('2026-06-15'),
+      deathTime: '09:00',
+      deathTimeFormat: 'AM',
+    },
+    writes: { deathTimeFormat: 'PM' },
+  },
+  {
+    name: 'the free-text cause of death',
+    start: { ...validValues, isDead: true, deathCause: 'coded-cause-uuid' },
+    writes: { deathCause: 'free-text-uuid' },
+  },
+  {
+    name: 'a coded cause of death after the free-text one',
+    start: { ...validValues, isDead: true, deathCause: 'free-text-uuid' },
+    writes: { deathCause: 'coded-cause-uuid' },
+  },
+  {
+    name: 'an empty non-coded cause of death',
+    start: { ...validValues, isDead: true, deathCause: 'free-text-uuid', nonCodedCauseOfDeath: 'Fall' },
+    writes: { nonCodedCauseOfDeath: '' },
+  },
 ];
 
 describe('validationDeps', () => {
