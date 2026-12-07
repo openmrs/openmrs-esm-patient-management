@@ -72,21 +72,19 @@ const CalendarServiceFilter: React.FC<CalendarServiceFilterProps> = ({
         color: resolvedColorMap.get(service.uuid) ?? service.color,
       }));
 
-    // Keep the currently selected service selectable even if catalog services are still loading or omit it.
+    // Keep an explicit selected-service option whenever a UUID is active, even if catalog services fail/load or omit it.
     const activeUuid = selectedServiceUuids[0]?.trim();
     if (activeUuid && !serviceItems.some((item) => item.id === activeUuid)) {
       const fallback = fallbackServices?.find((service) => service.uuid === activeUuid);
-      if (fallback) {
-        serviceItems.push({
-          id: fallback.uuid,
-          label: fallback.name,
-          color: resolvedColorMap.get(fallback.uuid) ?? fallback.color,
-        });
-      }
+      serviceItems.push({
+        id: activeUuid,
+        label: fallback?.name ?? t('selectedService', 'Selected service'),
+        color: resolvedColorMap.get(activeUuid) ?? fallback?.color,
+      });
     }
 
     return [allServicesOption, ...serviceItems];
-  }, [allServicesOption, fallbackServices, selectedServiceUuids, serviceColorMap, serviceTypes]);
+  }, [allServicesOption, fallbackServices, selectedServiceUuids, serviceColorMap, serviceTypes, t]);
 
   const selectedItem = useMemo(() => {
     const activeUuid = selectedServiceUuids[0]?.trim();

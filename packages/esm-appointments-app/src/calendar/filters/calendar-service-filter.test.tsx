@@ -91,6 +91,27 @@ describe('CalendarServiceFilter', () => {
     expect(screen.getByRole('combobox', { name: /service/i })).toHaveTextContent('Archived Lab');
   });
 
+  it('keeps an explicit selected option instead of showing "All services" when a saved UUID is absent from catalog and fallback services', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    mockUseAppointmentServices.mockReturnValue({
+      serviceTypes: [],
+      isLoading: false,
+      error: new Error('Network error'),
+    });
+
+    render(<CalendarServiceFilter selectedServiceUuids={['service-missing']} onChange={onChange} />);
+
+    const dropdown = screen.getByRole('combobox', { name: /service/i });
+    expect(dropdown).toHaveTextContent('Selected service');
+    expect(screen.queryByText('All services')).not.toBeInTheDocument();
+
+    await user.click(dropdown);
+    await user.click(screen.getByRole('option', { name: /All services/i }));
+
+    expect(onChange).toHaveBeenLastCalledWith([]);
+  });
+
   it('is disabled while services are loading with no options yet', () => {
     mockUseAppointmentServices.mockReturnValue({ serviceTypes: [], isLoading: true, error: undefined });
 
