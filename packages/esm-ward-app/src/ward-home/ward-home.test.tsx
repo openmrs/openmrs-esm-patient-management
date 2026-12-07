@@ -6,19 +6,53 @@ import { ExtensionSlot } from '@openmrs/esm-framework';
 import type * as SWR from 'swr';
 import { renderWithSwr } from 'tools';
 import useWardLocation from '../hooks/useWardLocation';
+import { useWardPatientGrouping } from '../hooks/useWardPatientGrouping';
+import { useMotherChildrenRelationshipsByPatient } from '../ward-view/maternal-ward/maternal-ward-view.resource';
+import { useWardConfig } from '../ward-view/ward-view.resource';
 import WardHome from './ward-home.component';
 
 const { mockMutate } = vi.hoisted(() => ({ mockMutate: vi.fn() }));
 
 const mockUseWardLocation = vi.mocked(useWardLocation);
+const mockUseWardPatientGrouping = vi.mocked(useWardPatientGrouping);
+const mockUseWardConfig = vi.mocked(useWardConfig);
+const mockUseMotherChildrenRelationshipsByPatient = vi.mocked(useMotherChildrenRelationshipsByPatient);
 const mockExtensionSlot = vi.mocked(ExtensionSlot);
 
 vi.mock('../hooks/useWardLocation', () => ({
   default: vi.fn(),
 }));
 
+vi.mock('../hooks/useWardPatientGrouping', () => ({
+  useWardPatientGrouping: vi.fn(),
+}));
+
+vi.mock('../ward-view/ward-view.resource', () => ({
+  useWardConfig: vi.fn(),
+}));
+
+vi.mock('../ward-view/maternal-ward/maternal-ward-view.resource', () => ({
+  useMotherChildrenRelationshipsByPatient: vi.fn(),
+}));
+
 vi.mock('../ward-view/ward-view.component', () => ({
   default: () => <div>Ward view content</div>,
+}));
+
+vi.mock('../ward-view-header/ward-metrics.component', () => ({
+  default: () => null,
+}));
+
+vi.mock('../ward-view-header/admission-requests-bar.component', () => ({
+  default: () => null,
+}));
+
+vi.mock('./ward-view-header-config', () => ({
+  getWardViewHeaderConfig: () => ({
+    WardPatientHeader: () => null,
+    WardPendingPatients: () => null,
+    metrics: [],
+  }),
 }));
 
 vi.mock('swr', async (importOriginal) => {
@@ -33,17 +67,29 @@ beforeEach(() => {
   mockUseWardLocation.mockReturnValue({
     location: { uuid: 'ward-location-uuid', display: 'Ward A' },
     isLoadingLocation: false,
-    errorFetchingLocation: null,
+    errorFetchingLocation: undefined,
     invalidLocation: false,
   });
+  mockUseWardPatientGrouping.mockReturnValue({
+    allWardPatientUuids: new Set<string>(),
+    isLoading: false,
+  } as unknown as ReturnType<typeof useWardPatientGrouping>);
+  mockUseWardConfig.mockReturnValue({ id: 'default-ward' });
+  mockUseMotherChildrenRelationshipsByPatient.mockReturnValue({
+    motherByChildUuid: new Map(),
+    childrenByMotherUuid: new Map(),
+    isLoading: false,
+    error: undefined,
+  } as unknown as ReturnType<typeof useMotherChildrenRelationshipsByPatient>);
   mockExtensionSlot.mockImplementation(({ name }) => <div data-testid={name} />);
   mockMutate.mockClear();
 });
 
 describe('WardHome', () => {
-  it('renders the Ward view and Beds tabs', () => {
+  it('renders the ward header above the Ward view and Beds tabs', () => {
     renderWithSwr(<WardHome />);
 
+    expect(screen.getByRole('heading', { name: 'Ward A' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Ward view' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Beds' })).toBeInTheDocument();
   });

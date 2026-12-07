@@ -6,6 +6,11 @@
   height: calc(100vh - var(--omrs-topnav-height));
 }
 
+.wardHeader {
+  flex: none;
+  padding: 0 layout.$spacing-05;
+}
+
 .wardHome :global(.cds--tabs) {
   display: flex;
   flex: 1;
