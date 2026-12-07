@@ -11,13 +11,6 @@
   padding: 0 layout.$spacing-05;
 }
 
-.wardHome :global(.cds--tabs) {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-height: 0;
-}
-
 .wardHome :global(.cds--tab-content) {
   flex: 1;
   min-height: 0;
