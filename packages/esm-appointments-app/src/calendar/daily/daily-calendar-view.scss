@@ -177,3 +177,59 @@
   font-weight: 600;
   color: colors.$gray-100;
 }
+
+.busyHourHeader {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: layout.$spacing-04;
+  padding: layout.$spacing-03 layout.$spacing-05;
+  border-bottom: 1px solid colors.$gray-20;
+  background: colors.$gray-10;
+}
+
+.backToDayButton {
+  padding-left: layout.$spacing-02 !important;
+  padding-inline-start: layout.$spacing-02 !important;
+  padding-right: layout.$spacing-02 !important;
+  padding-inline-end: layout.$spacing-02 !important;
+  flex-shrink: 0;
+
+  // Render the icon before text to match CalendarHeader
+  svg,
+  :global(.cds--btn__icon) {
+    order: 1;
+    margin-left: 0 !important;
+    margin-inline-start: 0 !important;
+    margin-right: layout.$spacing-03;
+    margin-inline-end: layout.$spacing-03;
+  }
+
+  span {
+    order: 2;
+  }
+}
+
+.busyHourTitle {
+  @include type.type-style('heading-compact-02');
+  color: colors.$gray-100;
+  margin: 0;
+}
+
+.busyHourTableWrapper {
+  width: 100%;
+  overflow-x: auto;
+
+  // Guard against esm-home-app's `.dashboardContainer a { width: 100% }` rule
+  a.patientLink {
+    display: inline;
+    width: auto;
+    text-decoration: none;
+  }
+}
+
+.serviceCell {
+  display: inline-flex;
+  align-items: center;
+  gap: layout.$spacing-02;
+}

@@ -1,9 +1,14 @@
 import { describe, it, expect } from 'vitest';
+import { formatTime } from '@openmrs/esm-framework';
 import { type Appointment, AppointmentKind, AppointmentStatus } from '../../types';
 import {
+  formatActiveProviders,
+  formatAppointmentTimeRange,
   getAppointmentInterval,
   getMaxConcurrentOverlaps,
   groupAppointmentsByHour,
+  resolveServiceColor,
+  sortAppointmentsByTime,
   summarizeAppointmentsByService,
 } from './daily-calendar-utils';
 
@@ -182,6 +187,79 @@ describe('daily-calendar-utils', () => {
         { key: 'svc-hiv', uuid: 'svc-hiv', name: 'HIV Clinic', count: 1, color: '#1990DC' },
         { key: 'svc-tb', uuid: 'svc-tb', name: 'TB Clinic', count: 1, color: '#925FA2' },
       ]);
+    });
+  });
+
+  describe('resolveServiceColor', () => {
+    it('prefers serviceColorMap over service.color and falls back to service.color', () => {
+      const colorMap = new Map([['svc-1', '#1990DC']]);
+
+      expect(resolveServiceColor({ ...BASE_SERVICE, uuid: 'svc-1', color: '#925FA2' }, colorMap)).toBe('#1990DC');
+      expect(resolveServiceColor({ ...BASE_SERVICE, uuid: 'svc-2', color: '#925FA2' }, colorMap)).toBe('#925FA2');
+      expect(resolveServiceColor({ ...BASE_SERVICE, uuid: 'svc-2' }, colorMap)).toBeUndefined();
+    });
+  });
+
+  describe('sortAppointmentsByTime', () => {
+    it('sorts chronologically by parsed timestamp in ascending and descending directions', () => {
+      const onePm = makeAppointment('1pm', '2026-06-30T13:00:00', '2026-06-30T13:30:00');
+      const nineThirtyAm = {
+        ...makeAppointment('930am', '2026-06-30T09:30:00', '2026-06-30T10:00:00'),
+        startDateTime: '2026-06-30T09:30:00.000Z' as unknown as number,
+      };
+      const noon = makeAppointment('12pm', '2026-06-30T12:00:00', '2026-06-30T12:30:00');
+      const tenAm = makeAppointment('10am', '2026-06-30T10:00:00', '2026-06-30T10:30:00');
+      const missingStart = { ...makeAppointment('missing', '2026-06-30T08:00:00', null), startDateTime: null };
+
+      const input = [onePm, missingStart, noon, nineThirtyAm, tenAm];
+
+      expect(sortAppointmentsByTime(input, 'ASC').map((a) => a.uuid)).toEqual([
+        '930am',
+        '10am',
+        '12pm',
+        '1pm',
+        'missing',
+      ]);
+      expect(sortAppointmentsByTime(input, 'DESC').map((a) => a.uuid)).toEqual([
+        '1pm',
+        '12pm',
+        '10am',
+        '930am',
+        'missing',
+      ]);
+      // Does not mutate caller array
+      expect(input.map((a) => a.uuid)).toEqual(['1pm', 'missing', '12pm', '930am', '10am']);
+    });
+  });
+
+  describe('formatAppointmentTimeRange', () => {
+    it('formats start and end times with formatTime and handles missing end/start dates', () => {
+      const start = new Date('2026-06-30T08:05:00');
+      const end = new Date('2026-06-30T08:35:00');
+      const withEnd = makeAppointment('range', '2026-06-30T08:05:00', '2026-06-30T08:35:00');
+      expect(formatAppointmentTimeRange(withEnd)).toBe(`${formatTime(start)} – ${formatTime(end)}`);
+
+      const startOnly = makeAppointment('start-only', '2026-06-30T08:05:00', null);
+      expect(formatAppointmentTimeRange(startOnly)).toBe(formatTime(start));
+
+      const missingStart = { ...startOnly, startDateTime: null };
+      expect(formatAppointmentTimeRange(missingStart)).toBe('--');
+    });
+  });
+
+  describe('formatActiveProviders', () => {
+    it('filters out cancelled providers and falls back to -- when none remain', () => {
+      expect(
+        formatActiveProviders([
+          { uuid: 'p-1', name: 'Dr. Cancelled', response: 'CANCELLED' },
+          { uuid: 'p-2', name: 'Dr. Jane Doe', response: 'ACCEPTED' },
+          { uuid: 'p-3', display: 'Dr. Ali Khan', response: 'AWAITING' },
+        ]),
+      ).toBe('Dr. Jane Doe, Dr. Ali Khan');
+
+      expect(formatActiveProviders([{ uuid: 'p-1', name: 'Dr. Cancelled', response: 'CANCELLED' }])).toBe('--');
+      expect(formatActiveProviders([])).toBe('--');
+      expect(formatActiveProviders(null)).toBe('--');
     });
   });
 });

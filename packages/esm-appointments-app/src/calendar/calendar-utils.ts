@@ -22,7 +22,7 @@ const gregorianCalendar = new GregorianCalendar();
  */
 export function getCalendarFormat(): { locale: string; calendar: CalendarIdentifier } {
   const locale = getLocale() || 'en';
-  const calendar = createCalendar(getDefaultCalendar(locale) ?? 'gregory').identifier;
+  const calendar = createCalendar(getDefaultCalendar?.(locale) ?? 'gregory').identifier;
   return { locale, calendar };
 }
 

@@ -1,6 +1,8 @@
-import { parseDate } from '@openmrs/esm-framework';
+import { formatTime, parseDate } from '@openmrs/esm-framework';
 import { type Appointment } from '../../types';
 import { CALENDAR_HOURS } from '../utils/calendar-colors';
+
+export type SortDirection = 'ASC' | 'DESC';
 
 export const MAX_LEGIBLE_OVERLAPPING_APPOINTMENTS = 4;
 const DEFAULT_APPOINTMENT_DURATION_MS = 15 * 60 * 1000;
@@ -124,6 +126,18 @@ export function groupAppointmentsByHour(appointments: ReadonlyArray<Appointment>
 }
 
 /**
+ * Resolves the display color for an appointment service from the shared calendar color map,
+ * falling back to the service's own color metadata.
+ */
+export function resolveServiceColor(
+  service?: Appointment['service'] | null,
+  serviceColorMap?: Map<string, string>,
+): string | undefined {
+  const uuid = service?.uuid;
+  return (uuid ? serviceColorMap?.get(uuid) : undefined) ?? service?.color;
+}
+
+/**
  * Aggregates appointment counts per service within an hour slot, preserving service color metadata.
  */
 export function summarizeAppointmentsByService(
@@ -147,10 +161,74 @@ export function summarizeAppointmentsByService(
         uuid,
         name,
         count: 1,
-        color: (uuid ? serviceColorMap?.get(uuid) : undefined) ?? appointment.service?.color,
+        color: resolveServiceColor(appointment.service, serviceColorMap),
       });
     }
   }
 
   return Array.from(countsByService.values()).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+}
+
+/**
+ * Returns a new array of appointments ordered by parsed start timestamp in the requested direction.
+ * Appointments with missing or invalid start times are placed at the end in either direction.
+ */
+export function sortAppointmentsByTime(
+  appointments: ReadonlyArray<Appointment>,
+  direction: SortDirection = 'ASC',
+): Array<Appointment> {
+  return [...appointments].sort((a, b) => {
+    const timeA = toValidDate(a.startDateTime)?.getTime() ?? null;
+    const timeB = toValidDate(b.startDateTime)?.getTime() ?? null;
+
+    if (timeA === null && timeB === null) {
+      return 0;
+    }
+    if (timeA === null) {
+      return 1;
+    }
+    if (timeB === null) {
+      return -1;
+    }
+
+    const diff = timeA - timeB;
+    return direction === 'DESC' ? -diff : diff;
+  });
+}
+
+/**
+ * Formats an appointment's start-to-end time range using the framework's localized time formatter.
+ */
+export function formatAppointmentTimeRange(appointment: Appointment): string {
+  const startDate = toValidDate(appointment.startDateTime);
+  if (!startDate) {
+    return '--';
+  }
+
+  const formattedStart = formatTime(startDate);
+  const endDate = toValidDate(appointment.endDateTime);
+  if (!endDate || endDate.getTime() <= startDate.getTime()) {
+    return formattedStart;
+  }
+
+  return `${formattedStart} – ${formatTime(endDate)}`;
+}
+
+/**
+ * Formats active assigned providers for an appointment, excluding cancelled provider entries.
+ */
+export function formatActiveProviders(providers?: Appointment['providers'] | null): string {
+  if (!Array.isArray(providers) || providers.length === 0) {
+    return '--';
+  }
+
+  const activeNames = providers
+    .filter((provider) => provider && provider.response !== 'CANCELLED')
+    .map((provider) => {
+      const label = provider.name ?? provider.display;
+      return typeof label === 'string' ? label.trim() : '';
+    })
+    .filter(Boolean);
+
+  return activeNames.length > 0 ? activeNames.join(', ') : '--';
 }

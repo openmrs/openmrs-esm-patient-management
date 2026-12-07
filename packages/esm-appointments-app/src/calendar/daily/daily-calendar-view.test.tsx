@@ -8,6 +8,7 @@ import { renderWithSwr } from 'tools';
 import { spaHomePage } from '../../constants';
 import { type Appointment, AppointmentStatus, AppointmentKind } from '../../types';
 import DailyCalendarView from './daily-calendar-view.component';
+import DailyHourSummaryCard from './daily-hour-summary-card.component';
 
 const mockOpenmrsFetch = vi.mocked(openmrsFetch);
 const mockNavigate = vi.mocked(navigate);
@@ -370,7 +371,7 @@ describe('DailyCalendarView', () => {
     expect(nineSummary.compareDocumentPosition(tenSummary) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('handles Open in table link click via callback or default navigation without errors', async () => {
+  it('falls back to route navigation when DailyHourSummaryCard has no onOpenInTable handler and delegates when provided', async () => {
     const user = userEvent.setup();
     const busyHourAppointments = [1, 2, 3, 4, 5].map((index) =>
       mockAppointment({
@@ -381,20 +382,23 @@ describe('DailyCalendarView', () => {
       }),
     );
 
-    mockOpenmrsFetch.mockResolvedValue({ data: busyHourAppointments } as FetchResponse);
+    const { unmount } = renderWithSwr(
+      <DailyHourSummaryCard hour={9} appointments={busyHourAppointments} peakOverlapCount={5} isoDate="2026-06-09" />,
+    );
 
-    const { rerender } = renderWithSwr(<DailyCalendarView {...defaultProps} />);
+    const standaloneLink = screen.getByRole('link', { name: /open in table/i });
+    expect(standaloneLink).toHaveAttribute('href', `${spaHomePage}/appointments/2026-06-09`);
+
+    await user.click(standaloneLink);
+    expect(mockNavigate).toHaveBeenCalledWith({ to: `${spaHomePage}/appointments/2026-06-09` });
+    unmount();
+
+    mockOpenmrsFetch.mockResolvedValue({ data: busyHourAppointments } as FetchResponse);
+    const onOpenInTable = vi.fn();
+    renderWithSwr(<DailyCalendarView {...defaultProps} onOpenInTable={onOpenInTable} />);
 
     const link = await screen.findByRole('link', { name: /open in table/i });
-    expect(link).toHaveAttribute('href', `${spaHomePage}/appointments/2026-06-09`);
-
     await user.click(link);
-    expect(mockNavigate).toHaveBeenCalledWith({ to: `${spaHomePage}/appointments/2026-06-09` });
-
-    const onOpenInTable = vi.fn();
-    rerender(<DailyCalendarView {...defaultProps} onOpenInTable={onOpenInTable} />);
-
-    await user.click(screen.getByRole('link', { name: /open in table/i }));
     expect(onOpenInTable).toHaveBeenCalledTimes(1);
     expect(onOpenInTable).toHaveBeenCalledWith(9, busyHourAppointments);
   });
@@ -428,5 +432,195 @@ describe('DailyCalendarView', () => {
     expect(fireEvent.click(link, { button: 0 })).toBe(false);
     expect(onOpenInTable).toHaveBeenCalledTimes(1);
     expect(onOpenInTable).toHaveBeenCalledWith(9, busyHourAppointments);
+  });
+
+  it('opens busy-hour table view with exact hour appointments, sorts by time, and returns to day view', async () => {
+    const user = userEvent.setup();
+    const generalMed = { ...mockAppointment().service, uuid: 'svc-general', name: 'General Medicine' };
+    const hivClinic = { ...mockAppointment().service, uuid: 'svc-hiv', name: 'HIV Clinic' };
+    const serviceColorMap = new Map([
+      ['svc-general', '#73A947'],
+      ['svc-hiv', '#1990DC'],
+    ]);
+
+    const eightAmMultiHour = mockAppointment({
+      uuid: '8am-multi',
+      patient: { identifier: '8-1', name: 'Eight Multi', uuid: 'pat-8-1' },
+      service: generalMed,
+      startDateTime: new Date('2026-06-09T08:30:00').getTime(),
+      endDateTime: new Date('2026-06-09T10:30:00').getTime(),
+    });
+
+    const nineAmAppointments = [
+      mockAppointment({
+        uuid: '9am-late',
+        patient: { identifier: '9-6', name: 'Nine Late', uuid: 'pat-9-6' },
+        providers: [{ uuid: 'prov-6', name: 'Dr. Late', response: 'ACCEPTED' }],
+        service: hivClinic,
+        status: AppointmentStatus.COMPLETED,
+        startDateTime: new Date('2026-06-09T09:40:00').getTime(),
+        endDateTime: new Date('2026-06-09T10:00:00').getTime(),
+      }),
+      ...[1, 2, 3, 4, 5].map((index) =>
+        mockAppointment({
+          uuid: `9am-${index}`,
+          patient: { identifier: `9-${index}`, name: `Nine ${index}`, uuid: `pat-9-${index}` },
+          providers:
+            index === 1
+              ? [
+                  { uuid: 'prov-c', name: 'Dr. Cancelled', response: 'CANCELLED' },
+                  { uuid: 'prov-1', name: 'Dr. Active', response: 'ACCEPTED' },
+                ]
+              : [{ uuid: 'prov-c-only', name: 'Dr. Cancelled Only', response: 'CANCELLED' }],
+          service: index <= 3 ? generalMed : hivClinic,
+          status: index === 1 ? AppointmentStatus.CHECKEDIN : AppointmentStatus.SCHEDULED,
+          startDateTime: new Date(`2026-06-09T09:0${index}:00`).getTime(),
+          endDateTime: new Date(`2026-06-09T09:3${index}:00`).getTime(),
+        }),
+      ),
+    ];
+
+    const tenAmOther = mockAppointment({
+      uuid: '10am-other',
+      patient: { identifier: '10-1', name: 'Ten Other', uuid: 'pat-10-1' },
+      service: hivClinic,
+      startDateTime: new Date('2026-06-09T10:00:00').getTime(),
+      endDateTime: new Date('2026-06-09T10:30:00').getTime(),
+    });
+
+    mockOpenmrsFetch.mockResolvedValue({
+      data: [eightAmMultiHour, ...nineAmAppointments, tenAmOther],
+    } as FetchResponse);
+
+    renderWithSwr(<DailyCalendarView {...defaultProps} serviceColorMap={serviceColorMap} />);
+
+    const nineSummary = await screen.findByTestId('hour-summary-card-9');
+    await user.click(within(nineSummary).getByRole('link', { name: /open in table/i }));
+
+    expect(mockNavigate).not.toHaveBeenCalled();
+    expect(screen.getByRole('heading', { name: 'Tuesday, Jun 9 · 9 AM – 10 AM · 6 appointments' })).toBeInTheDocument();
+
+    // Lists only the 6 appointments from 9 AM
+    const getOrderedPatients = () =>
+      screen
+        .getAllByRole('row')
+        .slice(1)
+        .map((row) => within(row).getAllByRole('cell')[0].textContent);
+
+    expect(getOrderedPatients()).toEqual(['Nine 1', 'Nine 2', 'Nine 3', 'Nine 4', 'Nine 5', 'Nine Late']);
+    expect(screen.queryByText('Eight Multi')).not.toBeInTheDocument();
+    expect(screen.queryByText('Ten Other')).not.toBeInTheDocument();
+
+    // Cancelled provider filtered out, active provider shown, status tag rendered, service swatch colored
+    const firstDataRow = screen.getAllByRole('row')[1];
+    expect(firstDataRow).toHaveTextContent('Dr. Active');
+    expect(firstDataRow).not.toHaveTextContent('Dr. Cancelled');
+    const firstRowStatusTag = within(firstDataRow).getByTestId('busy-hour-status-tag-9am-1');
+    expect(firstRowStatusTag).toHaveTextContent('Checked in');
+    expect(firstRowStatusTag).toHaveClass('cds--tag--teal');
+    expect(within(firstDataRow).getByTestId('busy-hour-service-swatch-9am-1')).toHaveStyle({
+      backgroundColor: '#73A947',
+    });
+
+    // Time sorting: toggle DESC then back to ASC
+    const timeSortButton = within(screen.getByRole('columnheader', { name: /time/i })).getByRole('button');
+    await user.click(timeSortButton);
+    expect(getOrderedPatients()).toEqual(['Nine Late', 'Nine 5', 'Nine 4', 'Nine 3', 'Nine 2', 'Nine 1']);
+
+    await user.click(timeSortButton);
+    expect(getOrderedPatients()).toEqual(['Nine 1', 'Nine 2', 'Nine 3', 'Nine 4', 'Nine 5', 'Nine Late']);
+
+    // Back to day restores the timeline on the same day
+    await user.click(screen.getByRole('button', { name: /back to day/i }));
+    expect(await screen.findByTestId('hour-summary-card-9')).toBeInTheDocument();
+    expect(screen.getByText('Eight Multi')).toBeInTheDocument();
+    expect(screen.getByText('Ten Other')).toBeInTheDocument();
+  });
+
+  it('restores both window scrollY and scrollable container scrollTop when returning via Back to day', async () => {
+    const user = userEvent.setup();
+    const busyHourAppointments = [1, 2, 3, 4, 5].map((index) =>
+      mockAppointment({
+        uuid: `scroll-${index}`,
+        patient: { identifier: `S-${index}`, name: `Scroll Patient ${index}`, uuid: `pat-s-${index}` },
+        startDateTime: new Date('2026-06-09T09:00:00').getTime(),
+        endDateTime: new Date('2026-06-09T09:30:00').getTime(),
+      }),
+    );
+
+    mockOpenmrsFetch.mockResolvedValue({ data: busyHourAppointments } as FetchResponse);
+
+    let currentScrollY = 420;
+    const originalScrollYDescriptor = Object.getOwnPropertyDescriptor(window, 'scrollY');
+    Object.defineProperty(window, 'scrollY', {
+      configurable: true,
+      get: () => currentScrollY,
+    });
+    const scrollToSpy = vi.spyOn(window, 'scrollTo').mockImplementation((_x: number | ScrollToOptions, y?: number) => {
+      if (typeof y === 'number') {
+        currentScrollY = y;
+      }
+    });
+
+    try {
+      const { container } = renderWithSwr(
+        <div data-testid="scroll-wrapper" style={{ height: '300px', overflowY: 'auto' }}>
+          <DailyCalendarView {...defaultProps} />
+        </div>,
+      );
+
+      const scrollWrapper = within(container).getByTestId('scroll-wrapper');
+      scrollWrapper.scrollTop = 185;
+
+      const summaryCard = await screen.findByTestId('hour-summary-card-9');
+      await user.click(within(summaryCard).getByRole('link', { name: /open in table/i }));
+
+      expect(await screen.findByTestId('busy-hour-table-view-9')).toBeInTheDocument();
+
+      // Simulate scrolling while viewing the table
+      currentScrollY = 0;
+      scrollWrapper.scrollTop = 0;
+
+      await user.click(screen.getByRole('button', { name: /back to day/i }));
+
+      await screen.findByTestId('hour-summary-card-9');
+      expect(scrollToSpy).toHaveBeenCalledWith(0, 420);
+      expect(scrollWrapper.scrollTop).toBe(185);
+    } finally {
+      scrollToSpy.mockRestore();
+      if (originalScrollYDescriptor) {
+        Object.defineProperty(window, 'scrollY', originalScrollYDescriptor);
+      } else {
+        delete (window as unknown as { scrollY?: number }).scrollY;
+      }
+    }
+  });
+
+  it('exits busy-hour table view when calendarSelectedDate changes', async () => {
+    const user = userEvent.setup();
+    const busyHourAppointments = [1, 2, 3, 4, 5].map((index) =>
+      mockAppointment({
+        uuid: `date-${index}`,
+        patient: { identifier: `D-${index}`, name: `Date Patient ${index}`, uuid: `pat-d-${index}` },
+        startDateTime: new Date('2026-06-09T09:00:00').getTime(),
+        endDateTime: new Date('2026-06-09T09:30:00').getTime(),
+      }),
+    );
+
+    mockOpenmrsFetch.mockResolvedValue({ data: busyHourAppointments } as FetchResponse);
+
+    const { rerender } = renderWithSwr(<DailyCalendarView {...defaultProps} />);
+
+    const summaryCard = await screen.findByTestId('hour-summary-card-9');
+    await user.click(within(summaryCard).getByRole('link', { name: /open in table/i }));
+    expect(screen.getByTestId('busy-hour-table-view-9')).toBeInTheDocument();
+
+    mockOpenmrsFetch.mockResolvedValue({ data: [] } as FetchResponse);
+    rerender(<DailyCalendarView calendarSelectedDate={dayjs('2026-06-10')} />);
+
+    await waitFor(() => {
+      expect(screen.queryByTestId('busy-hour-table-view-9')).not.toBeInTheDocument();
+      expect(screen.getByText(/No appointments scheduled/i)).toBeInTheDocument();
+    });
   });
 });
