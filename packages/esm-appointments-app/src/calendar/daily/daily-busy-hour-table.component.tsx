@@ -1,7 +1,6 @@
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Button,
-  DataTable,
   Table,
   TableBody,
   TableCell,
@@ -14,8 +13,7 @@ import {
 import { ArrowLeft } from '@carbon/react/icons';
 import { type Dayjs } from 'dayjs';
 import { useTranslation } from 'react-i18next';
-import { ConfigurableLink, isDesktop, useConfig, useLayoutType } from '@openmrs/esm-framework';
-import { type ConfigObject } from '../../config-schema';
+import { isDesktop, useLayoutType } from '@openmrs/esm-framework';
 import { AppointmentStatus, type Appointment } from '../../types';
 import { formatInCalendar, getCalendarFormat } from '../calendar-utils';
 import { DEFAULT_STATUS_TAG_TYPE, STATUS_TAG_TYPES } from '../utils/calendar-colors';
@@ -27,8 +25,6 @@ import {
   sortAppointmentsByTime,
 } from './daily-calendar-utils';
 import styles from './daily-calendar-view.scss';
-
-const DEFAULT_PATIENT_CHART_URL = '${openmrsSpaBase}/patient/${patientUuid}/chart';
 
 interface DailyBusyHourTableProps {
   calendarSelectedDate: Dayjs;
@@ -48,15 +44,9 @@ const DailyBusyHourTable: React.FC<DailyBusyHourTableProps> = ({
   const { t } = useTranslation();
   const layout = useLayoutType();
   const responsiveSize = isDesktop(layout) ? 'sm' : 'lg';
-  const { customPatientChartUrl } = useConfig<ConfigObject>();
-  const patientChartUrl = customPatientChartUrl || DEFAULT_PATIENT_CHART_URL;
   const { locale, calendar } = getCalendarFormat();
   const [sortDirection, setSortDirection] = useState<SortDirection>('ASC');
   const backToDayButtonRef = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    setSortDirection('ASC');
-  }, [hour]);
 
   useLayoutEffect(() => {
     backToDayButtonRef.current?.focus({ preventScroll: true });
@@ -126,91 +116,6 @@ const DailyBusyHourTable: React.FC<DailyBusyHourTableProps> = ({
     [t],
   );
 
-  const headers = useMemo(
-    () => [
-      { key: 'patient', header: t('patient', 'Patient') },
-      { key: 'time', header: t('time', 'Time') },
-      { key: 'provider', header: t('provider', 'Provider') },
-      { key: 'service', header: t('service', 'Service') },
-      { key: 'status', header: t('status', 'Status') },
-    ],
-    [t],
-  );
-
-  const { appointmentsById, tableRows } = useMemo(() => {
-    const byId = new Map<string, Appointment>();
-    const rows = sortedAppointments.map((appointment, index) => {
-      const rowId = appointment.uuid || `busy-hour-row-${index}`;
-      byId.set(rowId, appointment);
-      return {
-        id: rowId,
-        patient: appointment.patient?.name || '--',
-        time: formatAppointmentTimeRange(appointment),
-        provider: formatActiveProviders(appointment.providers),
-        service: appointment.service?.name || '--',
-        status: appointment.status ? (statusLabels[appointment.status] ?? appointment.status) : '--',
-      };
-    });
-
-    return { appointmentsById: byId, tableRows: rows };
-  }, [sortedAppointments, statusLabels]);
-
-  const renderCellContent = useCallback(
-    (columnKey: string, cellValue: React.ReactNode, appointment?: Appointment) => {
-      if (!appointment) {
-        return cellValue;
-      }
-
-      switch (columnKey) {
-        case 'patient': {
-          const patientName = appointment.patient?.name?.trim();
-          const patientUuid = appointment.patient?.uuid;
-          if (!patientName) {
-            return '--';
-          }
-          if (!patientUuid) {
-            return patientName;
-          }
-          return (
-            <ConfigurableLink className={styles.patientLink} to={patientChartUrl} templateParams={{ patientUuid }}>
-              {patientName}
-            </ConfigurableLink>
-          );
-        }
-        case 'service': {
-          const serviceName = appointment.service?.name?.trim() || '--';
-          const serviceColor = resolveServiceColor(appointment.service, serviceColorMap);
-          return (
-            <span className={styles.serviceCell}>
-              <span
-                className={styles.serviceSwatch}
-                style={serviceColor ? { backgroundColor: serviceColor } : undefined}
-                data-testid={`busy-hour-service-swatch-${appointment.uuid}`}
-                aria-hidden="true"
-              />
-              <span>{serviceName}</span>
-            </span>
-          );
-        }
-        case 'status': {
-          if (!appointment.status) {
-            return '--';
-          }
-          const tagType = STATUS_TAG_TYPES[appointment.status] ?? DEFAULT_STATUS_TAG_TYPE;
-          const label = statusLabels[appointment.status] ?? appointment.status;
-          return (
-            <Tag type={tagType} size="sm" data-testid={`busy-hour-status-tag-${appointment.uuid}`}>
-              {label}
-            </Tag>
-          );
-        }
-        default:
-          return cellValue;
-      }
-    },
-    [patientChartUrl, serviceColorMap, statusLabels],
-  );
-
   return (
     <div className={styles.container} data-testid={`busy-hour-table-view-${hour}`}>
       <div className={styles.busyHourHeader}>
@@ -227,56 +132,68 @@ const DailyBusyHourTable: React.FC<DailyBusyHourTableProps> = ({
       </div>
 
       <div className={styles.busyHourTableWrapper}>
-        <DataTable rows={tableRows} headers={headers} size={responsiveSize} useZebraStyles>
-          {({ rows, headers: tableHeaders, getHeaderProps, getRowProps, getTableProps, getTableContainerProps }) => (
-            <TableContainer {...getTableContainerProps()}>
-              <Table {...getTableProps()} isSortable aria-label={t('appointmentsTable', 'Appointments table')}>
-                <TableHead>
-                  <TableRow>
-                    {tableHeaders.map((header) => {
-                      if (header.key === 'time') {
-                        const { key, ...headerProps } = getHeaderProps({ header, isSortable: true });
-                        return (
-                          <TableHeader
-                            key={key}
-                            {...headerProps}
-                            isSortHeader
-                            sortDirection={sortDirection}
-                            translateWithId={translateTimeSortHeader}
-                            onClick={handleToggleTimeSort}>
-                            {header.header}
-                          </TableHeader>
-                        );
-                      }
+        <TableContainer>
+          <Table
+            size={responsiveSize}
+            useZebraStyles
+            isSortable
+            aria-label={t('appointmentsTable', 'Appointments table')}>
+            <TableHead>
+              <TableRow>
+                <TableHeader>{t('patient', 'Patient')}</TableHeader>
+                <TableHeader
+                  isSortable
+                  isSortHeader
+                  sortDirection={sortDirection}
+                  translateWithId={translateTimeSortHeader}
+                  onClick={handleToggleTimeSort}>
+                  {t('time', 'Time')}
+                </TableHeader>
+                <TableHeader>{t('provider', 'Provider')}</TableHeader>
+                <TableHeader>{t('service', 'Service')}</TableHeader>
+                <TableHeader>{t('status', 'Status')}</TableHeader>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {sortedAppointments.map((appointment, index) => {
+                const patientName = appointment.patient?.name?.trim() || '--';
+                const serviceName = appointment.service?.name?.trim() || '--';
+                const serviceColor = resolveServiceColor(appointment.service, serviceColorMap);
+                const tagType = appointment.status
+                  ? (STATUS_TAG_TYPES[appointment.status] ?? DEFAULT_STATUS_TAG_TYPE)
+                  : DEFAULT_STATUS_TAG_TYPE;
 
-                      const { key, ...headerProps } = getHeaderProps({ header, isSortable: false });
-                      return (
-                        <TableHeader key={key} {...headerProps}>
-                          {header.header}
-                        </TableHeader>
-                      );
-                    })}
+                return (
+                  <TableRow key={appointment.uuid || `busy-hour-row-${index}`}>
+                    <TableCell>{patientName}</TableCell>
+                    <TableCell>{formatAppointmentTimeRange(appointment, locale)}</TableCell>
+                    <TableCell>{formatActiveProviders(appointment.providers)}</TableCell>
+                    <TableCell>
+                      <span className={styles.serviceCell}>
+                        <span
+                          className={styles.serviceSwatch}
+                          style={serviceColor ? { backgroundColor: serviceColor } : undefined}
+                          data-testid={`busy-hour-service-swatch-${appointment.uuid}`}
+                          aria-hidden="true"
+                        />
+                        <span>{serviceName}</span>
+                      </span>
+                    </TableCell>
+                    <TableCell>
+                      {appointment.status ? (
+                        <Tag type={tagType} size="sm" data-testid={`busy-hour-status-tag-${appointment.uuid}`}>
+                          {statusLabels[appointment.status] ?? appointment.status}
+                        </Tag>
+                      ) : (
+                        '--'
+                      )}
+                    </TableCell>
                   </TableRow>
-                </TableHead>
-                <TableBody>
-                  {rows.map((row) => {
-                    const appointment = appointmentsById.get(row.id);
-                    const { key, ...rowProps } = getRowProps({ row });
-                    return (
-                      <TableRow key={key} {...rowProps}>
-                        {row.cells.map((cell) => (
-                          <TableCell key={cell.id}>
-                            {renderCellContent(cell.info.header, cell.value, appointment)}
-                          </TableCell>
-                        ))}
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
-            </TableContainer>
-          )}
-        </DataTable>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </TableContainer>
       </div>
     </div>
   );

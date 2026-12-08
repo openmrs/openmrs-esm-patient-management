@@ -3,7 +3,6 @@ export type CarbonTagType = 'blue' | 'cyan' | 'green' | 'gray' | 'magenta' | 'pu
 export const STATUS_TAG_TYPES: Readonly<Record<string, CarbonTagType>> = {
   Scheduled: 'blue',
   CheckedIn: 'teal',
-  'Checked in': 'teal',
   Completed: 'green',
   Missed: 'red',
   Cancelled: 'warm-gray',

@@ -1,5 +1,4 @@
 import { describe, it, expect } from 'vitest';
-import { formatTime } from '@openmrs/esm-framework';
 import { type Appointment, AppointmentKind, AppointmentStatus } from '../../types';
 import {
   formatActiveProviders,
@@ -233,17 +232,18 @@ describe('daily-calendar-utils', () => {
   });
 
   describe('formatAppointmentTimeRange', () => {
-    it('formats start and end times with formatTime and handles missing end/start dates', () => {
-      const start = new Date('2026-06-30T08:05:00');
-      const end = new Date('2026-06-30T08:35:00');
-      const withEnd = makeAppointment('range', '2026-06-30T08:05:00', '2026-06-30T08:35:00');
-      expect(formatAppointmentTimeRange(withEnd)).toBe(`${formatTime(start)} – ${formatTime(end)}`);
+    it('formats start and end times without leading zeros on hours and handles missing end/start dates', () => {
+      const morningWithEnd = makeAppointment('morning', '2026-06-30T08:05:00', '2026-06-30T08:35:00');
+      expect(formatAppointmentTimeRange(morningWithEnd, 'en')).toBe('8:05 AM – 8:35 AM');
 
-      const startOnly = makeAppointment('start-only', '2026-06-30T08:05:00', null);
-      expect(formatAppointmentTimeRange(startOnly)).toBe(formatTime(start));
+      const afternoonWithEnd = makeAppointment('afternoon', '2026-06-30T13:00:00', '2026-06-30T13:30:00');
+      expect(formatAppointmentTimeRange(afternoonWithEnd, 'en')).toBe('1:00 PM – 1:30 PM');
+
+      const startOnly = makeAppointment('start-only', '2026-06-30T13:00:00', null);
+      expect(formatAppointmentTimeRange(startOnly, 'en')).toBe('1:00 PM');
 
       const missingStart = { ...startOnly, startDateTime: null };
-      expect(formatAppointmentTimeRange(missingStart)).toBe('--');
+      expect(formatAppointmentTimeRange(missingStart, 'en')).toBe('--');
     });
   });
 

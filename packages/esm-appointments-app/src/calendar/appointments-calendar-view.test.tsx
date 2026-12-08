@@ -257,7 +257,7 @@ describe('Appointment calendar view', () => {
     expect(screen.queryByText(/appointments this month/i)).not.toBeInTheDocument();
   });
 
-  it('transitions from daily summary card to busy-hour table view and back to the same day', async () => {
+  it('transitions from daily summary card to busy-hour table view while keeping the calendar header visible, and handles header navigation cleanly', async () => {
     const user = userEvent.setup();
     mockGetDefaultCalendar.mockReturnValue('gregory');
     const busyAppointments: Array<Appointment> = [1, 2, 3, 4, 5].map((index) => ({
@@ -308,11 +308,17 @@ describe('Appointment calendar view', () => {
     await user.click(screen.getByRole('tab', { name: /daily/i }));
     const summaryCard = await screen.findByTestId('hour-summary-card-8');
 
-    await user.click(within(summaryCard).getByRole('link', { name: /open in table/i }));
+    await user.click(within(summaryCard).getByRole('button', { name: /open in table/i }));
 
     expect(screen.getByTestId('busy-hour-table-view-8')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Tuesday, Jun 30 · 8 AM – 9 AM · 5 appointments' })).toBeInTheDocument();
-    expect(screen.queryByRole('tab', { name: /daily/i })).not.toBeInTheDocument();
+    // Calendar header stays visible above the busy-hour table
+    expect(screen.getByRole('button', { name: /^today$/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /previous/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /next/i })).toBeInTheDocument();
+    expect(screen.getByText('June 30, 2026')).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /monthly/i })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /daily/i })).toBeInTheDocument();
     expect(screen.getByText('Patient 1')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /back to day/i }));
@@ -320,6 +326,24 @@ describe('Appointment calendar view', () => {
     expect(await screen.findByTestId('hour-summary-card-8')).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /daily/i })).toBeInTheDocument();
     expect(screen.getByText('June 30, 2026')).toBeInTheDocument();
+
+    // Navigating dates in the calendar header while the table is open resets back to the new day's timeline
+    await user.click(within(screen.getByTestId('hour-summary-card-8')).getByRole('button', { name: /open in table/i }));
+    expect(screen.getByTestId('busy-hour-table-view-8')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /next/i }));
+
+    expect(screen.queryByTestId('busy-hour-table-view-8')).not.toBeInTheDocument();
+    expect(screen.getByText('July 1, 2026')).toBeInTheDocument();
+    expect(await screen.findByTestId('hour-summary-card-8')).toBeInTheDocument();
+
+    // Switching to Monthly view while the table is open exits cleanly to the monthly grid
+    await user.click(within(screen.getByTestId('hour-summary-card-8')).getByRole('button', { name: /open in table/i }));
+    expect(screen.getByTestId('busy-hour-table-view-8')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('tab', { name: /monthly/i }));
+    expect(screen.queryByTestId('busy-hour-table-view-8')).not.toBeInTheDocument();
+    expect(screen.getByText('July 2026')).toBeInTheDocument();
   });
 
   it('renders the services legend when services are present', () => {

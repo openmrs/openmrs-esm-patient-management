@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { Link, Tag } from '@carbon/react';
+import { Button, Tag } from '@carbon/react';
 import { ArrowRight } from '@carbon/react/icons';
 import { navigate } from '@openmrs/esm-framework';
 import { useTranslation } from 'react-i18next';
@@ -15,7 +15,7 @@ interface DailyHourSummaryCardProps {
   isoDate: string;
   serviceColorMap?: Map<string, string>;
   onOpenInTable?: (hour: number, appointments: Array<Appointment>) => void;
-  openInTableRef?: React.Ref<HTMLAnchorElement>;
+  openInTableRef?: React.Ref<HTMLButtonElement>;
 }
 
 const DailyHourSummaryCard: React.FC<DailyHourSummaryCardProps> = ({
@@ -35,25 +35,11 @@ const DailyHourSummaryCard: React.FC<DailyHourSummaryCardProps> = ({
     [appointments, fallbackServiceName, serviceColorMap],
   );
 
-  const tableHref = `${spaHomePage}/appointments/${isoDate}`;
-
-  const handleOpenInTable = (event: React.MouseEvent<HTMLAnchorElement>) => {
-    if (
-      event.defaultPrevented ||
-      event.button !== 0 ||
-      event.metaKey ||
-      event.altKey ||
-      event.ctrlKey ||
-      event.shiftKey
-    ) {
-      return;
-    }
-
-    event.preventDefault();
+  const handleOpenInTable = () => {
     if (onOpenInTable) {
       onOpenInTable(hour, appointments);
     } else {
-      navigate({ to: tableHref });
+      navigate({ to: `${spaHomePage}/appointments/${isoDate}` });
     }
   };
 
@@ -66,15 +52,15 @@ const DailyHourSummaryCard: React.FC<DailyHourSummaryCardProps> = ({
             defaultValue_one: '{{count}} appointment',
           })}
         </div>
-        <Link
+        <Button
           ref={openInTableRef}
-          href={tableHref}
+          kind="ghost"
           size="sm"
           renderIcon={ArrowRight}
-          className={styles.openInTableLink}
+          className={styles.openInTableButton}
           onClick={handleOpenInTable}>
           {t('openInTable', 'Open in table')}
-        </Link>
+        </Button>
       </div>
       <p className={styles.summaryNote}>
         {t(

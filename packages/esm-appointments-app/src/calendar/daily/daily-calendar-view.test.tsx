@@ -1,6 +1,6 @@
 import React from 'react';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import dayjs from 'dayjs';
 import { useSWRConfig } from 'swr';
@@ -10,6 +10,12 @@ import { spaHomePage } from '../../constants';
 import { type Appointment, AppointmentStatus, AppointmentKind } from '../../types';
 import DailyCalendarView from './daily-calendar-view.component';
 import DailyHourSummaryCard from './daily-hour-summary-card.component';
+
+// The framework's test mock has no getDefaultCalendar; leaving it unset falls back to the Gregorian calendar
+vi.mock('@openmrs/esm-framework', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  getDefaultCalendar: vi.fn(),
+}));
 
 const mockOpenmrsFetch = vi.mocked(openmrsFetch);
 const mockNavigate = vi.mocked(navigate);
@@ -227,7 +233,7 @@ describe('DailyCalendarView', () => {
         '5 overlap at once — over the legible limit. Narrow it down or open the full list.',
       ),
     ).toBeInTheDocument();
-    expect(within(summaryCard).getByRole('link', { name: /open in table/i })).toBeInTheDocument();
+    expect(within(summaryCard).getByRole('button', { name: /open in table/i })).toBeInTheDocument();
 
     expect(within(summaryCard).getByTestId('summary-service-chip-svc-general-med')).toHaveTextContent(
       'General Medicine 2',
@@ -372,7 +378,7 @@ describe('DailyCalendarView', () => {
     expect(nineSummary.compareDocumentPosition(tenSummary) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('falls back to route navigation when DailyHourSummaryCard has no onOpenInTable handler and delegates when provided', async () => {
+  it('renders Open in table as a button without a link href and falls back to route navigation only when no handler is provided', async () => {
     const user = userEvent.setup();
     const busyHourAppointments = [1, 2, 3, 4, 5].map((index) =>
       mockAppointment({
@@ -387,10 +393,11 @@ describe('DailyCalendarView', () => {
       <DailyHourSummaryCard hour={9} appointments={busyHourAppointments} peakOverlapCount={5} isoDate="2026-06-09" />,
     );
 
-    const standaloneLink = screen.getByRole('link', { name: /open in table/i });
-    expect(standaloneLink).toHaveAttribute('href', `${spaHomePage}/appointments/2026-06-09`);
+    expect(screen.queryByRole('link', { name: /open in table/i })).not.toBeInTheDocument();
+    const standaloneButton = screen.getByRole('button', { name: /open in table/i });
+    expect(standaloneButton).not.toHaveAttribute('href');
 
-    await user.click(standaloneLink);
+    await user.click(standaloneButton);
     expect(mockNavigate).toHaveBeenCalledWith({ to: `${spaHomePage}/appointments/2026-06-09` });
     unmount();
 
@@ -398,39 +405,9 @@ describe('DailyCalendarView', () => {
     const onOpenInTable = vi.fn();
     renderWithSwr(<DailyCalendarView {...defaultProps} onOpenInTable={onOpenInTable} />);
 
-    const link = await screen.findByRole('link', { name: /open in table/i });
-    await user.click(link);
-    expect(onOpenInTable).toHaveBeenCalledTimes(1);
-    expect(onOpenInTable).toHaveBeenCalledWith(9, busyHourAppointments);
-  });
-
-  it('does not intercept modified or non-primary clicks on Open in table link', async () => {
-    const busyHourAppointments = [1, 2, 3, 4, 5].map((index) =>
-      mockAppointment({
-        uuid: `mod-${index}`,
-        patient: { identifier: `M-${index}`, name: `Mod Patient ${index}`, uuid: `pat-m-${index}` },
-        startDateTime: new Date('2026-06-09T09:00:00').getTime(),
-        endDateTime: new Date('2026-06-09T09:30:00').getTime(),
-      }),
-    );
-
-    mockOpenmrsFetch.mockResolvedValue({ data: busyHourAppointments } as FetchResponse);
-
-    const onOpenInTable = vi.fn();
-    renderWithSwr(<DailyCalendarView {...defaultProps} onOpenInTable={onOpenInTable} />);
-
-    const link = await screen.findByRole('link', { name: /open in table/i });
-
-    expect(fireEvent.click(link, { ctrlKey: true })).toBe(true);
-    expect(fireEvent.click(link, { metaKey: true })).toBe(true);
-    expect(fireEvent.click(link, { shiftKey: true })).toBe(true);
-    expect(fireEvent.click(link, { altKey: true })).toBe(true);
-    expect(fireEvent.click(link, { button: 1 })).toBe(true);
-    expect(mockNavigate).not.toHaveBeenCalled();
-    expect(onOpenInTable).not.toHaveBeenCalled();
-
-    // Unmodified primary left-click still calls preventDefault and handles navigation
-    expect(fireEvent.click(link, { button: 0 })).toBe(false);
+    const button = await screen.findByRole('button', { name: /open in table/i });
+    expect(button).not.toHaveAttribute('href');
+    await user.click(button);
     expect(onOpenInTable).toHaveBeenCalledTimes(1);
     expect(onOpenInTable).toHaveBeenCalledWith(9, busyHourAppointments);
   });
@@ -496,7 +473,7 @@ describe('DailyCalendarView', () => {
     renderWithSwr(<DailyCalendarView {...defaultProps} serviceColorMap={serviceColorMap} />);
 
     const nineSummary = await screen.findByTestId('hour-summary-card-9');
-    await user.click(within(nineSummary).getByRole('link', { name: /open in table/i }));
+    await user.click(within(nineSummary).getByRole('button', { name: /open in table/i }));
 
     expect(mockNavigate).not.toHaveBeenCalled();
     expect(screen.getByRole('heading', { name: 'Tuesday, Jun 9 · 9 AM – 10 AM · 6 appointments' })).toBeInTheDocument();
@@ -538,7 +515,7 @@ describe('DailyCalendarView', () => {
     expect(screen.getByText('Ten Other')).toBeInTheDocument();
   });
 
-  it('restores both window scrollY and scrollable container scrollTop when returning via Back to day', async () => {
+  it('scrolls the Open in table button back to its previous viewport position on window scroll when returning via Back to day', async () => {
     const user = userEvent.setup();
     const busyHourAppointments = [1, 2, 3, 4, 5].map((index) =>
       mockAppointment({
@@ -562,38 +539,155 @@ describe('DailyCalendarView', () => {
         currentScrollY = y;
       }
     });
+    const rectSpy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      if (this.tagName === 'BUTTON' && /open in table/i.test(this.textContent ?? '')) {
+        const top = 640 - currentScrollY;
+        return {
+          top,
+          bottom: top + 32,
+          left: 0,
+          right: 120,
+          width: 120,
+          height: 32,
+          x: 0,
+          y: top,
+          toJSON: () => ({}),
+        } as DOMRect;
+      }
+      return { top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+    });
 
     try {
-      const { container } = renderWithSwr(
-        <div data-testid="scroll-wrapper" style={{ height: '300px', overflowY: 'auto' }}>
-          <DailyCalendarView {...defaultProps} />
-        </div>,
-      );
-
-      const scrollWrapper = within(container).getByTestId('scroll-wrapper');
-      scrollWrapper.scrollTop = 185;
+      renderWithSwr(<DailyCalendarView {...defaultProps} />);
 
       const summaryCard = await screen.findByTestId('hour-summary-card-9');
-      await user.click(within(summaryCard).getByRole('link', { name: /open in table/i }));
+      const openButton = within(summaryCard).getByRole('button', { name: /open in table/i });
+      // Button starts at viewport top = 640 - 420 = 220px
+      expect(openButton.getBoundingClientRect().top).toBe(220);
 
+      await user.click(openButton);
       expect(await screen.findByTestId('busy-hour-table-view-9')).toBeInTheDocument();
 
-      // Simulate scrolling while viewing the table
+      // Simulate scroll resetting while viewing the table
       currentScrollY = 0;
-      scrollWrapper.scrollTop = 0;
 
       await user.click(screen.getByRole('button', { name: /back to day/i }));
 
-      await screen.findByTestId('hour-summary-card-9');
+      const restoredSummaryCard = await screen.findByTestId('hour-summary-card-9');
+      const restoredButton = within(restoredSummaryCard).getByRole('button', { name: /open in table/i });
       expect(scrollToSpy).toHaveBeenCalledWith(0, 420);
-      expect(scrollWrapper.scrollTop).toBe(185);
+      expect(restoredButton.getBoundingClientRect().top).toBe(220);
     } finally {
+      rectSpy.mockRestore();
       scrollToSpy.mockRestore();
       if (originalScrollYDescriptor) {
         Object.defineProperty(window, 'scrollY', originalScrollYDescriptor);
       } else {
         delete (window as unknown as { scrollY?: number }).scrollY;
       }
+    }
+  });
+
+  it('restores the Open in table button to the same visual spot in a scrollable container even if earlier hours shift', async () => {
+    const user = userEvent.setup();
+    const initialEightAm = [
+      mockAppointment({
+        uuid: '8am-1',
+        patient: { identifier: '8-1', name: 'Eight One', uuid: 'pat-8-1' },
+        startDateTime: new Date('2026-06-09T08:00:00').getTime(),
+        endDateTime: new Date('2026-06-09T08:30:00').getTime(),
+      }),
+    ];
+    const extraEightAm = [2, 3, 4].map((index) =>
+      mockAppointment({
+        uuid: `8am-${index}`,
+        patient: { identifier: `8-${index}`, name: `Eight ${index}`, uuid: `pat-8-${index}` },
+        startDateTime: new Date('2026-06-09T08:10:00').getTime(),
+        endDateTime: new Date('2026-06-09T08:40:00').getTime(),
+      }),
+    );
+    const nineAmBusy = [1, 2, 3, 4, 5].map((index) =>
+      mockAppointment({
+        uuid: `9am-scroll-${index}`,
+        patient: { identifier: `9S-${index}`, name: `Nine Scroll ${index}`, uuid: `pat-9s-${index}` },
+        startDateTime: new Date('2026-06-09T09:00:00').getTime(),
+        endDateTime: new Date('2026-06-09T09:30:00').getTime(),
+      }),
+    );
+
+    let triggerMutate: (() => Promise<unknown>) | undefined;
+    const MutateProbe: React.FC = () => {
+      const { mutate } = useSWRConfig();
+      triggerMutate = () => mutate(() => true);
+      return null;
+    };
+
+    mockOpenmrsFetch.mockResolvedValue({ data: [...initialEightAm, ...nineAmBusy] } as FetchResponse);
+
+    const { container } = renderWithSwr(
+      <div data-testid="scroll-wrapper" style={{ height: '300px', overflowY: 'auto' }}>
+        <MutateProbe />
+        <DailyCalendarView {...defaultProps} />
+      </div>,
+    );
+
+    const scrollWrapper = within(container).getByTestId('scroll-wrapper');
+    Object.defineProperty(scrollWrapper, 'clientHeight', { configurable: true, value: 300 });
+    Object.defineProperty(scrollWrapper, 'scrollHeight', { configurable: true, value: 1000 });
+    scrollWrapper.scrollTop = 185;
+
+    const rectSpy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      if (this.tagName === 'BUTTON' && /open in table/i.test(this.textContent ?? '')) {
+        // Each 8 AM card shifts the 9 AM summary card down by 40px
+        const eightAmCardCount = scrollWrapper.textContent?.includes('Eight 2') ? 4 : 1;
+        const docTop = 400 + (eightAmCardCount - 1) * 40;
+        const top = docTop - scrollWrapper.scrollTop;
+        return {
+          top,
+          bottom: top + 32,
+          left: 0,
+          right: 120,
+          width: 120,
+          height: 32,
+          x: 0,
+          y: top,
+          toJSON: () => ({}),
+        } as DOMRect;
+      }
+      return { top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+    });
+
+    try {
+      const summaryCard = await screen.findByTestId('hour-summary-card-9');
+      const openButton = within(summaryCard).getByRole('button', { name: /open in table/i });
+      // Button starts at viewport top = 400 - 185 = 215px
+      expect(openButton.getBoundingClientRect().top).toBe(215);
+
+      await user.click(openButton);
+      expect(await screen.findByTestId('busy-hour-table-view-9')).toBeInTheDocument();
+
+      // While table is open, scroll resets and 3 new appointments are added to 8 AM (+120px shift)
+      scrollWrapper.scrollTop = 0;
+      mockOpenmrsFetch.mockResolvedValue({
+        data: [...initialEightAm, ...extraEightAm, ...nineAmBusy],
+      } as FetchResponse);
+      await act(async () => {
+        await triggerMutate?.();
+      });
+
+      await user.click(screen.getByRole('button', { name: /back to day/i }));
+
+      const restoredSummaryCard = await screen.findByTestId('hour-summary-card-9');
+      const restoredButton = within(restoredSummaryCard).getByRole('button', { name: /open in table/i });
+      // scrollTop adjusts to 305 (not stale 185) so the button lands back at 215px on screen
+      expect(scrollWrapper.scrollTop).toBe(305);
+      expect(restoredButton.getBoundingClientRect().top).toBe(215);
+    } finally {
+      rectSpy.mockRestore();
     }
   });
 
@@ -613,7 +707,7 @@ describe('DailyCalendarView', () => {
     const { rerender } = renderWithSwr(<DailyCalendarView {...defaultProps} />);
 
     const summaryCard = await screen.findByTestId('hour-summary-card-9');
-    await user.click(within(summaryCard).getByRole('link', { name: /open in table/i }));
+    await user.click(within(summaryCard).getByRole('button', { name: /open in table/i }));
     expect(screen.getByTestId('busy-hour-table-view-9')).toBeInTheDocument();
 
     mockOpenmrsFetch.mockResolvedValue({ data: [] } as FetchResponse);
@@ -659,7 +753,7 @@ describe('DailyCalendarView', () => {
     );
 
     const summaryCard = await screen.findByTestId('hour-summary-card-9');
-    await user.click(within(summaryCard).getByRole('link', { name: /open in table/i }));
+    await user.click(within(summaryCard).getByRole('button', { name: /open in table/i }));
 
     expect(screen.getByRole('heading', { name: 'Tuesday, Jun 9 · 9 AM – 10 AM · 5 appointments' })).toBeInTheDocument();
     expect(screen.queryByText('Newly Saved Patient')).not.toBeInTheDocument();
@@ -675,7 +769,7 @@ describe('DailyCalendarView', () => {
     expect(screen.getByText('Newly Saved Patient')).toBeInTheDocument();
   });
 
-  it('moves focus to Back to day on entry and restores focus to the originating Open in table link on return', async () => {
+  it('moves focus to Back to day on entry and restores focus to the originating Open in table button on return', async () => {
     const user = userEvent.setup();
     const nineAmAppointments = [1, 2, 3, 4, 5].map((index) =>
       mockAppointment({
@@ -699,9 +793,9 @@ describe('DailyCalendarView', () => {
     renderWithSwr(<DailyCalendarView {...defaultProps} />);
 
     const tenSummary = await screen.findByTestId('hour-summary-card-10');
-    const tenOpenLink = within(tenSummary).getByRole('link', { name: /open in table/i });
+    const tenOpenButton = within(tenSummary).getByRole('button', { name: /open in table/i });
 
-    await user.click(tenOpenLink);
+    await user.click(tenOpenButton);
 
     const backToDayButton = await screen.findByRole('button', { name: /back to day/i });
     expect(backToDayButton).toHaveFocus();
@@ -709,7 +803,7 @@ describe('DailyCalendarView', () => {
     await user.click(backToDayButton);
 
     const restoredTenSummary = await screen.findByTestId('hour-summary-card-10');
-    expect(within(restoredTenSummary).getByRole('link', { name: /open in table/i })).toHaveFocus();
+    expect(within(restoredTenSummary).getByRole('button', { name: /open in table/i })).toHaveFocus();
   });
 
   it('gracefully focuses the day view container if the originating summary card is gone upon Back to day', async () => {
@@ -740,7 +834,7 @@ describe('DailyCalendarView', () => {
     );
 
     const summaryCard = await screen.findByTestId('hour-summary-card-9');
-    await user.click(within(summaryCard).getByRole('link', { name: /open in table/i }));
+    await user.click(within(summaryCard).getByRole('button', { name: /open in table/i }));
 
     const backToDayButton = await screen.findByRole('button', { name: /back to day/i });
     expect(backToDayButton).toHaveFocus();

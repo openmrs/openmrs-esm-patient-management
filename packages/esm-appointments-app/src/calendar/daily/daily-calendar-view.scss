@@ -120,10 +120,7 @@
   color: colors.$gray-100;
 }
 
-.summaryHeader .openInTableLink {
-  display: inline-flex;
-  align-items: center;
-  width: auto;
+.summaryHeader .openInTableButton {
   flex-shrink: 0;
   font-weight: 600;
   white-space: nowrap;
@@ -219,13 +216,6 @@
 .busyHourTableWrapper {
   width: 100%;
   overflow-x: auto;
-
-  // Guard against esm-home-app's `.dashboardContainer a { width: 100% }` rule
-  a.patientLink {
-    display: inline;
-    width: auto;
-    text-decoration: none;
-  }
 }
 
 .serviceCell {

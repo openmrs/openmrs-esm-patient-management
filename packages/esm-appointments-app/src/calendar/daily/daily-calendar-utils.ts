@@ -1,4 +1,4 @@
-import { formatTime, parseDate } from '@openmrs/esm-framework';
+import { getLocale, parseDate } from '@openmrs/esm-framework';
 import { type Appointment } from '../../types';
 import { CALENDAR_HOURS } from '../utils/calendar-colors';
 
@@ -197,21 +197,23 @@ export function sortAppointmentsByTime(
 }
 
 /**
- * Formats an appointment's start-to-end time range using the framework's localized time formatter.
+ * Formats an appointment's start-to-end time range using numeric hour formatting (e.g., "1:00 PM – 1:30 PM")
+ * to match the day view timeline without leading zeros on hours.
  */
-export function formatAppointmentTimeRange(appointment: Appointment): string {
+export function formatAppointmentTimeRange(appointment: Appointment, locale: string = getLocale() || 'en'): string {
   const startDate = toValidDate(appointment.startDateTime);
   if (!startDate) {
     return '--';
   }
 
-  const formattedStart = formatTime(startDate);
+  const formatter = new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit' });
+  const formattedStart = formatter.format(startDate);
   const endDate = toValidDate(appointment.endDateTime);
   if (!endDate || endDate.getTime() <= startDate.getTime()) {
     return formattedStart;
   }
 
-  return `${formattedStart} – ${formatTime(endDate)}`;
+  return `${formattedStart} – ${formatter.format(endDate)}`;
 }
 
 /**

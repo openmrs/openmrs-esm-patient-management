@@ -1,14 +1,16 @@
 import React from 'react';
-import { vi, describe, it, expect, beforeEach } from 'vitest';
+import { vi, describe, it, expect } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import dayjs from 'dayjs';
-import { formatTime, getDefaultsFromConfigSchema, useConfig } from '@openmrs/esm-framework';
-import { type ConfigObject, configSchema } from '../../config-schema';
 import { type Appointment, AppointmentKind, AppointmentStatus } from '../../types';
 import DailyBusyHourTable from './daily-busy-hour-table.component';
 
-const mockUseConfig = vi.mocked(useConfig<ConfigObject>);
+// The framework's test mock has no getDefaultCalendar; leaving it unset falls back to the Gregorian calendar
+vi.mock('@openmrs/esm-framework', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  getDefaultCalendar: vi.fn(),
+}));
 
 const BASE_SERVICE: Appointment['service'] = {
   appointmentServiceId: 1,
@@ -51,13 +53,6 @@ function makeAppointment(overrides: Partial<Appointment> = {}): Appointment {
 }
 
 describe('DailyBusyHourTable', () => {
-  beforeEach(() => {
-    mockUseConfig.mockReturnValue({
-      ...getDefaultsFromConfigSchema(configSchema),
-      customPatientChartUrl: '/openmrs/spa/patient/${patientUuid}/chart',
-    } as ConfigObject);
-  });
-
   it('renders the Back to day button, formatted header summary, and singular/plural counts', async () => {
     const user = userEvent.setup();
     const onBackToDay = vi.fn();
@@ -99,7 +94,7 @@ describe('DailyBusyHourTable', () => {
     ).toBeInTheDocument();
   });
 
-  it('renders all 5 columns with patient links, formatted times, filtered providers, colored service swatches, and status tags', () => {
+  it('renders all 5 columns with patient names, times without leading zero, filtered providers, colored service swatches, and status tags', () => {
     const serviceColorMap = new Map([
       ['svc-general-med', '#73A947'],
       ['svc-hiv', '#1990DC'],
@@ -177,11 +172,10 @@ describe('DailyBusyHourTable', () => {
     expect(rows).toHaveLength(6);
 
     const row1 = rows[1];
-    const patientLink = within(row1).getByRole('link', { name: 'Alice One' });
-    expect(patientLink).toHaveAttribute('href', '/openmrs/spa/patient/pat-1/chart');
-    expect(row1).toHaveTextContent(
-      `${formatTime(new Date('2026-06-30T08:05:00'))} – ${formatTime(new Date('2026-06-30T08:25:00'))}`,
-    );
+    const row1Cells = within(row1).getAllByRole('cell');
+    expect(row1Cells[0]).toHaveTextContent('Alice One');
+    expect(within(row1).queryByRole('link')).not.toBeInTheDocument();
+    expect(row1Cells[1]).toHaveTextContent('8:05 AM – 8:25 AM');
     expect(row1).toHaveTextContent('Dr. Active');
     expect(row1).not.toHaveTextContent('Dr. Cancelled');
     expect(row1).toHaveTextContent('General Medicine');
@@ -193,7 +187,7 @@ describe('DailyBusyHourTable', () => {
     const row2 = rows[2];
     const row2Cells = within(row2).getAllByRole('cell');
     expect(row2Cells[0]).toHaveTextContent('--');
-    expect(row2Cells[1]).toHaveTextContent(formatTime(new Date('2026-06-30T08:15:00')));
+    expect(row2Cells[1]).toHaveTextContent('8:15 AM');
     expect(row2Cells[2]).toHaveTextContent('--');
     expect(row2).not.toHaveTextContent('Dr. Removed');
     expect(within(row2).getByTestId('busy-hour-service-swatch-appt-2')).toHaveStyle({ backgroundColor: '#925FA2' });
@@ -204,6 +198,28 @@ describe('DailyBusyHourTable', () => {
     expect(within(rows[3]).getByTestId('busy-hour-status-tag-appt-3')).toHaveClass('cds--tag--green');
     expect(within(rows[4]).getByTestId('busy-hour-status-tag-appt-4')).toHaveClass('cds--tag--warm-gray');
     expect(within(rows[5]).getByTestId('busy-hour-status-tag-appt-5')).toHaveClass('cds--tag--blue');
+  });
+
+  it('formats afternoon appointment times without leading zeros to match the day view', () => {
+    const afternoonAppointment = makeAppointment({
+      uuid: 'appt-pm',
+      startDateTime: new Date('2026-06-30T13:00:00').getTime(),
+      endDateTime: new Date('2026-06-30T13:30:00').getTime(),
+    });
+
+    render(
+      <DailyBusyHourTable
+        calendarSelectedDate={dayjs('2026-06-30')}
+        hour={13}
+        appointments={[afternoonAppointment]}
+        onBackToDay={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole('heading', { name: 'Tuesday, Jun 30 · 1 PM – 2 PM · 1 appointment' })).toBeInTheDocument();
+    const dataRow = screen.getAllByRole('row')[1];
+    expect(within(dataRow).getAllByRole('cell')[1]).toHaveTextContent('1:00 PM – 1:30 PM');
+    expect(dataRow).not.toHaveTextContent('01:00 PM');
   });
 
   it('defaults to ascending chronological order and toggles Time sorting between descending and ascending', async () => {

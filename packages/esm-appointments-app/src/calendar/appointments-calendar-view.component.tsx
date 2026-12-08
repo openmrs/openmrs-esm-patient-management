@@ -21,7 +21,6 @@ const AppointmentsCalendarView: React.FC = () => {
   const { t } = useTranslation();
   const selectedDate = useSelectedDate();
   const [viewMode, setViewMode] = useState<CalendarViewMode>('monthly');
-  const [isBusyHourOpen, setIsBusyHourOpen] = useState(false);
   const [calendarSelectedDate, setCalendarSelectedDate] = useState<Dayjs>(dayjs(selectedDate));
   const { calendarEvents, isLoading, error } = useAppointmentsCalendar(calendarSelectedDate.toISOString(), viewMode);
   const { serviceTypes } = useAppointmentServices();
@@ -49,9 +48,6 @@ const AppointmentsCalendarView: React.FC = () => {
 
   const handleViewModeChange = useCallback((mode: CalendarViewMode) => {
     setViewMode(mode);
-    if (mode !== 'daily') {
-      setIsBusyHourOpen(false);
-    }
   }, []);
 
   const handleSelectDate = useCallback((isoDate: string) => {
@@ -94,18 +90,16 @@ const AppointmentsCalendarView: React.FC = () => {
     <div data-testid="appointments-calendar" className={styles.backgroundColor}>
       <AppointmentsHeader title={t('calendar', 'Calendar')} isCalendarView />
       <div className={styles.calendarContent}>
-        {!(viewMode === 'daily' && isBusyHourOpen) && (
-          <CalendarHeader
-            viewMode={viewMode}
-            calendarSelectedDate={calendarSelectedDate}
-            appointmentsCount={appointmentsCount}
-            onViewModeChange={handleViewModeChange}
-            onToday={handleToday}
-            onPrev={handlePrev}
-            onNext={handleNext}
-            onBack={handleBack}
-          />
-        )}
+        <CalendarHeader
+          viewMode={viewMode}
+          calendarSelectedDate={calendarSelectedDate}
+          appointmentsCount={appointmentsCount}
+          onViewModeChange={handleViewModeChange}
+          onToday={handleToday}
+          onPrev={handlePrev}
+          onNext={handleNext}
+          onBack={handleBack}
+        />
         {viewMode === 'monthly' && (
           <MonthlyCalendarView
             events={calendarEvents}
@@ -115,11 +109,7 @@ const AppointmentsCalendarView: React.FC = () => {
           />
         )}
         {viewMode === 'daily' && (
-          <DailyCalendarView
-            calendarSelectedDate={calendarSelectedDate}
-            serviceColorMap={serviceColorMap}
-            onBusyHourViewChange={setIsBusyHourOpen}
-          />
+          <DailyCalendarView calendarSelectedDate={calendarSelectedDate} serviceColorMap={serviceColorMap} />
         )}
       </div>
       <ServicesLegend services={legendServices} serviceColorMap={serviceColorMap} />
