@@ -1016,8 +1016,7 @@ describe('Registering a new patient', () => {
       expect(mockShowModal).not.toHaveBeenCalled();
     });
 
-    it('does not open when a person attribute field is focused and left without a value', async () => {
-      const user = userEvent.setup();
+    const renderWithNicknameAttribute = () => {
       mockUseConfig.mockReturnValue({
         ...getDefaultsFromConfigSchema(esmPatientRegistrationSchema),
         ...mockOpenmrsConfig,
@@ -1045,8 +1044,27 @@ describe('Registering a new patient', () => {
         mockResourcesContextValue,
       );
       act(() => personAttributeTypeGate.release());
+    };
+
+    it('does not open when a person attribute field is focused and left without a value', async () => {
+      const user = userEvent.setup();
+      renderWithNicknameAttribute();
 
       await user.click(await screen.findByRole('textbox', { name: /nickname/i }));
+      await user.tab();
+
+      const cancelNavigation = navigateAway();
+      expect(cancelNavigation).not.toHaveBeenCalled();
+      expect(mockShowModal).not.toHaveBeenCalled();
+    });
+
+    it('does not open when a person attribute field that started empty is filled in and cleared', async () => {
+      const user = userEvent.setup();
+      renderWithNicknameAttribute();
+
+      const nicknameInput = await screen.findByRole('textbox', { name: /nickname/i });
+      await user.type(nicknameInput, 'Bob');
+      await user.clear(nicknameInput);
       await user.tab();
 
       const cancelNavigation = navigateAway();
