@@ -1,19 +1,22 @@
 import React, { useEffect, useState, useMemo } from 'react';
+import { useFormContext } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { SkeletonText, InlineNotification } from '@carbon/react';
 import { useConfig } from '@openmrs/esm-framework';
-import { useOrderedAddressHierarchyLevels } from './address-hierarchy.resource';
-import { usePatientRegistrationContext } from '../../patient-registration-context';
 import { useResourcesContext } from '../../../resources-context';
+import { useFormHelpers } from '../../form-adapter';
 import { Input } from '../../input/basic-input/input/input.component';
+import { useOrderedAddressHierarchyLevels } from './address-hierarchy.resource';
 import AddressHierarchyLevels from './address-hierarchy-levels.component';
 import AddressSearchComponent from './address-search.component';
+import type { FormValues } from '../../patient-registration.types';
 import styles from '../field.scss';
 
 export const AddressComponent: React.FC = () => {
   const config = useConfig();
   const { t } = useTranslation();
-  const { setFieldValue } = usePatientRegistrationContext();
+  const { setFieldValue } = useFormHelpers();
+  const { trigger } = useFormContext<FormValues>();
   const { orderedFields, isLoadingFieldOrder, errorFetchingFieldOrder } = useOrderedAddressHierarchyLevels();
 
   const {
@@ -46,12 +49,14 @@ export const AddressComponent: React.FC = () => {
   const [selected, setSelected] = useState('');
 
   useEffect(() => {
-    if (addressTemplate?.elementDefaults) {
+    if (addressTemplate?.elementDefaults && Object.keys(addressTemplate.elementDefaults).length) {
+      // One validation for all the defaults.
       Object.entries(addressTemplate.elementDefaults).forEach(([name, defaultValue]) => {
-        setFieldValue(`address.${name}`, defaultValue);
+        setFieldValue(`address.${name}`, defaultValue, false);
       });
+      trigger();
     }
-  }, [addressTemplate, setFieldValue]);
+  }, [addressTemplate, setFieldValue, trigger]);
 
   const orderedAddressFields = useMemo(() => {
     if (isLoadingFieldOrder || errorFetchingFieldOrder) {

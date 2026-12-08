@@ -1,8 +1,10 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
-import { useFormikContext } from '../../form-adapter';
+import { useFormContext } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { Search } from '@carbon/react';
+import { useFormHelpers } from '../../form-adapter';
 import { useAddressHierarchy } from './address-hierarchy.resource';
+import type { FormValues } from '../../patient-registration.types';
 import styles from './address-search.scss';
 
 interface AddressSearchComponentProps {
@@ -31,7 +33,8 @@ const AddressSearchComponent: React.FC<AddressSearchComponentProps> = ({ address
     return [...options];
   }, [addresses, searchString]);
 
-  const { setFieldValue } = useFormikContext();
+  const { setFieldValue } = useFormHelpers();
+  const { trigger } = useFormContext<FormValues>();
 
   const handleInputChange = (e) => {
     setSearchString(e.target.value);
@@ -40,9 +43,11 @@ const AddressSearchComponent: React.FC<AddressSearchComponentProps> = ({ address
   const handleChange = (address) => {
     if (address) {
       const values = address.split(separator);
+      // One validation for all the levels of the address.
       addressLayout.map(({ name }, index) => {
-        setFieldValue(`address.${name}`, values?.[index] ?? '');
+        setFieldValue(`address.${name}`, values?.[index] ?? '', false);
       });
+      trigger();
       setSearchString('');
     }
   };
