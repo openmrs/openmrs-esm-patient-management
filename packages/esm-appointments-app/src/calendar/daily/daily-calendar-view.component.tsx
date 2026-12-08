@@ -338,7 +338,7 @@ const AppointmentBox: React.FC<{
           ...(color ? { '--service-color': color } : {}),
         } as React.CSSProperties
       }>
-      <Tooltip label={fullLabel} align="bottom" className={styles.cardTooltip}>
+      <Tooltip description={fullLabel} align="bottom" autoAlign className={styles.cardTooltip}>
         <div
           role="group"
           tabIndex={0}
