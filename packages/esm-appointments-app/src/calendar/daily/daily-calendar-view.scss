@@ -118,7 +118,7 @@
   z-index: 1;
 
   &:focus-visible {
-    outline: 2px solid colors.$focus;
+    outline: 2px solid colors.$blue-60;
     outline-offset: -2px;
     overflow: visible;
     z-index: 10;
