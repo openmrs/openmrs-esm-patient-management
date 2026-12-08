@@ -106,7 +106,7 @@ export function useBedsGroupedByLocation(locationUuid?: string, locationName?: s
           let scopedLocation = taggedLocation;
           if (!scopedLocation?.childLocations?.length) {
             try {
-              const locationResponse = await openmrsFetch<{ data: BedLocation }>(
+              const locationResponse = await openmrsFetch<BedLocation>(
                 `${restBaseUrl}/location/${locationUuid}?v=full`,
               );
               scopedLocation = locationResponse?.data ?? taggedLocation;
