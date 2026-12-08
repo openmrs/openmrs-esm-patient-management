@@ -92,14 +92,30 @@ export function useBedsGroupedByLocation(locationUuid?: string, locationName?: s
   const [result, setResult] = useState([]);
 
   useEffect(() => {
+    setIsLoading(true);
+    setIsValidating(true);
+  }, [locationUuid]);
+
+  useEffect(() => {
     let isSubscribed = true;
     if (!isLoadingAdmissionLocations && admissionLocations && isValidating) {
       const fetchData = async () => {
         let locations = admissionLocations;
         if (locationUuid) {
-          const scopedLocation =
-            admissionLocations.find((location) => location.uuid === locationUuid) ??
-            ({ uuid: locationUuid, display: locationName ?? locationUuid } as BedLocation);
+          const taggedLocation = admissionLocations.find((location) => location.uuid === locationUuid);
+          let scopedLocation = taggedLocation;
+          if (!scopedLocation?.childLocations?.length) {
+            try {
+              const locationResponse = await openmrsFetch<{ data: BedLocation }>(
+                `${restBaseUrl}/location/${locationUuid}?v=full`,
+              );
+              scopedLocation = locationResponse?.data ?? taggedLocation;
+            } catch {
+              scopedLocation = taggedLocation;
+            }
+          }
+          scopedLocation =
+            scopedLocation ?? ({ uuid: locationUuid, display: locationName ?? locationUuid } as BedLocation);
           locations = [scopedLocation, ...(scopedLocation.childLocations ?? [])];
         }
         const uniqueLocations = Array.from(new Map(locations.map((location) => [location.uuid, location])).values());

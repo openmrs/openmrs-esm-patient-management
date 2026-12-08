@@ -165,10 +165,12 @@ const BedAdministrationTable: React.FC<BedAdministrationTableProps> = ({ locatio
     }));
   }, [handleLaunchBedWorkspace, handleDeleteBed, responsiveSize, paginatedData, t]);
 
+  const showHeader = !locationUuid;
+
   if (isLoadingBedsGroupedByLocation && !bedsGroupedByLocation.length) {
     return (
       <>
-        <Header title={headerTitle} />
+        {showHeader && <Header title={headerTitle} />}
         <div className={styles.widgetCard}>
           <DataTableSkeleton role="progressbar" zebra />
         </div>
@@ -179,7 +181,7 @@ const BedAdministrationTable: React.FC<BedAdministrationTableProps> = ({ locatio
   if (errorFetchingBedsGroupedByLocation) {
     return (
       <>
-        <Header title={headerTitle} />
+        {showHeader && <Header title={headerTitle} />}
         <div className={styles.widgetCard}>
           <ErrorState error={errorFetchingBedsGroupedByLocation} headerTitle={headerTitle} />
         </div>
@@ -189,7 +191,7 @@ const BedAdministrationTable: React.FC<BedAdministrationTableProps> = ({ locatio
 
   return (
     <>
-      <Header title={headerTitle} />
+      {showHeader && <Header title={headerTitle} />}
       <div className={styles.widgetCard}>
         <CardHeader title={headerTitle}>
           <span className={styles.backgroundDataFetchingIndicator}>
