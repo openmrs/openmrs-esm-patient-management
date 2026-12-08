@@ -1329,6 +1329,34 @@ describe('Updating an existing patient record', () => {
     expect(mockShowModal).toHaveBeenCalledWith('cancel-patient-edit-modal', expect.anything(), expect.anything());
   });
 
+  it('does not open the unsaved-changes prompt for a patient without a middle name', async () => {
+    const { useInitialFormValues: actualUseInitialFormValues } = await vi.importActual<{
+      useInitialFormValues: typeof useInitialFormValues;
+    }>('./patient-registration-hooks');
+    mockUseInitialFormValues.mockImplementation(actualUseInitialFormValues);
+    mockUseConfig.mockReturnValue(getDefaultsFromConfigSchema(esmPatientRegistrationSchema));
+    const patientWithoutMiddleName = {
+      ...mockPatient,
+      name: [{ ...mockPatient.name[0], given: [mockPatient.name[0].given[0]] }],
+    };
+    mockUsePatient.mockReturnValue({
+      error: null,
+      isLoading: false,
+      patient: patientWithoutMiddleName,
+      patientUuid: mockPatient.id,
+    });
+
+    render(
+      <ResourcesContextProvider value={mockResourcesContextValue}>
+        <PatientRegistration savePatientForm={vi.fn()} />
+      </ResourcesContextProvider>,
+    );
+    await waitFor(() => expect(screen.getByLabelText(/first name/i)).toHaveValue(mockPatient.name[0].given[0]));
+
+    navigateAway();
+    expect(mockShowModal).not.toHaveBeenCalled();
+  });
+
   it('keeps a saved address value when the address template loads after the patient', async () => {
     const user = userEvent.setup();
     const [patientValues] = mockUseInitialFormValues(mockPatient, mockPatient.id);
