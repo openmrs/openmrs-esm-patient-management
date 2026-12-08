@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import classNames from 'classnames';
-import { Button, InlineLoading, InlineNotification } from '@carbon/react';
+import { Button, InlineLoading, InlineNotification, Tooltip } from '@carbon/react';
 import { type Dayjs } from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import { formatAMPM } from '../../helpers/functions';
@@ -318,43 +318,50 @@ const AppointmentBox: React.FC<{
   const leftPct = (col / totalCols) * 100;
   const widthPct = (1 / totalCols) * 100;
 
-  const patientName = appointment.patient?.name ?? '—';
+  const patientName = appointment.patient.name;
   const timeRange = getTimeRange(appointment);
   const providerName = getProviderName(appointment);
   const fullLabel = `${patientName}, ${timeRange}, ${providerName}`;
 
   return (
     <div
-      role="group"
-      tabIndex={0}
-      className={classNames(styles.card, isShort && styles.cardCompact)}
+      className={classNames(styles.card, color && styles.cardTinted)}
       data-testid={`appointment-card-${appointment.uuid}`}
       data-compact={isShort ? 'true' : 'false'}
-      aria-label={fullLabel}
-      title={fullLabel}
-      style={{
-        top: `${top}px`,
-        height: `${height}px`,
-        left: `calc(${leftPct}% + 2px)`,
-        width: `calc(${widthPct}% - 4px)`,
-        borderLeftColor: color,
-      }}>
-      {isShort ? (
-        <span className={styles.compactText}>
-          <span className={styles.cardName}>{patientName}</span>
-          {' · '}
-          <span className={styles.cardMeta}>{timeRange}</span>
-          {' · '}
-          <span className={styles.cardMeta}>{providerName}</span>
-        </span>
-      ) : (
-        <>
-          <div className={styles.cardName}>{patientName}</div>
-          <div className={styles.cardMeta}>
-            {timeRange} · {providerName}
-          </div>
-        </>
-      )}
+      style={
+        {
+          top: `${top}px`,
+          height: `${height}px`,
+          left: `calc(${leftPct}% + 2px)`,
+          width: `calc(${widthPct}% - 4px)`,
+          borderLeftColor: color,
+          ...(color ? { '--service-color': color } : {}),
+        } as React.CSSProperties
+      }>
+      <Tooltip label={fullLabel} align="bottom" className={styles.cardTooltip}>
+        <div
+          role="group"
+          tabIndex={0}
+          className={classNames(styles.cardContent, isShort && styles.cardCompact)}
+          aria-label={fullLabel}>
+          {isShort ? (
+            <span className={styles.compactText}>
+              <span className={styles.cardName}>{patientName}</span>
+              {' · '}
+              <span className={styles.cardMeta}>{timeRange}</span>
+              {' · '}
+              <span className={styles.cardMeta}>{providerName}</span>
+            </span>
+          ) : (
+            <>
+              <div className={styles.cardName}>{patientName}</div>
+              <div className={styles.cardMeta}>
+                {timeRange} · {providerName}
+              </div>
+            </>
+          )}
+        </div>
+      </Tooltip>
     </div>
   );
 };

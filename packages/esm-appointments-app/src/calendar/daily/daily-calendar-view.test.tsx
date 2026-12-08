@@ -111,6 +111,7 @@ describe('DailyCalendarView', () => {
       height: '90px',
       borderLeftColor: '#1990DC',
     });
+    expect(card.style.getPropertyValue('--service-color')).toBe('#1990DC');
     expect(card).toHaveAttribute('data-compact', 'false');
     expect(screen.getByText('John Wilson')).toBeInTheDocument();
     expect(screen.getByText('9:30 AM – 11:00 AM · Dr. James Cook')).toBeInTheDocument();
@@ -253,9 +254,9 @@ describe('DailyCalendarView', () => {
     );
     cards.forEach((c, idx) => {
       expect(c).toHaveStyle({ width: 'calc(12.5% - 4px)' });
-      expect(c).toHaveAttribute('tabIndex', '0');
-      expect(c).toHaveAttribute('title', `Patient ${idx + 1}, 10:00 AM – 11:00 AM, Dr. James Cook`);
-      expect(c).toHaveAttribute('aria-label', `Patient ${idx + 1}, 10:00 AM – 11:00 AM, Dr. James Cook`);
+      const group = screen.getByRole('group', { name: `Patient ${idx + 1}, 10:00 AM – 11:00 AM, Dr. James Cook` });
+      expect(group).toHaveAttribute('tabIndex', '0');
+      expect(screen.getByText(`Patient ${idx + 1}, 10:00 AM – 11:00 AM, Dr. James Cook`)).toBeInTheDocument();
     });
   });
 

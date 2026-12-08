@@ -107,36 +107,45 @@
 .card {
   position: absolute;
   box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-start;
-  padding: layout.$spacing-02 layout.$spacing-03;
   border-left: 3px solid;
   border-radius: 0 2px 2px 0;
   background: colors.$gray-10;
-  overflow: hidden;
   z-index: 1;
+
+  &:focus-within {
+    z-index: 10;
+  }
+}
+
+.cardTinted {
+  background: color-mix(in srgb, var(--service-color) 15%, colors.$white);
+}
+
+.cardTooltip {
+  display: block;
+  width: 100%;
+  height: 100%;
+
+  :global(.cds--tooltip-trigger__wrapper) {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+}
+
+.cardContent {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  width: 100%;
+  height: 100%;
+  padding: layout.$spacing-02 layout.$spacing-03;
+  overflow: hidden;
 
   &:focus-visible {
     outline: 2px solid colors.$blue-60;
     outline-offset: -2px;
-    overflow: visible;
-    z-index: 10;
-
-    &::after {
-      content: attr(title);
-      position: absolute;
-      left: 0;
-      top: 100%;
-      margin-top: 2px;
-      padding: layout.$spacing-02 layout.$spacing-03;
-      background: colors.$gray-100;
-      color: colors.$white;
-      border-radius: 2px;
-      white-space: nowrap;
-      @include type.type-style('label-01');
-      pointer-events: none;
-    }
   }
 }
 
