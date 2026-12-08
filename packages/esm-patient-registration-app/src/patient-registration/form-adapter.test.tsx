@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { get } from 'lodash-es';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
@@ -8,10 +9,12 @@ import {
   useController,
   useForm,
   useFormContext,
+  useFormState,
   type UseFormReturn,
+  useWatch,
 } from 'react-hook-form';
 import { describe, expect, it, vi } from 'vitest';
-import { Field, useField, useFormHelpers, useRevalidateOnChange } from './form-adapter';
+import { getMessage, useFieldHandlers, useFormHelpers, useRevalidateOnChange } from './form-adapter';
 import { createRegistrationResolver } from './registration-resolver';
 import { getValidationSchema } from './validation/patient-registration-validation';
 import type { RegistrationConfig } from '../config-schema';
@@ -82,21 +85,30 @@ function Revalidate() {
   return null;
 }
 
+/** Reads a field's value, error and touched state from React Hook Form. */
+function useFieldState(name: string) {
+  const path = name as FieldPath<FormValues>;
+  const value = useWatch<FormValues>({ name: path });
+  const { errors, touchedFields } = useFormState<FormValues>({ name: path });
+  return { value, error: getMessage(get(errors, name)), touched: !!get(touchedFields, name) };
+}
+
 function TextField({ name, type = 'text' }: { name: string; type?: string }) {
-  const [field, meta] = useField(name);
+  const { value, error, touched } = useFieldState(name);
+  const handlers = useFieldHandlers(name);
   return (
     <>
-      <input aria-label={name} type={type} {...field} value={field.value ?? ''} />
-      <span data-testid={`${name}-value`}>{JSON.stringify(field.value)}</span>
-      <span data-testid={`${name}-error`}>{meta.error ?? ''}</span>
-      <span data-testid={`${name}-touched`}>{String(meta.touched)}</span>
+      <input aria-label={name} type={type} name={name} {...handlers} value={(value as string) ?? ''} />
+      <span data-testid={`${name}-value`}>{JSON.stringify(value)}</span>
+      <span data-testid={`${name}-error`}>{error ?? ''}</span>
+      <span data-testid={`${name}-touched`}>{String(touched)}</span>
     </>
   );
 }
 
 function ErrorProbe({ name }: { name: string }) {
-  const [, meta] = useField(name);
-  return <span data-testid={`${name}-error`}>{meta.error ?? ''}</span>;
+  const { error } = useFieldState(name);
+  return <span data-testid={`${name}-error`}>{error ?? ''}</span>;
 }
 
 describe('form adapter', () => {
@@ -135,7 +147,7 @@ describe('form adapter', () => {
     expect(screen.getByTestId('deathCause-error')).toHaveTextContent('Cause of death is required');
   });
 
-  it('useField returns the value and updates it from an input event', async () => {
+  it('shows the value and updates it from an input event', async () => {
     const user = userEvent.setup();
     render(
       <TestForm>
@@ -151,7 +163,7 @@ describe('form adapter', () => {
     expect(form.getValues('givenName')).toBe('Jane');
   });
 
-  it('useField parses number inputs as Formik does', async () => {
+  it('parses number inputs as Formik does', async () => {
     const user = userEvent.setup();
     render(
       <TestForm>
@@ -166,7 +178,7 @@ describe('form adapter', () => {
     expect(form.getValues('yearsEstimated')).toBe('');
   });
 
-  it('useField marks the field touched on blur', async () => {
+  it('marks the field touched on blur', async () => {
     const user = userEvent.setup();
     render(
       <TestForm>
@@ -181,15 +193,15 @@ describe('form adapter', () => {
     expect(screen.getByTestId('givenName-touched')).toHaveTextContent('true');
   });
 
-  it("field.onBlur touches the blurred element's name, else its id, as Formik does", async () => {
+  it("onBlur touches the blurred element's name, else its id, as Formik does", async () => {
     const user = userEvent.setup();
     function Probe() {
-      const [field] = useField('givenName');
-      const [, familyMeta] = useField('familyName');
-      const [, givenMeta] = useField('givenName');
+      const handlers = useFieldHandlers('givenName');
+      const familyMeta = useFieldState('familyName');
+      const givenMeta = useFieldState('givenName');
       return (
         <>
-          <input aria-label="named" {...field} name="familyName" />
+          <input aria-label="named" {...handlers} name="familyName" />
           <span data-testid="given">{String(givenMeta.touched)}</span>
           <span data-testid="family">{String(familyMeta.touched)}</span>
         </>
@@ -207,16 +219,16 @@ describe('form adapter', () => {
     expect(screen.getByTestId('given')).toHaveTextContent('false');
   });
 
-  it('field.onBlur touches the blurred id when the element has no name, and its own field with no event', async () => {
+  it('onBlur touches the blurred id when the element has no name, and its own field with no event', async () => {
     const user = userEvent.setup();
     function Probe() {
-      const [field] = useField('givenName');
-      const [, givenMeta] = useField('givenName');
-      const [, familyMeta] = useField('familyName');
+      const handlers = useFieldHandlers('givenName');
+      const givenMeta = useFieldState('givenName');
+      const familyMeta = useFieldState('familyName');
       return (
         <>
-          <span aria-label="unnamed" id="familyName" tabIndex={0} onBlur={field.onBlur} />
-          <button onClick={() => field.onBlur()}>no event</button>
+          <span aria-label="unnamed" id="familyName" tabIndex={0} onBlur={handlers.onBlur} />
+          <button onClick={() => handlers.onBlur()}>no event</button>
           <span data-testid="given">{String(givenMeta.touched)}</span>
           <span data-testid="family">{String(familyMeta.touched)}</span>
         </>
@@ -253,7 +265,7 @@ describe('form adapter', () => {
     expect(screen.getByTestId('givenName-touched')).toHaveTextContent('true');
   });
 
-  it('meta.error shows the message for a nested path', async () => {
+  it('shows the message for a nested error path', async () => {
     const user = userEvent.setup();
     const rule: PatternRule = {
       path: `obs.${obsUuid}`,
@@ -355,37 +367,6 @@ describe('form adapter', () => {
     expect(counter.mock.calls.length).toBe(before);
   });
 
-  it('useField helpers do not validate when shouldValidate is false', async () => {
-    let fieldHelpers: ReturnType<typeof useField>[2];
-    function Helpers() {
-      [, , fieldHelpers] = useField('givenName');
-      return null;
-    }
-    const counter = vi.fn(createResolver());
-    render(
-      <TestForm resolver={counter}>
-        <Helpers />
-        <TextField name="givenName" />
-      </TestForm>,
-    );
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 50));
-    });
-    const before = counter.mock.calls.length;
-
-    act(() => {
-      fieldHelpers.setValue('', false);
-      fieldHelpers.setTouched(true, false);
-    });
-
-    await waitFor(() => expect(screen.getByTestId('givenName-touched')).toHaveTextContent('true'));
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 100));
-    });
-    expect(screen.getByTestId('givenName-error')).toBeEmptyDOMElement();
-    expect(counter.mock.calls.length).toBe(before);
-  });
-
   it('setFieldValue sets the value', async () => {
     let helpers: ReturnType<typeof useFormHelpers>;
     function Helpers() {
@@ -408,9 +389,9 @@ describe('form adapter', () => {
   it('returns the same functions on every render', async () => {
     const seen: Array<unknown> = [];
     function Probe() {
-      const [field, , helpers] = useField('givenName');
+      const { onChange, onBlur } = useFieldHandlers('givenName');
       const { setFieldValue, setFieldTouched } = useFormHelpers();
-      seen.push([field.onChange, field.onBlur, helpers.setValue, helpers.setTouched, setFieldValue, setFieldTouched]);
+      seen.push([onChange, onBlur, setFieldValue, setFieldTouched]);
       return null;
     }
     render(
@@ -426,42 +407,6 @@ describe('form adapter', () => {
     for (const functions of seen) {
       (functions as Array<unknown>).forEach((fn, index) => expect(fn).toBe(first[index]));
     }
-  });
-
-  it('Field passes field, form and meta to its children', async () => {
-    const user = userEvent.setup();
-    const rule: PatternRule = {
-      path: `obs.${obsUuid}`,
-      pattern: '^\\d+$',
-      message: 'Digits only',
-      onInvalidPattern: 'pass',
-    };
-    const children = vi.fn(({ field }) => <input aria-label="obs" {...field} value={field.value ?? ''} />);
-    render(
-      <TestForm resolver={createResolver([rule])}>
-        <Field name={`obs.${obsUuid}`}>{children}</Field>
-      </TestForm>,
-    );
-
-    await user.type(screen.getByLabelText('obs'), 'x');
-    await user.tab();
-
-    await waitFor(() => expect(children.mock.lastCall[0].meta.error).toBe('Digits only'));
-    const { field, form: formProps, meta } = children.mock.lastCall[0];
-    expect(field).toEqual({
-      name: `obs.${obsUuid}`,
-      value: 'x',
-      onChange: expect.any(Function),
-      onBlur: expect.any(Function),
-    });
-    expect(meta).toEqual({ value: 'x', error: 'Digits only', touched: true, initialValue: undefined });
-    // As in Formik, errors and touched are nested objects, not keyed by the dotted path.
-    expect(formProps.errors.obs[obsUuid]).toBe('Digits only');
-    expect(formProps.errors[`obs.${obsUuid}`]).toBeUndefined();
-    expect(formProps.touched.obs[obsUuid]).toBe(true);
-    expect(formProps.values.givenName).toBe('John');
-    expect(formProps.setFieldValue).toEqual(expect.any(Function));
-    expect(formProps.setFieldTouched).toEqual(expect.any(Function));
   });
 
   describe('next to fields that use React Hook Form directly', () => {
