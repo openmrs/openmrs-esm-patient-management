@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Layer, Select, SelectItem } from '@carbon/react';
 import { reportError } from '@openmrs/esm-framework';
 import { useConceptAnswers } from '../field.resource';
+import { useRequiredRule } from '../../validation/pattern-rules';
 import type { FieldPath } from 'react-hook-form';
 import type { FormValues, PersonAttributeTypeResponse } from '../../patient-registration.types';
 import styles from './../field.scss';
@@ -34,8 +35,15 @@ export function CodedPersonAttributeField({
   const fieldName = `attributes.${personAttributeType.uuid}`;
   const {
     field: { value, onChange, onBlur, ref },
+    fieldState: { error: fieldError, isTouched },
   } = useController<FormValues>({ name: fieldName as FieldPath<FormValues> });
   const [error, setError] = useState(false);
+  // Only while the select is rendered, so a field without answers does not block the save
+  const requiredRule =
+    required && !error && !isLoadingConceptAnswers
+      ? { path: fieldName, required: true as const, message: t('fieldRequired', 'Required') }
+      : null;
+  useRequiredRule(requiredRule);
 
   useEffect(() => {
     if (!answerConceptSetUuid && !customConceptAnswers.length) {
@@ -103,6 +111,8 @@ export function CodedPersonAttributeField({
             required={required}
             name={fieldName}
             value={value as string}
+            invalid={!!(isTouched && fieldError)}
+            invalidText={fieldError?.message}
             onChange={onChange}
             onBlur={onBlur}
             ref={ref}>

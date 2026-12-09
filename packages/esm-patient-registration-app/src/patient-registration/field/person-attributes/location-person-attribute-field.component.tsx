@@ -4,6 +4,7 @@ import { useController } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { ComboBox, InlineLoading, Layer } from '@carbon/react';
 import { useLocations } from './location-person-attribute-field.resource';
+import { useRequiredRule } from '../../validation/pattern-rules';
 import type { FieldPath } from 'react-hook-form';
 import type { FormValues, PersonAttributeTypeResponse } from '../../patient-registration.types';
 import styles from './../field.scss';
@@ -35,8 +36,10 @@ export function LocationPersonAttributeField({
   const fieldName = `attributes.${personAttributeType.uuid}`;
   const {
     field: { value: fieldValue, onChange },
+    fieldState: { error, isTouched },
   } = useController<FormValues>({ name: fieldName as FieldPath<FormValues> });
   const value = fieldValue as LocationAttributeValue;
+  useRequiredRule(required ? { path: fieldName, required: true, message: t('fieldRequired', 'Required') } : null);
   const [searchQuery, setSearchQuery] = useState('');
   const downshiftActions: React.ComponentProps<typeof ComboBox<LocationOption>>['downshiftActions'] = useRef(undefined);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -127,6 +130,8 @@ export function LocationPersonAttributeField({
           placeholder={t('searchLocationPersonAttribute', 'Search location')}
           onInputChange={handleInputChange}
           required={required}
+          invalid={!!(isTouched && error)}
+          invalidText={error?.message}
           onChange={handleSelect}
           selectedItem={selectedItem}
           downshiftActions={downshiftActions}

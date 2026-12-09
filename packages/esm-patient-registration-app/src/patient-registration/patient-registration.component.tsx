@@ -219,12 +219,24 @@ const PatientRegistrationFormContent: React.FC<PatientRegistrationFormContentPro
     }
   };
 
+  const getAttributeLabel = (uuid: string) => {
+    // The built-in phone field is configured in fieldConfigurations, not fieldDefinitions
+    if (uuid === config.fieldConfigurations?.phone?.personAttributeUuid) {
+      return t('phoneNumberInputLabelText', 'Phone number');
+    }
+    const field = config.fieldDefinitions.find((definition) => definition.uuid === uuid);
+    // A field definition's label defaults to ''
+    return field?.label || field?.id || uuid;
+  };
+
   const getDescription = (errors: Record<string, unknown>): React.JSX.Element => {
     return (
       <ul style={{ listStyle: 'inside' }}>
-        {Object.keys(errors).map((error, index) => {
-          return <li key={index}>{t(`${error}LabelText`, error)}</li>;
-        })}
+        {Object.keys(errors).flatMap((error) =>
+          error === 'attributes'
+            ? Object.keys(errors.attributes).map((uuid) => <li key={uuid}>{getAttributeLabel(uuid)}</li>)
+            : [<li key={error}>{t(`${error}LabelText`, error)}</li>],
+        )}
       </ul>
     );
   };
@@ -307,7 +319,13 @@ const PatientRegistrationFormContent: React.FC<PatientRegistrationFormContentPro
             type="submit"
             onClick={async () => {
               await trigger();
-              displayErrors(validateRegistrationForm(validationSchema, getValues()));
+              const errors = validateRegistrationForm(validationSchema, getValues());
+              displayErrors(errors);
+              // A required attribute's native validation blocks the submit, which is what marks the fields touched.
+              // Touch the attributes with errors here, so each shows its message.
+              for (const uuid of Object.keys(errors.attributes ?? {})) {
+                setFieldTouched(`attributes.${uuid}`, true, false);
+              }
             }}
             // Current session and identifiers are required for patient registration.
             // If currentSession or identifierTypes are not available, then the

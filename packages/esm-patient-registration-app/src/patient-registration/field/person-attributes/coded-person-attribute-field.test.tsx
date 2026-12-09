@@ -6,7 +6,16 @@ import { reportError } from '@openmrs/esm-framework';
 import { useConceptAnswers } from '../field.resource';
 import { CodedPersonAttributeField } from './coded-person-attribute-field.component';
 import { renderWithRegistrationForm } from '../../../test-utils/render-with-registration-form';
+import type { RegistrationConfig } from '../../../config-schema';
 import type { FormValues } from '../../patient-registration.types';
+
+const validationConfig = {
+  freeTextFieldConceptUuid: 'free-text-uuid',
+  fieldConfigurations: {
+    gender: [{ label: 'M', value: 'male' }],
+    identifier: { allowPreferredSelection: false },
+  },
+} as unknown as RegistrationConfig;
 
 const mockUseConceptAnswers = vi.mocked(useConceptAnswers);
 
@@ -231,6 +240,52 @@ describe('CodedPersonAttributeField', () => {
 
       const select = screen.getByRole('combobox', { name: /Referred by/i });
       expect(select).not.toBeRequired();
+    });
+
+    it('shows "Required" under the field once it is left empty', async () => {
+      const user = userEvent.setup();
+      renderWithRegistrationForm(
+        <CodedPersonAttributeField
+          id="attributeId"
+          personAttributeType={personAttributeType}
+          answerConceptSetUuid={answerConceptSetUuid}
+          label={personAttributeType.display}
+          customConceptAnswers={[]}
+          required
+        />,
+        { initialValues: { attributes: {} }, withValidation: true, config: validationConfig },
+      );
+      const select = screen.getByRole('combobox', { name: /Referred by/i });
+
+      await user.selectOptions(select, 'Option 1');
+      await user.selectOptions(select, '');
+      await user.tab();
+
+      expect(await screen.findByText('Required')).toBeInTheDocument();
+      expect(select).toHaveAttribute('aria-invalid', 'true');
+    });
+
+    it('shows no message for an optional field left empty', async () => {
+      const user = userEvent.setup();
+      renderWithRegistrationForm(
+        <CodedPersonAttributeField
+          id="attributeId"
+          personAttributeType={personAttributeType}
+          answerConceptSetUuid={answerConceptSetUuid}
+          label={personAttributeType.display}
+          customConceptAnswers={[]}
+          required={false}
+        />,
+        { initialValues: { attributes: {} }, withValidation: true, config: validationConfig },
+      );
+      const select = screen.getByRole('combobox', { name: /Referred by/i });
+
+      await user.selectOptions(select, 'Option 1');
+      await user.selectOptions(select, '');
+      await user.tab();
+
+      await waitFor(() => expect(select).not.toHaveAttribute('aria-invalid', 'true'));
+      expect(screen.queryByText('Required')).not.toBeInTheDocument();
     });
   });
 

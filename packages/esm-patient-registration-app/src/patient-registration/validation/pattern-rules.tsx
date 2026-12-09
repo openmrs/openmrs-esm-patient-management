@@ -9,13 +9,24 @@ export interface PatternRule {
   onInvalidPattern: 'pass' | 'throw';
 }
 
+/** A field that must have a value while it is rendered. */
+export interface RequiredRule {
+  path: string;
+  required: true;
+  message: string;
+}
+
+export type FieldRule = PatternRule | RequiredRule;
+
+export const isRequiredRule = (rule: FieldRule): rule is RequiredRule => 'required' in rule;
+
 export interface PatternRuleRegistry {
-  register(rule: PatternRule): () => void;
-  getRules(): Array<PatternRule>;
+  register(rule: FieldRule): () => void;
+  getRules(): Array<FieldRule>;
 }
 
 export function createPatternRuleRegistry(): PatternRuleRegistry {
-  const rules: Array<PatternRule> = [];
+  const rules: Array<FieldRule> = [];
 
   return {
     register(rule) {
@@ -44,10 +55,10 @@ export const PatternRulesProvider: React.FC<{ registry: PatternRuleRegistry; chi
 }) => <PatternRulesContext.Provider value={registry}>{children}</PatternRulesContext.Provider>;
 
 /**
- * Registers a pattern rule while the calling component is mounted. The effect has no dependency array on purpose:
+ * Registers a rule while the calling component is mounted. The effect has no dependency array on purpose:
  * the rule is unregistered and registered again on every commit, so the rules follow the form order.
  */
-export function usePatternRule(rule: PatternRule | null): void {
+function useFieldRule(rule: FieldRule | null): void {
   const registry = useContext(PatternRulesContext);
 
   useEffect(() => {
@@ -58,13 +69,41 @@ export function usePatternRule(rule: PatternRule | null): void {
   });
 }
 
+export function usePatternRule(rule: PatternRule | null): void {
+  useFieldRule(rule);
+}
+
+/**
+ * Registers a required rule while the calling component is mounted, so a field that renders no input (its type fails
+ * to load, a hidden section) never blocks the save. The input's native `required` attribute blocks the submit without
+ * a message; this rule gives the field one, in the errors toast and under the field.
+ */
+export function useRequiredRule(rule: RequiredRule | null): void {
+  useFieldRule(rule);
+}
+
+/** Whether a field value is empty. A saved location attribute is a `{ uuid, display }` reference. */
+const isEmpty = (value: unknown) =>
+  value == null || value === '' || (typeof value === 'object' && !(value as { uuid?: string }).uuid);
+
+export function findMissingRequired(values: object, rules: Array<FieldRule>): Array<{ path: string; message: string }> {
+  return rules
+    .filter(isRequiredRule)
+    .filter(({ path }) => isEmpty(get(values, path)))
+    .map(({ path, message }) => ({ path, message }));
+}
+
 export function findPatternViolations(
   values: object,
-  rules: Array<PatternRule>,
+  rules: Array<FieldRule>,
 ): Array<{ path: string; message: string }> {
   const violations: Array<{ path: string; message: string }> = [];
 
-  for (const { path, pattern, message, onInvalidPattern } of rules) {
+  for (const rule of rules) {
+    if (isRequiredRule(rule)) {
+      continue;
+    }
+    const { path, pattern, message, onInvalidPattern } = rule;
     const value = get(values, path);
     if (typeof value !== 'string' || value === '') {
       continue;

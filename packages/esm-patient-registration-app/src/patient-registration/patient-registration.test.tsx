@@ -112,19 +112,39 @@ const personAttributeTypeGate = vi.hoisted(() => {
   };
 });
 
+const {
+  clinicAttributeUuid,
+  phoneAttributeUuid,
+  consentAttributeUuid,
+  followUpDateAttributeUuid,
+  healthCenterAttributeUuid,
+} = vi.hoisted(() => ({
+  clinicAttributeUuid: 'clinic-attribute-uuid',
+  phoneAttributeUuid: '14d4f066-15f5-102d-96e4-000c29c2a5d7',
+  consentAttributeUuid: 'consent-attribute-uuid',
+  followUpDateAttributeUuid: 'follow-up-date-attribute-uuid',
+  healthCenterAttributeUuid: 'health-center-attribute-uuid',
+}));
+
 vi.mock('./field/person-attributes/person-attributes.resource', async () => {
   const { useSyncExternalStore } = await import('react');
+  const personAttributeTypes = {
+    [clinicAttributeUuid]: { display: 'Clinic', format: 'java.lang.String' },
+    [phoneAttributeUuid]: { display: 'Telephone Number', format: 'java.lang.String' },
+    [consentAttributeUuid]: { display: 'Consent Obtained', format: 'org.openmrs.Concept' },
+    [followUpDateAttributeUuid]: { display: 'Follow-up Date', format: 'org.openmrs.util.AttributableDate' },
+    [healthCenterAttributeUuid]: { display: 'Health Center', format: 'org.openmrs.Location' },
+  };
   return {
     // Like the real hook, the type is not available on the first render. Tests make it available with
     // `personAttributeTypeGate.release()`.
-    usePersonAttributeType: () => {
+    usePersonAttributeType: (uuid: string) => {
       const released = useSyncExternalStore(personAttributeTypeGate.subscribe, personAttributeTypeGate.isReleased);
+      const personAttributeType = personAttributeTypes[uuid]
+        ? { uuid, ...personAttributeTypes[uuid] }
+        : { uuid: 'nickname-uuid', display: 'Nickname', format: 'java.lang.String' };
       return released
-        ? {
-            data: { uuid: 'nickname-uuid', display: 'Nickname', format: 'java.lang.String' },
-            isLoading: false,
-            error: null,
-          }
+        ? { data: personAttributeType, isLoading: false, error: null }
         : { data: undefined, isLoading: true, error: null };
     },
   };
@@ -589,7 +609,7 @@ describe('Registering a new patient', () => {
       'familyName',
       'gender',
       'birthdate',
-      'attributes',
+      'Nickname',
       'identifiers',
     ]);
   });
@@ -665,9 +685,118 @@ describe('Registering a new patient', () => {
       'gender',
       'birthdate',
       'obs',
-      'attributes',
+      'Nickname',
       'identifiers',
     ]);
+  });
+
+  it('says which required text attributes are empty, the phone included, in the toast and under each field', async () => {
+    const user = userEvent.setup();
+    const mockSavePatientForm = vi.fn();
+    const defaultConfig = getDefaultsFromConfigSchema<RegistrationConfig>(esmPatientRegistrationSchema);
+    mockUseConfig.mockReturnValue({
+      ...defaultConfig,
+      ...mockOpenmrsConfig,
+      sections: ['demographics', 'clinicInfo'],
+      sectionDefinitions: [
+        ...mockOpenmrsConfig.sectionDefinitions,
+        { id: 'clinicInfo', name: 'Clinic Info', fields: ['clinic', 'phone'] },
+      ],
+      fieldDefinitions: [
+        {
+          id: 'clinic',
+          type: 'person attribute',
+          uuid: clinicAttributeUuid,
+          label: 'Clinic',
+          validation: { required: true },
+        },
+      ],
+      fieldConfigurations: {
+        ...defaultConfig.fieldConfigurations,
+        ...mockOpenmrsConfig.fieldConfigurations,
+        phone: { personAttributeUuid: phoneAttributeUuid, validation: { required: true } },
+      },
+    } as RegistrationConfig);
+    personAttributeTypeGate.release();
+
+    renderWithContext(
+      <PatientRegistration savePatientForm={mockSavePatientForm} />,
+      ResourcesContextProvider,
+      mockResourcesContextValue,
+    );
+    await fillRequiredFields();
+    const clinicInput = await screen.findByRole('textbox', { name: /^clinic$/i });
+    const phoneInput = screen.getByRole('textbox', { name: /telephone number/i });
+    await user.click(screen.getByRole('button', { name: /register patient/i }));
+
+    await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalled());
+    await waitFor(() => expect(clinicInput).toHaveAttribute('aria-invalid', 'true'));
+    expect(phoneInput).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getAllByText('Required')).toHaveLength(2);
+    expect(screen.queryAllByRole('listitem')).toHaveLength(0);
+    render(<>{mockShowSnackbar.mock.lastCall[0].subtitle}</>);
+    expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Clinic', 'Phone number']);
+    expect(mockSavePatientForm).not.toHaveBeenCalled();
+  });
+
+  it('says which required coded, date and location attributes are empty', async () => {
+    const user = userEvent.setup();
+    const mockSavePatientForm = vi.fn();
+    const defaultConfig = getDefaultsFromConfigSchema<RegistrationConfig>(esmPatientRegistrationSchema);
+    mockUseConfig.mockReturnValue({
+      ...defaultConfig,
+      ...mockOpenmrsConfig,
+      sections: ['demographics', 'clinicInfo'],
+      sectionDefinitions: [
+        ...mockOpenmrsConfig.sectionDefinitions,
+        { id: 'clinicInfo', name: 'Clinic Info', fields: ['consent', 'followUpDate', 'healthCenter'] },
+      ],
+      fieldDefinitions: [
+        {
+          id: 'consent',
+          type: 'person attribute',
+          uuid: consentAttributeUuid,
+          label: 'Consent Obtained',
+          answerConceptSetUuid: 'nationality-uuid',
+          validation: { required: true },
+        },
+        {
+          id: 'followUpDate',
+          type: 'person attribute',
+          uuid: followUpDateAttributeUuid,
+          label: 'Follow-up Date',
+          validation: { required: true },
+        },
+        {
+          id: 'healthCenter',
+          type: 'person attribute',
+          uuid: healthCenterAttributeUuid,
+          label: 'Health Center',
+          locationTag: 'Login Location',
+          validation: { required: true },
+        },
+      ],
+    } as RegistrationConfig);
+    personAttributeTypeGate.release();
+
+    renderWithContext(
+      <PatientRegistration savePatientForm={mockSavePatientForm} />,
+      ResourcesContextProvider,
+      mockResourcesContextValue,
+    );
+    await fillRequiredFields();
+    await screen.findByRole('combobox', { name: /health center/i });
+    await user.click(screen.getByRole('button', { name: /register patient/i }));
+
+    await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalled());
+    await waitFor(() => expect(screen.getAllByText('Required')).toHaveLength(3));
+    render(<>{mockShowSnackbar.mock.lastCall[0].subtitle}</>);
+    expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      'Consent Obtained',
+      'Follow-up Date',
+      'Health Center',
+    ]);
+    expect(mockSavePatientForm).not.toHaveBeenCalled();
   });
 
   it('shows the missing-value error as soon as an empty identifier is marked as preferred', async () => {

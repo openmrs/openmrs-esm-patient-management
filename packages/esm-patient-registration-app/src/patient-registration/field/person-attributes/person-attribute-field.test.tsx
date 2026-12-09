@@ -8,6 +8,7 @@ import { usePersonAttributeType } from './person-attributes.resource';
 import { useConceptAnswers } from '../field.resource';
 import { PersonAttributeField } from './person-attribute-field.component';
 import { renderWithRegistrationForm } from '../../../test-utils/render-with-registration-form';
+import { useFormHelpers } from '../../form-adapter';
 import type { FieldDefinition, RegistrationConfig } from '../../../config-schema';
 import type { FormValues } from '../../patient-registration.types';
 import type { createRegistrationResolver } from '../../registration-resolver';
@@ -448,7 +449,7 @@ describe('PersonAttributeField', () => {
       await waitFor(() => expect(screen.getByLabelText('Date of first visit')).toHaveValue('21/09/2026'));
     });
 
-    it('passes an empty invalidText and no isInvalid, also when the form has an error for the field', async () => {
+    it('passes an empty invalidText and no isInvalid while the field is untouched, also when the form has an error for the field', async () => {
       let setError: ReturnType<typeof useFormContext<FormValues>>['setError'];
       const ErrorSetter = () => {
         setError = useFormContext<FormValues>().setError;
@@ -466,6 +467,32 @@ describe('PersonAttributeField', () => {
 
       await waitFor(() => expect(vi.mocked(OpenmrsDatePicker).mock.calls.at(-1)[0].invalidText).toBe(''));
       expect(vi.mocked(OpenmrsDatePicker).mock.calls.at(-1)[0].isInvalid).toBeUndefined();
+    });
+
+    it('shows "Required" under a required field left empty once it is touched', async () => {
+      const user = userEvent.setup();
+      const TouchAll = () => {
+        const { setFieldTouched } = useFormHelpers();
+        return (
+          <button type="button" onClick={() => setFieldTouched(`attributes.${uuid}`, true)}>
+            touch all
+          </button>
+        );
+      };
+      renderWithRegistrationForm(
+        <>
+          <TouchAll />
+          <PersonAttributeField fieldDefinition={{ ...dateFieldDefinition, validation: { required: true } }} />
+        </>,
+        { initialValues: { attributes: {} }, withValidation: true, config: validationConfig },
+      );
+      expect(screen.queryByText('Required')).not.toBeInTheDocument();
+
+      // As the registration form does for every field on submit
+      await user.click(screen.getByRole('button', { name: 'touch all' }));
+
+      expect(await screen.findByText('Required')).toBeInTheDocument();
+      expect(vi.mocked(OpenmrsDatePicker).mock.calls.at(-1)[0].invalid).toBe(true);
     });
 
     it('does not allow future dates when allowFutureDates is false', () => {

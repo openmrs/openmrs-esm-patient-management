@@ -7,6 +7,8 @@ import { type Resolver, useFormContext } from 'react-hook-form';
 import { openmrsFetch } from '@openmrs/esm-framework';
 import { renderWithRegistrationForm } from '../../../test-utils/render-with-registration-form';
 import { LocationPersonAttributeField } from './location-person-attribute-field.component';
+import { useFormHelpers } from '../../form-adapter';
+import type { RegistrationConfig } from '../../../config-schema';
 import type { FormValues } from '../../patient-registration.types';
 
 const mockOpenmrsFetch = vi.mocked(openmrsFetch);
@@ -50,6 +52,24 @@ function locationsResponse(url: string) {
   return { data: { entry: matches.map((resource) => ({ resource })) } };
 }
 
+const validationConfig = {
+  freeTextFieldConceptUuid: 'free-text-uuid',
+  fieldConfigurations: {
+    gender: [{ label: 'M', value: 'male' }],
+    identifier: { allowPreferredSelection: false },
+  },
+} as unknown as RegistrationConfig;
+
+/** Touches the field as the registration form does for every field on submit. */
+const TouchAll = () => {
+  const { setFieldTouched } = useFormHelpers();
+  return (
+    <button type="button" onClick={() => setFieldTouched(`attributes.${personAttributeType.uuid}`, true)}>
+      touch all
+    </button>
+  );
+};
+
 function renderField(initialValue: unknown = savedLocation, resolver?: Resolver<FormValues>) {
   const utils = renderWithRegistrationForm(
     <SWRConfig value={{ provider: () => new Map() }}>
@@ -72,6 +92,54 @@ describe('LocationPersonAttributeField', () => {
   beforeEach(() => {
     mockOpenmrsFetch.mockImplementation(((url: string) =>
       Promise.resolve(locationsResponse(url))) as unknown as typeof openmrsFetch);
+  });
+
+  it('shows "Required" under a required field left empty once it is touched', async () => {
+    const user = userEvent.setup();
+    renderWithRegistrationForm(
+      <SWRConfig value={{ provider: () => new Map() }}>
+        <TouchAll />
+        <LocationPersonAttributeField
+          id="healthCenter"
+          label="Health Center"
+          locationTag="Login Location"
+          personAttributeType={personAttributeType}
+          required
+        />
+      </SWRConfig>,
+      { initialValues: { attributes: {} }, withValidation: true, config: validationConfig },
+    );
+    expect(screen.queryByText('Required')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'touch all' }));
+
+    expect(await screen.findByText('Required')).toBeInTheDocument();
+  });
+
+  it('shows no message once a required field has a location', async () => {
+    const user = userEvent.setup();
+    renderWithRegistrationForm(
+      <SWRConfig value={{ provider: () => new Map() }}>
+        <TouchAll />
+        <LocationPersonAttributeField
+          id="healthCenter"
+          label="Health Center"
+          locationTag="Login Location"
+          personAttributeType={personAttributeType}
+          required
+        />
+      </SWRConfig>,
+      {
+        initialValues: { attributes: { [personAttributeType.uuid]: savedLocation } } as Partial<FormValues>,
+        withValidation: true,
+        config: validationConfig,
+      },
+    );
+
+    await user.click(screen.getByRole('button', { name: 'touch all' }));
+
+    await waitFor(() => expect(screen.getByRole('combobox', { name: /health center/i })).toHaveValue('Kisumu Clinic'));
+    expect(screen.queryByText('Required')).not.toBeInTheDocument();
   });
 
   it('displays a saved location that is not in the first page of results', async () => {
