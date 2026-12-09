@@ -13,6 +13,7 @@ import {
   type FetchResponse,
   getDefaultsFromConfigSchema,
   openmrsFetch,
+  OpenmrsDateRangePicker,
   showSnackbar,
   useConfig,
   useLocations,
@@ -694,6 +695,45 @@ describe('AppointmentForm', () => {
 
       // Should prevent submission if recurring appointment is enabled without end date
       expect(mockSaveAppointment).not.toHaveBeenCalled();
+    });
+
+    it('leaves the repeat interval empty, not 0, when it is cleared', async () => {
+      const user = userEvent.setup();
+
+      mockOpenmrsFetch.mockResolvedValue({ data: mockUseAppointmentServiceData } as unknown as FetchResponse);
+
+      // The framework mock only defaults an undefined value to [], but the form passes null until an end date is set
+      const mockDateRangePicker = vi.mocked(OpenmrsDateRangePicker);
+      const dateRangePicker = mockDateRangePicker.getMockImplementation();
+      mockDateRangePicker.mockImplementation((props) => dateRangePicker({ ...props, value: props.value ?? [] }));
+
+      renderWithSwr(<AppointmentForm {...defaultProps} />);
+
+      await waitForLoadingToFinish();
+
+      await user.selectOptions(screen.getByRole('combobox', { name: /select a location/i }), ['Inpatient Ward']);
+      await user.selectOptions(screen.getByRole('combobox', { name: /select a service/i }), ['Outpatient']);
+      await user.selectOptions(screen.getByRole('combobox', { name: /select the type of appointment/i }), [
+        'Scheduled',
+      ]);
+      await user.selectOptions(screen.getByRole('combobox', { name: /select a provider/i }), ['doctor - James Cook']);
+      await user.click(screen.getByRole('switch', { name: /is this a recurring appointment/i }));
+
+      const repeatEvery = screen.getByRole('spinbutton', { name: /repeat every/i });
+      expect(repeatEvery).toHaveValue(1);
+
+      await user.clear(repeatEvery);
+      expect(repeatEvery).toHaveValue(null);
+
+      await user.click(screen.getByRole('button', { name: /save and close/i }));
+
+      expect(screen.getByText('recurringPatternPeriodErrorMessage')).toBeInTheDocument();
+      expect(mockSaveAppointment).not.toHaveBeenCalled();
+
+      await user.type(repeatEvery, '3');
+      expect(repeatEvery).toHaveValue(3);
+
+      mockDateRangePicker.mockImplementation(dateRangePicker);
     });
   });
 
