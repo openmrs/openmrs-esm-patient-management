@@ -103,7 +103,7 @@ test('Register a new patient', async ({ page }) => {
   });
 
   await test.step("And I should see the newly registered patient's details displayed in the patient banner", async () => {
-    const patientBanner = page.locator('header[aria-label="patient banner"]');
+    const patientBanner = page.locator('header[aria-label="Patient banner" i]');
 
     await expect(patientBanner).toBeVisible();
     await expect(patientBanner.getByText('Johnny Donny Ronny')).toBeVisible();
@@ -120,7 +120,7 @@ test('Register a new patient', async ({ page }) => {
   });
 
   await test.step("Then I should see the patient's address and contact details displayed in the patient banner", async () => {
-    const patientBanner = page.locator('header[aria-label="patient banner"]');
+    const patientBanner = page.locator('header[aria-label="Patient banner" i]');
 
     await expect(patientBanner.getByRole('button', { name: /show less/i })).toBeVisible();
     await expect(patientBanner.getByText(/^address$/i)).toBeVisible();
@@ -192,7 +192,7 @@ test('Register a new patient with a photo upload', async ({ page }) => {
   });
 
   await test.step('And I should see the patient photo in the patient banner', async () => {
-    const patientBanner = page.locator('header[aria-label="patient banner"]');
+    const patientBanner = page.locator('header[aria-label="Patient banner" i]');
     await expect(patientBanner).toBeVisible();
     const avatarImage = patientBanner.locator('img');
     await expect(avatarImage).toBeVisible();
@@ -244,7 +244,7 @@ test('Register an unknown patient', async ({ page }) => {
   });
 
   await test.step("And I should see the newly registered patient's details displayed in the patient banner", async () => {
-    const patientBanner = page.locator('header[aria-label="patient banner"]');
+    const patientBanner = page.locator('header[aria-label="Patient banner" i]');
     const expectedBirthYear = new Date().getFullYear() - estimatedAge;
 
     await expect(patientBanner).toBeVisible();
