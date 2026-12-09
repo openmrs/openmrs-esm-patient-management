@@ -1450,6 +1450,34 @@ describe('Updating an existing patient record', () => {
     expect(mockSavePatientForm.mock.calls[0][1].address).toEqual({ country: 'Kenya' });
   });
 
+  it('does not open the unsaved-changes prompt when the address template loads together with the patient', async () => {
+    const [patientValues] = mockUseInitialFormValues(mockPatient, mockPatient.id);
+    const valuesBeforeLoad = { ...patientValues, givenName: '', familyName: '', address: {} };
+    const valuesAfterLoad = { ...patientValues, address: { country: 'Kenya' } };
+    let isPatientLoaded = false;
+    mockUseInitialFormValues.mockImplementation(() => [isPatientLoaded ? valuesAfterLoad : valuesBeforeLoad, vi.fn()]);
+    const renderForm = (addressTemplate: AddressTemplate) => (
+      <ResourcesContextProvider value={{ ...mockResourcesContextValue, addressTemplate }}>
+        <PatientRegistration savePatientForm={vi.fn()} />
+      </ResourcesContextProvider>
+    );
+    const { rerender } = render(renderForm({} as AddressTemplate));
+    await screen.findByRole('heading', { name: /edit patient details/i });
+
+    // The template has a default for a field the patient has no saved value for.
+    isPatientLoaded = true;
+    rerender(
+      renderForm({
+        ...mockedAddressTemplate,
+        elementDefaults: { cityVillage: 'Default City' },
+      } as AddressTemplate),
+    );
+    await waitFor(() => expect(screen.getByLabelText(/first name/i)).toHaveValue(mockPatient.name[0].given[0]));
+
+    navigateAway();
+    expect(mockShowModal).not.toHaveBeenCalled();
+  });
+
   it('resets values and touched state when initial values change', async () => {
     const user = userEvent.setup();
     const [patientValues] = mockUseInitialFormValues(mockPatient, mockPatient.id);

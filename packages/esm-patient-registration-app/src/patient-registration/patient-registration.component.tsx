@@ -67,11 +67,19 @@ const PatientRegistrationForm: React.FC<PatientRegistrationProps> = ({ savePatie
   });
   const { reset } = form;
 
+  // The values the unsaved-changes prompt compares the form against: the initial values, plus the defaults that
+  // fields apply on mount. It changes together with the form's reset below, so the two always describe the same state.
+  const baselineValuesRef = useRef<FormValues | null>(null);
+  if (baselineValuesRef.current === null) {
+    baselineValuesRef.current = cloneDeep(initialFormValues);
+  }
+
   // As Formik's `enableReinitialize`: new initial values reset the values, touched state and errors.
   const previousInitialFormValues = useRef(initialFormValues);
   useEffect(() => {
     if (!isEqual(previousInitialFormValues.current, initialFormValues)) {
       previousInitialFormValues.current = initialFormValues;
+      baselineValuesRef.current = cloneDeep(initialFormValues);
       // `keepIsValid` keeps React Hook Form's mounted flag on if a later change reads `formState.isValid`; with the
       // flag off, `getValues` returns the default values and `setValue` events carry no field name. The cost: such a
       // reader sees a stale `isValid` after this reset until the next validation.
@@ -92,6 +100,7 @@ const PatientRegistrationForm: React.FC<PatientRegistrationProps> = ({ savePatie
         patientToEdit={patientToEdit}
         initialFormValues={initialFormValues}
         setInitialFormValues={setInitialFormValues}
+        baselineValuesRef={baselineValuesRef}
         patternRules={patternRules}
         validationSchema={validationSchema}
       />
@@ -105,6 +114,7 @@ interface PatientRegistrationFormContentProps extends PatientRegistrationProps {
   patientToEdit: ReturnType<typeof usePatient>['patient'];
   initialFormValues: FormValues;
   setInitialFormValues: ReturnType<typeof useInitialFormValues>[1];
+  baselineValuesRef: React.RefObject<FormValues | null>;
   patternRules: ReturnType<typeof createPatternRuleRegistry>;
   validationSchema: ReturnType<typeof getValidationSchema>;
 }
@@ -116,6 +126,7 @@ const PatientRegistrationFormContent: React.FC<PatientRegistrationFormContentPro
   patientToEdit,
   initialFormValues,
   setInitialFormValues,
+  baselineValuesRef,
   patternRules,
   validationSchema,
 }) => {
@@ -133,20 +144,15 @@ const PatientRegistrationFormContent: React.FC<PatientRegistrationFormContentPro
   const [target, setTarget] = useState<undefined | string>();
   const [capturePhotoProps, setCapturePhotoProps] = useState<CapturePhotoProps | null>(null);
 
-  // Tracks the form's baseline values (including mount-time defaults applied by child sections)
-  // so BeforeSavePrompt only arms when the user actually changes data, not on focus/blur alone.
-  const baselineValuesRef = useRef<FormValues | null>(null);
-  const previousInitialValuesRef = useRef<FormValues | null>(null);
-  if (baselineValuesRef.current === null || !isEqual(previousInitialValuesRef.current, initialFormValues)) {
-    previousInitialValuesRef.current = initialFormValues;
-    baselineValuesRef.current = cloneDeep(initialFormValues);
-  }
-
-  const recordInitialFieldValue = useCallback((field: string, value: unknown) => {
-    if (baselineValuesRef.current && !has(baselineValuesRef.current, field)) {
-      set(baselineValuesRef.current, field, cloneDeep(value));
-    }
-  }, []);
+  // Adds a default that a field applies on mount to the baseline, so it does not count as a change by the user.
+  const recordInitialFieldValue = useCallback(
+    (field: string, value: unknown) => {
+      if (baselineValuesRef.current && !has(baselineValuesRef.current, field)) {
+        set(baselineValuesRef.current, field, cloneDeep(value));
+      }
+    },
+    [baselineValuesRef],
+  );
 
   const location = currentSession?.sessionLocation?.uuid;
   const inEditMode = isLoadingPatientToEdit ? undefined : !!(uuidOfPatientToEdit && patientToEdit);
