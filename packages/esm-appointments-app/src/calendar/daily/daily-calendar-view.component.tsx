@@ -33,7 +33,7 @@ type TimelineSegment =
   | { type: 'occupied'; startHour: number; endHour: number; appointments: Array<PlacedAppointment> };
 
 function getProviderName(appointment: Appointment): string {
-  return appointment.provider?.display ?? appointment.providers?.[0]?.name ?? '—';
+  return appointment.providers?.[0]?.name ?? '—';
 }
 
 function getTimeRange(appointment: Appointment): string {
@@ -338,12 +338,8 @@ const AppointmentBox: React.FC<{
           ...(color ? { '--service-color': color } : {}),
         } as React.CSSProperties
       }>
-      <Tooltip description={fullLabel} align="bottom" autoAlign className={styles.cardTooltip}>
-        <div
-          role="group"
-          tabIndex={0}
-          className={classNames(styles.cardContent, isShort && styles.cardCompact)}
-          aria-label={fullLabel}>
+      <Tooltip label={fullLabel} align="bottom" autoAlign className={styles.cardTooltip}>
+        <div role="group" tabIndex={0} className={classNames(styles.cardContent, isShort && styles.cardCompact)}>
           {isShort ? (
             <span className={styles.compactText}>
               <span className={styles.cardName}>{patientName}</span>

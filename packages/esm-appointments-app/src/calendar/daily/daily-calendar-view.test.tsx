@@ -1,6 +1,6 @@
 import React from 'react';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import dayjs from 'dayjs';
 import { type FetchResponse, openmrsFetch } from '@openmrs/esm-framework';
@@ -41,7 +41,7 @@ const mockAppointment = (overrides: Partial<Appointment> = {}): Appointment => (
     uuid: '8673ee4f-e2ab-4077-ba55-4980f408773e',
   },
   provider: { uuid: 'f9badd80-ab76-11e2-9e96-0800200c9a66', display: 'Dr. James Cook' },
-  providers: [{ uuid: 'f9badd80-ab76-11e2-9e96-0800200c9a66' }],
+  providers: [{ uuid: 'f9badd80-ab76-11e2-9e96-0800200c9a66', name: 'Dr. James Cook' }],
   recurring: false,
   service: {
     appointmentServiceId: 1,
@@ -254,8 +254,9 @@ describe('DailyCalendarView', () => {
     );
     cards.forEach((c, idx) => {
       expect(c).toHaveStyle({ width: 'calc(12.5% - 4px)' });
-      const group = screen.getByRole('group', { name: `Patient ${idx + 1}, 10:00 AM – 11:00 AM, Dr. James Cook` });
+      const group = within(c).getByRole('group');
       expect(group).toHaveAttribute('tabIndex', '0');
+      expect(group).toHaveAttribute('aria-labelledby');
       expect(screen.getByText(`Patient ${idx + 1}, 10:00 AM – 11:00 AM, Dr. James Cook`)).toBeInTheDocument();
     });
   });
