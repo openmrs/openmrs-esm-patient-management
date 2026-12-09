@@ -62,7 +62,9 @@ export const DobField: React.FC = () => {
       onBirthdateEstimatedChange(e.name === 'unknown');
       onBirthdateChange('');
       onYearsEstimatedChange(0);
-      onMonthsEstimatedChange('');
+      // The months input starts blank in estimated mode. Back in exact mode it holds the form's starting value, so
+      // switching modes and back leaves the form unchanged.
+      onMonthsEstimatedChange(e.name === 'unknown' ? '' : 0);
       // The writes above already validate, so marking the field touched needs no second validation.
       setFieldTouched('birthdateEstimated', true, false);
     },

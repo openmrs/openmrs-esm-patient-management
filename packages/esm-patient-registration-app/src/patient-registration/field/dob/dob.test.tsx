@@ -657,7 +657,7 @@ describe('Dob', () => {
         birthdateEstimated: false,
         birthdate: '',
         yearsEstimated: 0,
-        monthsEstimated: '',
+        monthsEstimated: 0,
       });
       expect(getTouched()).toEqual({ birthdateEstimated: true });
     });
