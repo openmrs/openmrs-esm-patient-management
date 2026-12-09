@@ -1091,6 +1091,25 @@ describe('Registering a new patient', () => {
       expect(mockShowModal).not.toHaveBeenCalled();
     });
 
+    it('does not open when the name is marked unknown and then known again', async () => {
+      const user = userEvent.setup();
+
+      renderWithContext(
+        <PatientRegistration savePatientForm={vi.fn()} />,
+        ResourcesContextProvider,
+        mockResourcesContextValue,
+      );
+
+      const demographicsSection = await screen.findByLabelText('Demographics Section');
+      const nameKnownToggle = within(demographicsSection).getAllByRole('tablist')[0];
+      await user.click(within(nameKnownToggle).getByRole('tab', { name: 'No' }));
+      await user.click(within(nameKnownToggle).getByRole('tab', { name: 'Yes' }));
+
+      const cancelNavigation = navigateAway();
+      expect(cancelNavigation).not.toHaveBeenCalled();
+      expect(mockShowModal).not.toHaveBeenCalled();
+    });
+
     it('opens when a field value changes and disarms if the change is reverted', async () => {
       const user = userEvent.setup();
 
