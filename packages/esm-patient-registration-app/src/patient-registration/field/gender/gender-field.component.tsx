@@ -1,21 +1,26 @@
 import React from 'react';
-import { RadioButton, RadioButtonGroup } from '@carbon/react';
+import { useController } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { useField } from 'formik';
-import { type RegistrationConfig } from '../../../config-schema';
-import { usePatientRegistrationContext } from '../../patient-registration-context';
+import { RadioButton, RadioButtonGroup } from '@carbon/react';
 import { useConfig } from '@openmrs/esm-framework';
+import { usePatientRegistrationContext } from '../../patient-registration-context';
+import type { FormValues } from '../../patient-registration.types';
+import type { RegistrationConfig } from '../../../config-schema';
 import styles from '../field.scss';
 
 export const GenderField: React.FC = () => {
   const { t } = useTranslation();
   const { fieldConfigurations } = useConfig<RegistrationConfig>();
-  const { setFieldValue, setFieldTouched } = usePatientRegistrationContext();
-  const [field, meta] = useField('gender');
+  const { setFieldTouched } = usePatientRegistrationContext();
+  const {
+    field: { value, onChange },
+    fieldState: { error, isTouched },
+  } = useController<FormValues, 'gender'>({ name: 'gender' });
   const fieldConfigs = fieldConfigurations?.gender;
 
+  // A selection marks the field touched, as before. The value write already validates, so this does not validate.
   const setGender = (gender: string) => {
-    setFieldValue('gender', gender);
+    onChange(gender);
     setFieldTouched('gender', true, false);
   };
   /**
@@ -35,7 +40,7 @@ export const GenderField: React.FC = () => {
           legendText={t('genderLabelText', 'Sex')}
           orientation="vertical"
           onChange={setGender}
-          valueSelected={field.value}>
+          valueSelected={value}>
           {fieldConfigs.map((option) => (
             <RadioButton
               id={`gender-option-${option.value}`}
@@ -45,9 +50,7 @@ export const GenderField: React.FC = () => {
             />
           ))}
         </RadioButtonGroup>
-        {meta.touched && meta.error && (
-          <div className={styles.radioFieldError}>{t(meta.error, 'Gender is required')}</div>
-        )}
+        {isTouched && error && <div className={styles.radioFieldError}>{t(error.message, 'Gender is required')}</div>}
       </div>
     </div>
   );

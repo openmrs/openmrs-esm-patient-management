@@ -1,11 +1,11 @@
 import React from 'react';
 import classNames from 'classnames';
 import dayjs from 'dayjs';
-import { Field } from 'formik';
-import { useTranslation } from 'react-i18next';
+import { type FieldPath, useController } from 'react-hook-form';
 import { Layer } from '@carbon/react';
 import { OpenmrsDatePicker } from '@openmrs/esm-framework';
-import { type PersonAttributeTypeResponse } from '../../patient-registration.types';
+import { useFormHelpers } from '../../form-adapter';
+import type { FormValues, PersonAttributeTypeResponse } from '../../patient-registration.types';
 import styles from './../field.scss';
 
 export interface DatePersonAttributeFieldProps {
@@ -25,35 +25,33 @@ export function DatePersonAttributeField({
   allowPastDates,
   allowFutureDates,
 }: DatePersonAttributeFieldProps) {
-  const { t } = useTranslation();
   const fieldName = `attributes.${personAttributeType.uuid}`;
+  const {
+    field: { value, onChange },
+  } = useController<FormValues>({ name: fieldName as FieldPath<FormValues> });
+  const { setFieldTouched } = useFormHelpers();
   const futureDatesAllowed = allowFutureDates ?? true;
   const pastDatesAllowed = allowPastDates ?? true;
 
   return (
     <div className={classNames(styles.customField, styles.halfWidthInDesktopView)}>
       <Layer>
-        <Field name={fieldName}>
-          {({ field, form: { touched, errors, setFieldValue, setFieldTouched }, meta }) => {
-            return (
-              <OpenmrsDatePicker
-                id={id}
-                isRequired={required}
-                labelText={label ?? personAttributeType?.display}
-                value={field.value ? dayjs(field.value).toDate() : null}
-                onChange={(date: Date) => {
-                  // Date attributes are saved in the YYYY-MM-DD format
-                  setFieldValue(fieldName, date ? dayjs(date).format('YYYY-MM-DD') : '');
-                  setFieldTouched(fieldName, true, false);
-                }}
-                isInvalid={errors[fieldName] && touched[fieldName]}
-                invalidText={t(meta.error)}
-                minDate={!pastDatesAllowed ? new Date() : undefined}
-                maxDate={!futureDatesAllowed ? new Date() : undefined}
-              />
-            );
+        <OpenmrsDatePicker
+          id={id}
+          isRequired={required}
+          labelText={label ?? personAttributeType?.display}
+          value={value ? dayjs(value as string).toDate() : null}
+          onChange={(date: Date) => {
+            // Date attributes are saved in the YYYY-MM-DD format
+            onChange(date ? dayjs(date).format('YYYY-MM-DD') : '');
+            // The write above already validates, so marking the field touched needs no second validation.
+            setFieldTouched(fieldName, true, false);
           }}
-        </Field>
+          // The form has no rule for this field. An empty text keeps react-aria's own range message hidden.
+          invalidText=""
+          minDate={!pastDatesAllowed ? new Date() : undefined}
+          maxDate={!futureDatesAllowed ? new Date() : undefined}
+        />
       </Layer>
     </div>
   );

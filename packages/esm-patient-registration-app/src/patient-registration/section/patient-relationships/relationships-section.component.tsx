@@ -1,14 +1,14 @@
 import React, { useCallback, useEffect, useId, useState } from 'react';
-import { ActionableNotification, Button, Layer, Select, SelectItem, SkeletonText } from '@carbon/react';
-import { TrashCan } from '@carbon/react/icons';
-import { FieldArray } from 'formik';
+import { useFieldArray, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { v4 } from 'uuid';
+import { ActionableNotification, Button, Layer, Select, SelectItem, SkeletonText } from '@carbon/react';
+import { TrashCan } from '@carbon/react/icons';
 import { Autosuggest } from '../../input/custom-input/autosuggest/autosuggest.component';
-import { usePatientRegistrationContext } from '../../patient-registration-context';
+import { useFormHelpers } from '../../form-adapter';
 import { fetchPerson } from '../../patient-registration.resource';
 import { useResourcesContext } from '../../../resources-context';
-import { type RelationshipValue } from '../../patient-registration.types';
+import type { FormValues, RelationshipValue } from '../../patient-registration.types';
 import sectionStyles from '../section.scss';
 import styles from './relationships.scss';
 
@@ -22,7 +22,7 @@ interface RelationshipViewProps {
   relationship: RelationshipValue;
   index: number;
   displayRelationshipTypes: RelationshipType[];
-  remove: <T>(index: number) => T;
+  remove: (index: number) => void;
 }
 
 const RelationshipView: React.FC<RelationshipViewProps> = ({
@@ -32,7 +32,7 @@ const RelationshipView: React.FC<RelationshipViewProps> = ({
   remove,
 }) => {
   const { t } = useTranslation();
-  const { setFieldValue } = usePatientRegistrationContext();
+  const { setFieldValue } = useFormHelpers();
   const [isInvalid, setIsInvalid] = useState(false);
   const newRelationship = !relationship.uuid;
   const selectId = useId();
@@ -42,10 +42,11 @@ const RelationshipView: React.FC<RelationshipViewProps> = ({
       const { target } = event;
       const field = target.name;
       const value = target.options[target.selectedIndex].value;
-      setFieldValue(field, value);
+      // The schema does not check the action, so only the type write validates the form.
       if (!relationship?.action) {
-        setFieldValue(`relationships[${index}].action`, 'UPDATE');
+        setFieldValue(`relationships[${index}].action`, 'UPDATE', false);
       }
+      setFieldValue(field, value);
     },
     [index, relationship?.action, setFieldValue],
   );
@@ -153,6 +154,10 @@ export const RelationshipsSection = () => {
   const { relationshipTypes } = useResourcesContext();
   const [displayRelationshipTypes, setDisplayRelationshipTypes] = useState<RelationshipType[]>([]);
   const { t } = useTranslation();
+  // The rows come from the form values: the rows change nested values with `setFieldValue`, which `fields` of
+  // `useFieldArray` does not follow. `useFieldArray` only adds and removes rows.
+  const relationships = useWatch<FormValues, 'relationships'>({ name: 'relationships' });
+  const { append, remove } = useFieldArray<FormValues, 'relationships'>({ name: 'relationships' });
 
   useEffect(() => {
     if (relationshipTypes) {
@@ -182,7 +187,7 @@ export const RelationshipsSection = () => {
 
   if (!relationshipTypes) {
     return (
-      <section aria-label="Loading relationships section">
+      <section aria-label={t('loadingRelationshipsSectionLabel', 'Loading relationships section')}>
         <div role="progressbar" aria-label={t('loading', 'Loading')}>
           <SkeletonText />
         </div>
@@ -191,46 +196,39 @@ export const RelationshipsSection = () => {
   }
 
   return (
-    <section aria-label="Relationships section">
-      <FieldArray name="relationships">
-        {({
-          push,
-          remove,
-          form: {
-            values: { relationships },
-          },
-        }) => (
-          <div>
-            {relationships && relationships.length > 0
-              ? relationships.map((relationship: RelationshipValue, index) => {
-                  return (
-                    <div key={relationship.uuid ?? relationship.clientId} className={sectionStyles.formSection}>
-                      <RelationshipView
-                        relationship={relationship}
-                        index={index}
-                        displayRelationshipTypes={displayRelationshipTypes}
-                        remove={remove}
-                      />
-                    </div>
-                  );
-                })
-              : null}
-            <div className={styles.actions}>
-              <Button
-                kind="ghost"
-                onClick={() =>
-                  push({
-                    clientId: v4(),
-                    relatedPersonUuid: '',
-                    action: 'ADD',
-                  })
-                }>
-                {t('addRelationshipButtonText', 'Add Relationship')}
-              </Button>
-            </div>
-          </div>
-        )}
-      </FieldArray>
+    <section aria-label={t('relationshipsSectionLabel', 'Relationships section')}>
+      <div>
+        {relationships && relationships.length > 0
+          ? relationships.map((relationship: RelationshipValue, index) => {
+              return (
+                <div key={relationship.uuid ?? relationship.clientId} className={sectionStyles.formSection}>
+                  <RelationshipView
+                    relationship={relationship}
+                    index={index}
+                    displayRelationshipTypes={displayRelationshipTypes}
+                    remove={remove}
+                  />
+                </div>
+              );
+            })
+          : null}
+        <div className={styles.actions}>
+          <Button
+            kind="ghost"
+            onClick={() =>
+              append(
+                {
+                  clientId: v4(),
+                  relatedPersonUuid: '',
+                  action: 'ADD',
+                } as RelationshipValue,
+                { shouldFocus: false },
+              )
+            }>
+            {t('addRelationshipButtonText', 'Add Relationship')}
+          </Button>
+        </div>
+      </div>
     </section>
   );
 };

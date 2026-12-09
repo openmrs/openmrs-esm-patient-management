@@ -1,12 +1,13 @@
 import React from 'react';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import userEvent from '@testing-library/user-event';
-import { Form, Formik } from 'formik';
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { getDefaultsFromConfigSchema, reportError } from '@openmrs/esm-framework';
+import { esmPatientRegistrationSchema, type RegistrationConfig } from '../../../config-schema';
 import { useConceptAnswers } from '../field.resource';
 import { CodedPersonAttributeField } from './coded-person-attribute-field.component';
-import { initialFormValues } from '../../patient-registration.component';
-import { type FormValues } from '../../patient-registration.types';
+import { renderWithRegistrationForm } from '../../../test-utils/render-with-registration-form';
+import type { FormValues } from '../../patient-registration.types';
 
 const mockUseConceptAnswers = vi.mocked(useConceptAnswers);
 
@@ -26,9 +27,9 @@ const personAttributeType = {
 const answerConceptSetUuid = '6682d17f-0777-45e4-a39b-93f77eb3531c';
 
 /**
- * Helper to render CodedPersonAttributeField with Formik render props for state-dependent tests.
+ * Helper to render CodedPersonAttributeField in a registration form for state-dependent tests.
  */
-const renderCodedPersonAttributeFieldWithFormik = (
+const renderCodedPersonAttributeFieldInForm = (
   props: {
     answerConceptSetUuid?: string | null;
     customConceptAnswers?: Array<{ uuid: string; label?: string }>;
@@ -36,41 +37,34 @@ const renderCodedPersonAttributeFieldWithFormik = (
     displayStyle?: 'dropdown' | 'radio';
   } = {},
   initialValues: Partial<FormValues> = {},
-  options?: { enableReinitialize?: boolean },
+  { withValidation = false }: { withValidation?: boolean } = {},
 ) => {
   const defaultValues = {
     attributes: {},
     ...initialValues,
   };
 
-  let formValuesRef: FormValues = { ...initialFormValues, ...defaultValues } as FormValues;
-
-  const utils = render(
-    <Formik initialValues={defaultValues} onSubmit={() => {}} enableReinitialize={options?.enableReinitialize}>
-      {({ setFieldValue, values, setFieldTouched }) => {
-        formValuesRef = { ...initialFormValues, ...values } as FormValues;
-        return (
-          <Form aria-label="attribute-form">
-            <CodedPersonAttributeField
-              id="attributeId"
-              personAttributeType={personAttributeType}
-              answerConceptSetUuid={props.answerConceptSetUuid ?? answerConceptSetUuid}
-              label={personAttributeType.display}
-              customConceptAnswers={props.customConceptAnswers ?? []}
-              required={props.required ?? false}
-              displayStyle={props.displayStyle}
-            />
-            <button type="submit">Submit</button>
-          </Form>
-        );
-      }}
-    </Formik>,
+  return renderWithRegistrationForm(
+    <>
+      <CodedPersonAttributeField
+        id="attributeId"
+        personAttributeType={personAttributeType}
+        answerConceptSetUuid={props.answerConceptSetUuid ?? answerConceptSetUuid}
+        label={personAttributeType.display}
+        customConceptAnswers={props.customConceptAnswers ?? []}
+        required={props.required ?? false}
+        displayStyle={props.displayStyle}
+      />
+      <button type="submit">Submit</button>
+    </>,
+    {
+      initialValues: defaultValues,
+      withValidation,
+      config: withValidation
+        ? getDefaultsFromConfigSchema<RegistrationConfig>(esmPatientRegistrationSchema)
+        : undefined,
+    },
   );
-
-  return {
-    ...utils,
-    getFormValues: () => formValuesRef,
-  };
 };
 
 describe('CodedPersonAttributeField', () => {
@@ -89,7 +83,7 @@ describe('CodedPersonAttributeField', () => {
 
   describe('Rendering', () => {
     it('renders the conceptAnswers as select options', () => {
-      renderCodedPersonAttributeFieldWithFormik();
+      renderCodedPersonAttributeFieldInForm();
 
       expect(screen.getByLabelText(/Referred by/i)).toBeInTheDocument();
       expect(screen.getByText(/Option 1/i)).toBeInTheDocument();
@@ -97,7 +91,7 @@ describe('CodedPersonAttributeField', () => {
     });
 
     it('renders customConceptAnswers as select options when they are provided', () => {
-      renderCodedPersonAttributeFieldWithFormik({
+      renderCodedPersonAttributeFieldInForm({
         customConceptAnswers: [
           {
             uuid: 'A',
@@ -118,42 +112,104 @@ describe('CodedPersonAttributeField', () => {
     });
   });
 
+  describe('Form binding', () => {
+    it('names the select after the form path of the attribute', () => {
+      renderCodedPersonAttributeFieldInForm();
+
+      expect(screen.getByRole('combobox', { name: /Referred by/i })).toHaveAttribute(
+        'name',
+        `attributes.${personAttributeType.uuid}`,
+      );
+    });
+
+    it('selects the initial value', () => {
+      renderCodedPersonAttributeFieldInForm({}, { attributes: { [personAttributeType.uuid]: '2' } });
+
+      expect((screen.getByRole('combobox', { name: /Referred by/i }) as HTMLSelectElement).value).toBe('2');
+    });
+
+    it('stores an empty string when "Select an option" is chosen', async () => {
+      const user = userEvent.setup();
+      const { getValues } = renderCodedPersonAttributeFieldInForm(
+        {},
+        { attributes: { [personAttributeType.uuid]: '1' } },
+      );
+
+      await user.selectOptions(screen.getByRole('combobox', { name: /Referred by/i }), 'Select an option');
+
+      await waitFor(() => expect(getValues().attributes[personAttributeType.uuid]).toBe(''));
+    });
+
+    it('touches the attribute path on blur', async () => {
+      const user = userEvent.setup();
+      const { getTouched } = renderCodedPersonAttributeFieldInForm();
+
+      await user.click(screen.getByRole('combobox', { name: /Referred by/i }));
+      await user.tab();
+
+      await waitFor(() => expect(getTouched()).toEqual({ attributes: { [personAttributeType.uuid]: true } }));
+    });
+  });
+
+  describe('Misconfiguration', () => {
+    beforeEach(() => {
+      vi.mocked(reportError).mockImplementation(() => {});
+    });
+
+    it('renders nothing when there are no answers and no answer concept set', async () => {
+      mockUseConceptAnswers.mockReturnValue({ data: null, isLoading: false, error: null });
+
+      renderCodedPersonAttributeFieldInForm({ answerConceptSetUuid: '' });
+
+      await waitFor(() => expect(screen.queryByRole('combobox')).not.toBeInTheDocument());
+      expect(reportError).toHaveBeenCalled();
+    });
+
+    it('renders nothing when the answer concept set has no answers', async () => {
+      mockUseConceptAnswers.mockReturnValue({ data: [], isLoading: false, error: null });
+
+      renderCodedPersonAttributeFieldInForm();
+
+      await waitFor(() => expect(screen.queryByRole('combobox')).not.toBeInTheDocument());
+    });
+  });
+
   describe('User interaction', () => {
     it('allows user to select an option', async () => {
       const user = userEvent.setup();
-      const { getFormValues } = renderCodedPersonAttributeFieldWithFormik();
+      const { getValues } = renderCodedPersonAttributeFieldInForm();
 
       const select = screen.getByRole('combobox', { name: /Referred by/i }) as HTMLSelectElement;
       await user.selectOptions(select, '1');
 
       await waitFor(() => {
-        expect(getFormValues().attributes[personAttributeType.uuid]).toBe('1');
+        expect(getValues().attributes[personAttributeType.uuid]).toBe('1');
       });
       expect(select.value).toBe('1');
     });
 
     it('allows user to switch between options', async () => {
       const user = userEvent.setup();
-      const { getFormValues } = renderCodedPersonAttributeFieldWithFormik();
+      const { getValues } = renderCodedPersonAttributeFieldInForm();
 
       const select = screen.getByRole('combobox', { name: /Referred by/i }) as HTMLSelectElement;
 
       // Select first option
       await user.selectOptions(select, '1');
       await waitFor(() => {
-        expect(getFormValues().attributes[personAttributeType.uuid]).toBe('1');
+        expect(getValues().attributes[personAttributeType.uuid]).toBe('1');
       });
 
       // Switch to second option
       await user.selectOptions(select, '2');
       await waitFor(() => {
-        expect(getFormValues().attributes[personAttributeType.uuid]).toBe('2');
+        expect(getValues().attributes[personAttributeType.uuid]).toBe('2');
       });
     });
 
     it('allows user to select custom concept answers', async () => {
       const user = userEvent.setup();
-      const { getFormValues } = renderCodedPersonAttributeFieldWithFormik({
+      const { getValues } = renderCodedPersonAttributeFieldInForm({
         customConceptAnswers: [
           {
             uuid: 'A',
@@ -170,21 +226,21 @@ describe('CodedPersonAttributeField', () => {
       await user.selectOptions(select, 'A');
 
       await waitFor(() => {
-        expect(getFormValues().attributes[personAttributeType.uuid]).toBe('A');
+        expect(getValues().attributes[personAttributeType.uuid]).toBe('A');
       });
     });
   });
 
   describe('Required field', () => {
     it('renders as required when required prop is true', () => {
-      renderCodedPersonAttributeFieldWithFormik({ required: true });
+      renderCodedPersonAttributeFieldInForm({ required: true });
 
       const select = screen.getByRole('combobox', { name: /Referred by/i });
       expect(select).toBeRequired();
     });
 
     it('renders as optional when required prop is false', () => {
-      renderCodedPersonAttributeFieldWithFormik({ required: false });
+      renderCodedPersonAttributeFieldInForm({ required: false });
 
       const select = screen.getByRole('combobox', { name: /Referred by/i });
       expect(select).not.toBeRequired();
@@ -199,7 +255,7 @@ describe('CodedPersonAttributeField', () => {
         error: null,
       });
 
-      renderCodedPersonAttributeFieldWithFormik();
+      renderCodedPersonAttributeFieldInForm();
 
       // Component returns null while loading, so select should not be in document
       expect(screen.queryByRole('combobox', { name: /Referred by/i })).not.toBeInTheDocument();
@@ -208,7 +264,7 @@ describe('CodedPersonAttributeField', () => {
 
   describe('Radio display style and validation', () => {
     it('renders radio buttons with options when displayStyle is radio', () => {
-      renderCodedPersonAttributeFieldWithFormik({ displayStyle: 'radio' });
+      renderCodedPersonAttributeFieldInForm({ displayStyle: 'radio' });
 
       expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
       expect(screen.getByRole('radio', { name: 'Option 1' })).toBeInTheDocument();
@@ -217,29 +273,30 @@ describe('CodedPersonAttributeField', () => {
 
     it('updates form values when a radio option is clicked', async () => {
       const user = userEvent.setup();
-      const { getFormValues } = renderCodedPersonAttributeFieldWithFormik({ displayStyle: 'radio' });
+      const { getValues } = renderCodedPersonAttributeFieldInForm({ displayStyle: 'radio' });
 
       await user.click(screen.getByRole('radio', { name: 'Option 2' }));
-      expect(getFormValues().attributes[personAttributeType.uuid]).toBe('2');
+      expect(getValues().attributes[personAttributeType.uuid]).toBe('2');
     });
 
     it('allows an optional radio answer to be cleared', async () => {
       const user = userEvent.setup();
-      const { getFormValues } = renderCodedPersonAttributeFieldWithFormik({ displayStyle: 'radio', required: false });
+      const { getValues } = renderCodedPersonAttributeFieldInForm({ displayStyle: 'radio', required: false });
 
       await user.click(screen.getByRole('radio', { name: 'Option 1' }));
       await user.click(screen.getByRole('button', { name: /clear selection/i }));
 
-      expect(getFormValues().attributes[personAttributeType.uuid] ?? '').toBe('');
+      expect(getValues().attributes[personAttributeType.uuid] ?? '').toBe('');
     });
 
     it('shows validation error when required and submitted without selection', async () => {
       const user = userEvent.setup();
-      renderCodedPersonAttributeFieldWithFormik({ displayStyle: 'radio', required: true });
+      renderCodedPersonAttributeFieldInForm({ displayStyle: 'radio', required: true }, {}, { withValidation: true });
 
       expect(screen.queryByText(/This field is required/i)).not.toBeInTheDocument();
 
-      fireEvent.submit(screen.getByRole('form', { name: 'attribute-form' }));
+      // Native validation blocks a click on the submit button in jsdom.
+      fireEvent.submit(screen.getByRole('button', { name: 'Submit' }));
 
       await waitFor(() => {
         expect(screen.getByText(/This field is required/i)).toBeInTheDocument();

@@ -1,77 +1,48 @@
 import React from 'react';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import userEvent from '@testing-library/user-event';
-import { Formik, Form } from 'formik';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import { getDefaultsFromConfigSchema, useConfig } from '@openmrs/esm-framework';
-import { PatientRegistrationContextProvider } from '../../patient-registration-context';
+import { renderWithRegistrationForm } from '../../../test-utils/render-with-registration-form';
 import { initialFormValues } from '../../patient-registration.component';
-import { getValidationSchema } from '../../validation/patient-registration-validation';
 import { GenderField } from './gender-field.component';
-import { type FormValues } from '../../patient-registration.types';
 import { type RegistrationConfig, esmPatientRegistrationSchema } from '../../../config-schema';
+import { useFormHelpers } from '../../form-adapter';
+import type { FormValues } from '../../patient-registration.types';
 
 const mockUseConfig = vi.mocked(useConfig<RegistrationConfig>);
 
-/**
- * Helper to render GenderField with Formik render props for state-dependent tests.
- * Returns the render result and a ref to access form values.
- */
-const renderGenderFieldWithFormik = (
-  initialValues: Partial<FormValues> = {},
-  options?: { enableReinitialize?: boolean; withValidation?: boolean },
-) => {
-  const defaultValues = {
-    gender: '',
-    ...initialValues,
-  };
-
-  let formValuesRef: FormValues = { ...initialFormValues, ...defaultValues } as FormValues;
-  const config = mockUseConfig();
-  const validationSchema = options?.withValidation
-    ? getValidationSchema(config, (key: string, defaultValue: string) => defaultValue)
-    : null;
-
-  const utils = render(
-    <Formik
-      initialValues={defaultValues}
-      onSubmit={() => {}}
-      enableReinitialize={options?.enableReinitialize}
-      validationSchema={validationSchema || undefined}
-      validateOnChange={true}
-      validateOnBlur={true}>
-      {({ setFieldValue, values, setFieldTouched, errors, touched }) => {
-        formValuesRef = { ...initialFormValues, ...values } as FormValues;
-        return (
-          <Form>
-            <PatientRegistrationContextProvider
-              value={{
-                identifierTypes: [],
-                values: formValuesRef,
-                validationSchema: validationSchema,
-                inEditMode: false,
-                setFieldValue: setFieldValue as any,
-                setCapturePhotoProps: vi.fn(),
-                setFieldTouched: setFieldTouched as any,
-                currentPhoto: '',
-                initialFormValues: formValuesRef,
-              }}>
-              <GenderField />
-            </PatientRegistrationContextProvider>
-          </Form>
-        );
-      }}
-    </Formik>,
+/** Marks `gender` touched on click through the form helpers, as the submit does. */
+const TouchGenderButton: React.FC = () => {
+  const { setFieldTouched } = useFormHelpers();
+  return (
+    <button type="button" onClick={() => setFieldTouched('gender', true)}>
+      Touch gender
+    </button>
   );
+};
 
-  return {
-    ...utils,
-    getFormValues: () => formValuesRef,
-  };
+/** Changes `givenName` on click, which validates the whole form. */
+const ChangeOtherFieldButton: React.FC = () => {
+  const { setFieldValue } = useFormHelpers();
+  return (
+    <button type="button" onClick={() => setFieldValue('givenName', 'John')}>
+      Change another field
+    </button>
+  );
 };
 
 /**
- * Helper to render GenderField with mocked Formik functions (for simple rendering tests).
+ * Helper to render GenderField in a registration form for state-dependent tests.
+ */
+const renderGenderFieldInForm = (initialValues: Partial<FormValues> = {}, options?: { withValidation?: boolean }) =>
+  renderWithRegistrationForm(<GenderField />, {
+    initialValues: { gender: '', ...initialValues },
+    withValidation: options?.withValidation,
+  });
+
+/**
+ * Helper to render GenderField with mocked form functions (for simple rendering tests).
  */
 const renderGenderField = (initialValues: Partial<FormValues> = {}) => {
   const defaultValues = {
@@ -79,26 +50,15 @@ const renderGenderField = (initialValues: Partial<FormValues> = {}) => {
     ...initialValues,
   };
 
-  return render(
-    <Formik initialValues={defaultValues} onSubmit={() => {}}>
-      <Form>
-        <PatientRegistrationContextProvider
-          value={{
-            identifierTypes: [],
-            values: { ...initialFormValues, ...defaultValues } as FormValues,
-            validationSchema: null,
-            inEditMode: false,
-            setFieldValue: vi.fn().mockResolvedValue(undefined),
-            setCapturePhotoProps: vi.fn(),
-            setFieldTouched: vi.fn().mockResolvedValue(undefined),
-            currentPhoto: '',
-            initialFormValues: { ...initialFormValues, ...defaultValues } as FormValues,
-          }}>
-          <GenderField />
-        </PatientRegistrationContextProvider>
-      </Form>
-    </Formik>,
-  );
+  return renderWithRegistrationForm(<GenderField />, {
+    initialValues: defaultValues,
+    contextValues: {
+      values: { ...initialFormValues, ...defaultValues } as FormValues,
+      setFieldValue: vi.fn().mockResolvedValue(undefined),
+      setFieldTouched: vi.fn().mockResolvedValue(undefined),
+      initialFormValues: { ...initialFormValues, ...defaultValues } as FormValues,
+    },
+  });
 };
 
 describe('GenderField', () => {
@@ -149,7 +109,7 @@ describe('GenderField', () => {
   describe('Gender selection', () => {
     it('updates form value when user selects female', async () => {
       const user = userEvent.setup();
-      const { getFormValues } = renderGenderFieldWithFormik({ gender: 'male' });
+      const { getValues } = renderGenderFieldInForm({ gender: 'male' });
 
       await user.click(screen.getByText(/female/i));
 
@@ -157,12 +117,12 @@ describe('GenderField', () => {
         expect(screen.getByLabelText(/female/i)).toBeChecked();
       });
       expect(screen.getByLabelText(/^male/i)).not.toBeChecked();
-      expect(getFormValues().gender).toBe('female');
+      expect(getValues().gender).toBe('female');
     });
 
     it('updates form value when user selects male', async () => {
       const user = userEvent.setup();
-      const { getFormValues } = renderGenderFieldWithFormik({ gender: 'female' });
+      const { getValues } = renderGenderFieldInForm({ gender: 'female' });
 
       await user.click(screen.getByText(/^male/i));
 
@@ -170,24 +130,24 @@ describe('GenderField', () => {
         expect(screen.getByLabelText(/^male/i)).toBeChecked();
       });
       expect(screen.getByLabelText(/female/i)).not.toBeChecked();
-      expect(getFormValues().gender).toBe('male');
+      expect(getValues().gender).toBe('male');
     });
 
     it('updates form value when user selects other', async () => {
       const user = userEvent.setup();
-      const { getFormValues } = renderGenderFieldWithFormik();
+      const { getValues } = renderGenderFieldInForm();
 
       await user.click(screen.getByText(/other/i));
 
       await waitFor(() => {
         expect(screen.getByLabelText(/other/i)).toBeChecked();
       });
-      expect(getFormValues().gender).toBe('other');
+      expect(getValues().gender).toBe('other');
     });
 
     it('updates form value when user selects unknown', async () => {
       const user = userEvent.setup();
-      const { getFormValues } = renderGenderFieldWithFormik({ gender: 'male' });
+      const { getValues } = renderGenderFieldInForm({ gender: 'male' });
 
       await user.click(screen.getByText(/unknown/i));
 
@@ -195,11 +155,11 @@ describe('GenderField', () => {
         expect(screen.getByLabelText(/unknown/i)).toBeChecked();
       });
       expect(screen.getByLabelText(/^male/i)).not.toBeChecked();
-      expect(getFormValues().gender).toBe('unknown');
+      expect(getValues().gender).toBe('unknown');
     });
 
     it('displays the initial gender value correctly', () => {
-      renderGenderFieldWithFormik({ gender: 'female' });
+      renderGenderFieldInForm({ gender: 'female' });
 
       expect(screen.getByLabelText(/female/i)).toBeChecked();
       expect(screen.getByLabelText(/^male/i)).not.toBeChecked();
@@ -207,44 +167,44 @@ describe('GenderField', () => {
 
     it('allows switching between all gender options', async () => {
       const user = userEvent.setup();
-      const { getFormValues } = renderGenderFieldWithFormik();
+      const { getValues } = renderGenderFieldInForm();
 
       // Select male
       await user.click(screen.getByText(/^male/i));
       await waitFor(() => {
-        expect(getFormValues().gender).toBe('male');
+        expect(getValues().gender).toBe('male');
       });
 
       // Switch to female
       await user.click(screen.getByText(/female/i));
       await waitFor(() => {
-        expect(getFormValues().gender).toBe('female');
+        expect(getValues().gender).toBe('female');
       });
 
       // Switch to other
       await user.click(screen.getByText(/other/i));
       await waitFor(() => {
-        expect(getFormValues().gender).toBe('other');
+        expect(getValues().gender).toBe('other');
       });
 
       // Switch to unknown
       await user.click(screen.getByText(/unknown/i));
       await waitFor(() => {
-        expect(getFormValues().gender).toBe('unknown');
+        expect(getValues().gender).toBe('unknown');
       });
     });
   });
 
   describe('Validation error display', () => {
     it('does not show error when field is not touched', () => {
-      renderGenderFieldWithFormik({ gender: '' }, { withValidation: true });
+      renderGenderFieldInForm({ gender: '' }, { withValidation: true });
 
       expect(screen.queryByText(/gender is required/i)).not.toBeInTheDocument();
     });
 
     it('shows error message when user selects a gender and then form is validated', async () => {
       const user = userEvent.setup();
-      const { getFormValues } = renderGenderFieldWithFormik({ gender: '' }, { withValidation: true });
+      const { getValues } = renderGenderFieldInForm({ gender: '' }, { withValidation: true });
 
       // Initially no error (field not touched)
       expect(screen.queryByText(/gender is required/i)).not.toBeInTheDocument();
@@ -253,7 +213,7 @@ describe('GenderField', () => {
       await user.click(screen.getByText(/^male/i));
 
       await waitFor(() => {
-        expect(getFormValues().gender).toBe('male');
+        expect(getValues().gender).toBe('male');
       });
 
       // After valid selection, no error should appear (user-visible)
@@ -263,7 +223,7 @@ describe('GenderField', () => {
 
     it('clears error message when valid gender is selected', async () => {
       const user = userEvent.setup();
-      renderGenderFieldWithFormik({ gender: '' }, { withValidation: true });
+      renderGenderFieldInForm({ gender: '' }, { withValidation: true });
 
       // Initially no error (field not touched)
       expect(screen.queryByText(/gender is required/i)).not.toBeInTheDocument();
@@ -278,6 +238,75 @@ describe('GenderField', () => {
 
       // Error should not appear after valid selection (user-visible)
       expect(screen.queryByText(/gender is required/i)).not.toBeInTheDocument();
+    });
+
+    it('shows the error of an empty sex once the field is touched', async () => {
+      const user = userEvent.setup();
+      renderWithRegistrationForm(
+        <>
+          <GenderField />
+          <TouchGenderButton />
+          <ChangeOtherFieldButton />
+        </>,
+        { initialValues: { gender: '' }, withValidation: true },
+      );
+
+      await user.click(screen.getByRole('button', { name: 'Change another field' }));
+
+      expect(screen.queryByText('Gender is required')).not.toBeInTheDocument();
+
+      await user.click(screen.getByRole('button', { name: 'Touch gender' }));
+
+      expect(await screen.findByText('Gender is required')).toBeInTheDocument();
+    });
+  });
+
+  describe('Form state', () => {
+    it('marks the field touched when a sex is selected', async () => {
+      const user = userEvent.setup();
+      const { getValues, getTouched } = renderGenderFieldInForm();
+
+      expect(getTouched().gender).toBeUndefined();
+
+      await user.click(screen.getByText(/female/i));
+
+      expect(getValues().gender).toBe('female');
+      expect(getTouched().gender).toBe(true);
+    });
+
+    it('validates the form once when a sex is selected', async () => {
+      const user = userEvent.setup();
+      const resolver = vi.fn(async (values: FormValues) => ({ values, errors: {} }));
+      renderWithRegistrationForm(<GenderField />, { initialValues: { gender: '' }, resolver });
+
+      await user.click(screen.getByText(/female/i));
+      await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+
+      expect(resolver).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows a value set from outside the field', async () => {
+      const user = userEvent.setup();
+      const SetGenderButton: React.FC = () => {
+        const { setFieldValue } = useFormHelpers();
+        return (
+          <button type="button" onClick={() => setFieldValue('gender', 'other')}>
+            Set gender
+          </button>
+        );
+      };
+      renderWithRegistrationForm(
+        <>
+          <GenderField />
+          <SetGenderButton />
+        </>,
+        { initialValues: { gender: 'male' } },
+      );
+
+      await user.click(screen.getByRole('button', { name: 'Set gender' }));
+
+      await waitFor(() => expect(screen.getByLabelText(/other/i)).toBeChecked());
+      expect(screen.getByLabelText(/^male/i)).not.toBeChecked();
     });
   });
 });

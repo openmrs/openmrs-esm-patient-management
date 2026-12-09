@@ -1,11 +1,13 @@
 import React, { useCallback } from 'react';
+import { useController, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { ContentSwitcher, Switch } from '@carbon/react';
-import { useField } from 'formik';
 import { ExtensionSlot, useConfig } from '@openmrs/esm-framework';
-import { type RegistrationConfig } from '../../../config-schema';
+import { useFormHelpers } from '../../form-adapter';
 import { usePatientRegistrationContext } from '../../patient-registration-context';
 import { Input } from '../../input/basic-input/input/input.component';
+import type { RegistrationConfig } from '../../../config-schema';
+import type { FormValues } from '../../patient-registration.types';
 import styles from '../field.scss';
 
 export const unidentifiedPatientAttributeTypeUuid = '8b56eac7-5c76-4b9c-8c6f-1deab8d3fc47';
@@ -21,7 +23,7 @@ function checkNumber(value: string) {
 
 export const NameField = () => {
   const { t } = useTranslation();
-  const { setCapturePhotoProps, currentPhoto, setFieldValue, setFieldTouched } = usePatientRegistrationContext();
+  const { setCapturePhotoProps, currentPhoto, setFieldTouched } = usePatientRegistrationContext();
 
   const {
     fieldConfigurations: {
@@ -36,9 +38,15 @@ export const NameField = () => {
     },
   } = useConfig<RegistrationConfig>();
 
-  const [{ value: isPatientUnknownValue }, , { setValue: setUnknownPatient }] = useField<string>(
-    `attributes.${unidentifiedPatientAttributeTypeUuid}`,
-  );
+  const unknownPatientPath = `attributes.${unidentifiedPatientAttributeTypeUuid}` as const;
+  // The name toggle writes these fields, so this component owns their controllers and gives them to the inputs.
+  const givenName = useController<FormValues>({ name: 'givenName' });
+  const familyName = useController<FormValues>({ name: 'familyName' });
+  // Not `useController`: no input shows the attribute, and registering it would add it as `undefined` to the form
+  // values of a patient who does not have it.
+  const isPatientUnknownValue = useWatch<FormValues>({ name: unknownPatientPath }) as string | undefined;
+  const { setFieldValue: setFormFieldValue } = useFormHelpers();
+  const setUnknownPatient = (value: string) => setFormFieldValue(unknownPatientPath, value);
 
   const isPatientUnknown = isPatientUnknownValue === 'true';
 
@@ -57,21 +65,23 @@ export const NameField = () => {
 
   const toggleNameKnown = (e) => {
     if (e.name === 'known') {
-      setFieldValue('givenName', '');
-      setFieldValue('familyName', '');
+      givenName.field.onChange('');
+      familyName.field.onChange('');
       setUnknownPatient('false');
     } else {
-      setFieldValue('givenName', defaultUnknownGivenName);
-      setFieldValue('familyName', defaultUnknownFamilyName);
+      givenName.field.onChange(defaultUnknownGivenName);
+      familyName.field.onChange(defaultUnknownFamilyName);
       setUnknownPatient('true');
     }
-    setFieldTouched('givenName', true);
-    setFieldTouched('familyName', true);
-    setFieldTouched(`attributes.${unidentifiedPatientAttributeTypeUuid}`, true, false);
+    // The writes above already validate: the names through their controllers, the attribute through `setValue`.
+    setFieldTouched('givenName', true, false);
+    setFieldTouched('familyName', true, false);
+    setFieldTouched(unknownPatientPath, true, false);
   };
 
   const firstNameField = (
     <Input
+      controller={givenName}
       id="givenName"
       name="givenName"
       labelText={t('givenNameLabelText', 'First Name')}
@@ -91,6 +101,7 @@ export const NameField = () => {
 
   const familyNameField = (
     <Input
+      controller={familyName}
       id="familyName"
       name="familyName"
       labelText={t('familyNameLabelText', 'Family Name')}

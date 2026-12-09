@@ -1,11 +1,13 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import classNames from 'classnames';
+import { useController } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { Field, getIn } from 'formik';
 import { Button, Layer, RadioButton, RadioButtonGroup, Select, SelectItem } from '@carbon/react';
 import { reportError } from '@openmrs/esm-framework';
-import { type PersonAttributeTypeResponse } from '../../patient-registration.types';
 import { useConceptAnswers } from '../field.resource';
+import { usePatternRule } from '../../validation/pattern-rules';
+import type { FieldPath } from 'react-hook-form';
+import type { FormValues, PersonAttributeTypeResponse } from '../../patient-registration.types';
 import styles from './../field.scss';
 
 export interface CodedPersonAttributeFieldProps {
@@ -33,16 +35,17 @@ export function CodedPersonAttributeField({
 
   const { t } = useTranslation();
   const fieldName = `attributes.${personAttributeType.uuid}`;
-  const [error, setError] = useState(false);
-
-  const validate = useCallback(
-    (value: string) => {
-      if (required && !value) {
-        return t('attributeFieldRequired', 'This field is required');
-      }
-    },
-    [required, t],
+  const {
+    field: { value, onChange, onBlur, ref },
+    fieldState: { error: fieldError },
+  } = useController<FormValues>({ name: fieldName as FieldPath<FormValues> });
+  usePatternRule(
+    required
+      ? { path: fieldName, required: true, message: t('attributeFieldRequired', 'This field is required') }
+      : null,
   );
+  const errorMessage = fieldError?.message;
+  const [error, setError] = useState(false);
 
   useEffect(() => {
     if (!answerConceptSetUuid && !customConceptAnswers.length) {
@@ -104,70 +107,59 @@ export function CodedPersonAttributeField({
     <div className={classNames(styles.customField, styles.halfWidthInDesktopView)}>
       {!isLoadingConceptAnswers ? (
         <Layer>
-          <Field name={fieldName} validate={validate}>
-            {({ field, form: { touched, errors, submitCount, setFieldValue, setFieldTouched }, meta }) => {
-              const fieldError = (meta.error || getIn(errors, fieldName)) as string | undefined;
-              const isFieldTouched = meta.touched || Boolean(getIn(touched, fieldName)) || submitCount > 0;
-              const isInvalid = Boolean(isFieldTouched && fieldError);
-              const errorMessage = fieldError;
-
-              if (displayStyle === 'radio') {
-                return (
-                  <>
-                    <RadioButtonGroup
-                      name={fieldName}
-                      legendText={label ?? personAttributeType?.display}
-                      orientation="horizontal"
-                      invalid={isInvalid}
-                      invalidText={errorMessage ? t(errorMessage, errorMessage) : undefined}
-                      required={required}
-                      valueSelected={field.value}
-                      onChange={(value) => {
-                        setFieldValue(fieldName, value);
-                        setFieldTouched(fieldName, true, false);
-                      }}>
-                      {answers.map((answer) => (
-                        <RadioButton
-                          key={answer.uuid}
-                          id={`${id}-${answer.uuid}`}
-                          labelText={answer.label}
-                          value={answer.uuid}
-                        />
-                      ))}
-                    </RadioButtonGroup>
-                    {!required && field.value ? (
-                      <Button
-                        kind="ghost"
-                        size="sm"
-                        onClick={() => {
-                          setFieldValue(fieldName, '');
-                          setFieldTouched(fieldName, true, false);
-                        }}>
-                        {t('clearSelection', 'Clear selection')}
-                      </Button>
-                    ) : null}
-                  </>
-                );
-              }
-              return (
-                <>
-                  <Select
-                    id={id}
-                    name={`person-attribute-${personAttributeType.uuid}`}
-                    labelText={label ?? personAttributeType?.display}
-                    invalid={isInvalid}
-                    invalidText={errorMessage ? t(errorMessage, errorMessage) : undefined}
-                    required={required}
-                    {...field}>
-                    <SelectItem value={''} text={t('selectAnOption', 'Select an option')} />
-                    {answers.map((answer) => (
-                      <SelectItem key={answer.uuid} value={answer.uuid} text={answer.label} />
-                    ))}
-                  </Select>
-                </>
-              );
-            }}
-          </Field>
+          {displayStyle === 'radio' ? (
+            <>
+              <RadioButtonGroup
+                name={fieldName}
+                legendText={label ?? personAttributeType?.display}
+                orientation="horizontal"
+                invalid={Boolean(errorMessage)}
+                invalidText={errorMessage}
+                required={required}
+                valueSelected={(value as string) ?? ''}
+                onChange={(selected) => {
+                  onChange(selected);
+                  onBlur();
+                }}>
+                {answers.map((answer) => (
+                  <RadioButton
+                    key={answer.uuid}
+                    id={`${id}-${answer.uuid}`}
+                    labelText={answer.label}
+                    value={answer.uuid}
+                  />
+                ))}
+              </RadioButtonGroup>
+              {!required && value ? (
+                <Button
+                  kind="ghost"
+                  size="sm"
+                  onClick={() => {
+                    onChange('');
+                    onBlur();
+                  }}>
+                  {t('clearSelection', 'Clear selection')}
+                </Button>
+              ) : null}
+            </>
+          ) : (
+            <Select
+              id={id}
+              labelText={label ?? personAttributeType?.display}
+              invalid={Boolean(errorMessage)}
+              invalidText={errorMessage}
+              required={required}
+              name={fieldName}
+              value={value as string}
+              onChange={onChange}
+              onBlur={onBlur}
+              ref={ref}>
+              <SelectItem value={''} text={t('selectAnOption', 'Select an option')} />
+              {answers.map((answer) => (
+                <SelectItem key={answer.uuid} value={answer.uuid} text={answer.label} />
+              ))}
+            </Select>
+          )}
         </Layer>
       ) : null}
     </div>
