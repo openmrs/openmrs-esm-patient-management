@@ -2,7 +2,7 @@ import React from 'react';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { ExtensionSlot } from '@openmrs/esm-framework';
+import { ExtensionSlot, useFeatureFlag } from '@openmrs/esm-framework';
 import type * as SWR from 'swr';
 import { renderWithSwr } from 'tools';
 import useWardLocation from '../hooks/useWardLocation';
@@ -18,6 +18,7 @@ const mockUseWardPatientGrouping = vi.mocked(useWardPatientGrouping);
 const mockUseWardConfig = vi.mocked(useWardConfig);
 const mockUseMotherChildrenRelationshipsByPatient = vi.mocked(useMotherChildrenRelationshipsByPatient);
 const mockExtensionSlot = vi.mocked(ExtensionSlot);
+const mockUseFeatureFlag = vi.mocked(useFeatureFlag);
 
 vi.mock('../hooks/useWardLocation', () => ({
   default: vi.fn(),
@@ -82,6 +83,7 @@ beforeEach(() => {
     error: undefined,
   } as unknown as ReturnType<typeof useMotherChildrenRelationshipsByPatient>);
   mockExtensionSlot.mockImplementation(({ name }) => <div data-testid={name} />);
+  mockUseFeatureFlag.mockReturnValue(true);
   mockMutate.mockClear();
 });
 
@@ -115,6 +117,17 @@ describe('WardHome', () => {
         state: { locationUuid: 'ward-location-uuid', locationName: 'Ward A' },
       }),
     );
+  });
+
+  it('hides the Beds tab and its extension when the bed management backend is unavailable', () => {
+    mockUseFeatureFlag.mockImplementation((featureFlag) => featureFlag !== 'bedmanagement-module');
+
+    renderWithSwr(<WardHome />);
+
+    expect(screen.getByRole('tab', { name: 'Ward view' })).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'Beds' })).not.toBeInTheDocument();
+    expect(screen.queryByTestId('ward-beds-slot')).not.toBeInTheDocument();
+    expect(screen.getByText('Ward view content')).toBeInTheDocument();
   });
 
   it('revalidates the current ward admission locations when returning to the Ward view', async () => {

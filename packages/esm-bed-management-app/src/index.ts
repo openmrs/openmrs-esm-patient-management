@@ -17,6 +17,8 @@ export function startupApp() {
 
 export const root = getAsyncLifecycle(() => import('./root.component'), options);
 
+export const adminCardLink = getAsyncLifecycle(() => import('./admin-card-link.component'), options);
+
 export const wardBedsAdministration = getAsyncLifecycle(
   () => import('./bed-administration/bed-administration-table.component'),
   options,
@@ -27,15 +29,6 @@ export const summaryLeftPanelLink = getSyncLifecycle(
     name: 'bed-management',
     // t('summary', 'Summary')
     title: 'Summary',
-  }),
-  options,
-);
-
-export const adminLeftPanelLink = getSyncLifecycle(
-  createLeftPanelLink({
-    name: 'bed-administration',
-    // t('bedAllocation', 'Bed allocation')
-    title: 'Bed allocation',
   }),
   options,
 );

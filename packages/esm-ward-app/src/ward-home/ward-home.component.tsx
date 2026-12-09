@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Tab, TabList, TabPanel, TabPanels, Tabs } from '@carbon/react';
-import { ExtensionSlot, restBaseUrl, useDefineAppContext } from '@openmrs/esm-framework';
+import { ExtensionSlot, restBaseUrl, useDefineAppContext, useFeatureFlag } from '@openmrs/esm-framework';
 import { useTranslation } from 'react-i18next';
 import { useSWRConfig } from 'swr';
 import useWardLocation from '../hooks/useWardLocation';
@@ -22,6 +22,7 @@ const WardHome: React.FC = () => {
   const { location, invalidLocation, isLoadingLocation } = useWardLocation();
   const { mutate } = useSWRConfig();
   const [selectedTabIndex, setSelectedTabIndex] = useState(wardViewTabIndex);
+  const isBedManagementModuleInstalled = useFeatureFlag('bedmanagement-module');
 
   const wardPatientGroupDetails = useWardPatientGrouping();
   const wardConfig = useWardConfig(location?.uuid);
@@ -67,20 +68,24 @@ const WardHome: React.FC = () => {
       <Tabs selectedIndex={selectedTabIndex} onChange={handleTabChange}>
         <TabList aria-label={t('wardViews', 'Ward views')} className={styles.tabList} contained>
           <Tab className={styles.tab}>{t('wardView', 'Ward view')}</Tab>
-          <Tab className={styles.tab}>{t('beds', 'Beds')}</Tab>
+          {isBedManagementModuleInstalled && <Tab className={styles.tab}>{t('beds', 'Beds')}</Tab>}
         </TabList>
         <TabPanels>
           <TabPanel className={styles.tabPanel}>
-            {selectedTabIndex === wardViewTabIndex && <WardView style={{ height: '100%' }} />}
-          </TabPanel>
-          <TabPanel className={styles.tabPanel}>
-            {selectedTabIndex !== wardViewTabIndex && location?.uuid && (
-              <ExtensionSlot
-                name="ward-beds-slot"
-                state={{ locationUuid: location.uuid, locationName: location.display }}
-              />
+            {(selectedTabIndex === wardViewTabIndex || !isBedManagementModuleInstalled) && (
+              <WardView style={{ height: '100%' }} />
             )}
           </TabPanel>
+          {isBedManagementModuleInstalled && (
+            <TabPanel className={styles.tabPanel}>
+              {selectedTabIndex !== wardViewTabIndex && location?.uuid && (
+                <ExtensionSlot
+                  name="ward-beds-slot"
+                  state={{ locationUuid: location.uuid, locationName: location.display }}
+                />
+              )}
+            </TabPanel>
+          )}
         </TabPanels>
       </Tabs>
     </div>
