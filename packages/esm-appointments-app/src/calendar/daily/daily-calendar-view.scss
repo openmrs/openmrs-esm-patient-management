@@ -94,3 +94,136 @@
   @include type.type-style('label-01');
   color: colors.$gray-50;
 }
+
+.summaryCard {
+  display: flex;
+  flex-direction: column;
+  gap: layout.$spacing-03;
+  padding: layout.$spacing-04;
+  margin: layout.$spacing-03 0;
+  border: 1px solid colors.$gray-20;
+  border-left: 3px solid var(--brand-03, #{colors.$teal-60});
+  border-radius: 0 2px 2px 0;
+  background: colors.$gray-10;
+}
+
+.summaryHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: layout.$spacing-03;
+}
+
+.summaryTitle {
+  @include type.type-style('heading-compact-02');
+  color: colors.$gray-100;
+}
+
+.summaryHeader .openInTableButton {
+  flex-shrink: 0;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.summaryNote {
+  @include type.type-style('body-compact-01');
+  color: colors.$gray-70;
+  margin: 0;
+}
+
+.serviceChips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: layout.$spacing-02;
+}
+
+.serviceChip {
+  --cds-tag-background-gray: color-mix(in srgb, var(--service-color, #{colors.$gray-40}) 15%, #{colors.$white});
+  --cds-tag-color-gray: #{colors.$gray-100};
+  margin: 0;
+  border: 1px solid color-mix(in srgb, var(--service-color, #{colors.$gray-40}) 35%, #{colors.$white});
+  max-width: 100%;
+}
+
+.serviceChipContent {
+  display: inline-flex;
+  align-items: center;
+  gap: layout.$spacing-02;
+}
+
+.serviceSwatch {
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  min-width: 0.5rem;
+  min-height: 0.5rem;
+  border-radius: 0.125rem;
+  background-color: var(--service-color, #{colors.$gray-50});
+  flex-shrink: 0;
+}
+
+.serviceChipName {
+  @include type.type-style('label-01');
+  color: colors.$gray-100;
+}
+
+.serviceChipCount {
+  @include type.type-style('label-01');
+  font-weight: 600;
+  color: colors.$gray-100;
+}
+
+.busyHourHeader {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: layout.$spacing-04;
+  padding: layout.$spacing-03 layout.$spacing-05;
+  border-bottom: 1px solid colors.$gray-20;
+  background: colors.$gray-10;
+}
+
+.backToDayButton {
+  padding-left: layout.$spacing-02 !important;
+  padding-inline-start: layout.$spacing-02 !important;
+  padding-right: layout.$spacing-02 !important;
+  padding-inline-end: layout.$spacing-02 !important;
+  flex-shrink: 0;
+
+  // Render the icon before text to match CalendarHeader
+  svg,
+  :global(.cds--btn__icon) {
+    order: 1;
+    margin-left: 0 !important;
+    margin-inline-start: 0 !important;
+    margin-right: layout.$spacing-03;
+    margin-inline-end: layout.$spacing-03;
+  }
+
+  span {
+    order: 2;
+  }
+}
+
+.busyHourTitle {
+  @include type.type-style('heading-compact-02');
+  color: colors.$gray-100;
+  margin: 0;
+}
+
+.busyHourTableWrapper {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.serviceCell {
+  display: inline-flex;
+  align-items: center;
+  gap: layout.$spacing-02;
+}
+
+.viewRoot:focus {
+  outline: none;
+}
