@@ -94,3 +94,130 @@
   @include type.type-style('label-01');
   color: colors.$gray-50;
 }
+
+.summaryCard {
+  display: flex;
+  flex-direction: column;
+  gap: layout.$spacing-03;
+  padding: layout.$spacing-04;
+  margin: layout.$spacing-03 0;
+  border: 1px solid colors.$gray-20;
+  border-left: 3px solid var(--brand-03, #{colors.$teal-60});
+  border-radius: 0 2px 2px 0;
+  background: colors.$gray-10;
+}
+
+.summaryHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: layout.$spacing-03;
+}
+
+.summaryTitle {
+  @include type.type-style('heading-compact-02');
+  color: colors.$gray-100;
+}
+
+.summaryHeader .openInTableLink {
+  display: inline-flex;
+  align-items: center;
+  width: auto;
+  flex-shrink: 0;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.summaryNote {
+  @include type.type-style('body-compact-01');
+  color: colors.$gray-70;
+  margin: 0;
+}
+
+.serviceChips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: layout.$spacing-02;
+}
+
+.summaryCard .serviceChips button.serviceChip {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  width: auto;
+  min-height: 1.5rem;
+  padding: 0 layout.$spacing-03;
+  margin: 0;
+  border-radius: 1.5rem;
+  border: 1px solid color-mix(in srgb, var(--service-color, #{colors.$gray-40}) 35%, #{colors.$white});
+  background-color: color-mix(in srgb, var(--service-color, #{colors.$gray-40}) 15%, #{colors.$white});
+  color: colors.$gray-100;
+  font: inherit;
+  line-height: 1.25;
+  max-width: 100%;
+  cursor: pointer;
+  transition:
+    background-color 110ms ease,
+    border-color 110ms ease,
+    box-shadow 110ms ease;
+
+  &:hover:not(:disabled) {
+    background-color: color-mix(in srgb, var(--service-color, #{colors.$gray-40}) 24%, #{colors.$white});
+    border-color: var(--service-color, #{colors.$gray-60});
+  }
+
+  &:focus:not(:focus-visible) {
+    outline: none;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--brand-03, #{colors.$blue-60});
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+}
+
+.summaryCard .serviceChips button.serviceChipSelected,
+.summaryCard .serviceChips button.serviceChip[aria-pressed='true'] {
+  background-color: color-mix(in srgb, var(--service-color, #{colors.$teal-60}) 28%, #{colors.$white});
+  border-color: var(--service-color, #{colors.$gray-80});
+  box-shadow: inset 0 0 0 1px var(--service-color, #{colors.$gray-80});
+
+  .serviceChipName {
+    font-weight: 600;
+  }
+}
+
+.serviceChipContent {
+  display: inline-flex;
+  align-items: center;
+  gap: layout.$spacing-02;
+}
+
+.serviceSwatch {
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  min-width: 0.5rem;
+  min-height: 0.5rem;
+  border-radius: 0.125rem;
+  background-color: var(--service-color, #{colors.$gray-50});
+  flex-shrink: 0;
+}
+
+.serviceChipName {
+  @include type.type-style('label-01');
+  color: colors.$gray-100;
+}
+
+.serviceChipCount {
+  @include type.type-style('label-01');
+  font-weight: 600;
+  color: colors.$gray-100;
+}

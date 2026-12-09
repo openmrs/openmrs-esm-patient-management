@@ -1,33 +1,60 @@
-import React, { useMemo } from 'react';
+import React, { useCallback, useMemo } from 'react';
 import { Tag, InlineLoading } from '@carbon/react';
 import { type Dayjs } from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import { formatAMPM } from '../../helpers/functions';
-import { type Appointment } from '../../types';
 import { useAppointmentsByDate } from '../../hooks/useAppointmentsByDate';
-import { STATUS_TAG_TYPES, DEFAULT_STATUS_TAG_TYPE, CALENDAR_HOURS, formatHourLabel } from '../utils/calendar-colors';
+import { useAppointmentsStore } from '../../store';
+import { type Appointment } from '../../types';
+import { STATUS_TAG_TYPES, DEFAULT_STATUS_TAG_TYPE, formatHourLabel } from '../utils/calendar-colors';
+import { filterAppointmentsByServices, groupAppointmentsByHour, toValidDate } from './daily-calendar-utils';
+import DailyHourSummaryCard from './daily-hour-summary-card.component';
 import styles from './daily-calendar-view.scss';
 
 interface DailyCalendarViewProps {
   calendarSelectedDate: Dayjs;
   serviceColorMap?: Map<string, string>;
+  selectedServiceUuids?: Array<string>;
+  onServiceFilterChange?: (selectedUuids: Array<string>) => void;
+  onOpenInTable?: (hour: number, appointments: Array<Appointment>) => void;
 }
 
-const DailyCalendarView: React.FC<DailyCalendarViewProps> = ({ calendarSelectedDate, serviceColorMap }) => {
+const DailyCalendarView: React.FC<DailyCalendarViewProps> = ({
+  calendarSelectedDate,
+  serviceColorMap,
+  selectedServiceUuids: controlledSelectedServiceUuids,
+  onServiceFilterChange,
+  onOpenInTable,
+}) => {
   const { t } = useTranslation();
   const isoDate = calendarSelectedDate.format('YYYY-MM-DD');
   const { appointments, isLoading } = useAppointmentsByDate(isoDate);
+  const { calendarServiceUuids: storeServiceUuids, setCalendarServiceUuids } = useAppointmentsStore();
 
-  const hourSlots = useMemo(
-    () =>
-      CALENDAR_HOURS.map((hr) => ({
-        hr,
-        appts: appointments.filter((a) => {
-          if (a.startDateTime == null) return false;
-          return new Date(a.startDateTime).getHours() === hr;
-        }),
-      })).filter((s) => s.appts.length > 0),
-    [appointments],
+  const activeServiceUuids = useMemo(
+    () => controlledSelectedServiceUuids ?? storeServiceUuids ?? [],
+    [controlledSelectedServiceUuids, storeServiceUuids],
+  );
+  const updateServiceFilter = onServiceFilterChange ?? setCalendarServiceUuids;
+
+  const filteredAppointments = useMemo(
+    () => filterAppointmentsByServices(appointments, activeServiceUuids),
+    [appointments, activeServiceUuids],
+  );
+
+  const hourSlots = useMemo(() => groupAppointmentsByHour(filteredAppointments), [filteredAppointments]);
+
+  const handleSelectService = useCallback(
+    (serviceUuid: string) => {
+      const normalizedUuid = serviceUuid.trim();
+      if (!normalizedUuid) {
+        return;
+      }
+      const nextUuids =
+        activeServiceUuids.length === 1 && activeServiceUuids[0] === normalizedUuid ? [] : [normalizedUuid];
+      updateServiceFilter(nextUuids);
+    },
+    [activeServiceUuids, updateServiceFilter],
   );
 
   if (isLoading) {
@@ -40,18 +67,35 @@ const DailyCalendarView: React.FC<DailyCalendarViewProps> = ({ calendarSelectedD
 
   return (
     <div className={styles.container}>
-      {appointments.length === 0 && (
+      {filteredAppointments.length === 0 && (
         <div className={styles.heading}>
-          <p className={styles.subtitle}>{t('noAppointments', 'No appointments scheduled')}</p>
+          <p className={styles.subtitle}>
+            {activeServiceUuids.length > 0 && appointments.length > 0
+              ? t('noAppointmentsForSelectedService', 'No appointments scheduled for the selected service')
+              : t('noAppointments', 'No appointments scheduled')}
+          </p>
         </div>
       )}
-      {hourSlots.map(({ hr, appts }) => (
-        <div key={hr} className={styles.hourRow}>
-          <div className={styles.hourLabel}>{formatHourLabel(hr)}</div>
+      {hourSlots.map(({ hour, appointments: hourAppointments, peakOverlapCount, shouldSummarize }) => (
+        <div key={hour} className={styles.hourRow}>
+          <div className={styles.hourLabel}>{formatHourLabel(hour)}</div>
           <div className={styles.hourSlot}>
-            {appts.map((a) => (
-              <DailyCard key={a.uuid} appointment={a} serviceColorMap={serviceColorMap} />
-            ))}
+            {shouldSummarize ? (
+              <DailyHourSummaryCard
+                hour={hour}
+                appointments={hourAppointments}
+                peakOverlapCount={peakOverlapCount}
+                isoDate={isoDate}
+                serviceColorMap={serviceColorMap}
+                selectedServiceUuids={activeServiceUuids}
+                onSelectService={handleSelectService}
+                onOpenInTable={onOpenInTable}
+              />
+            ) : (
+              hourAppointments.map((appointment) => (
+                <DailyCard key={appointment.uuid} appointment={appointment} serviceColorMap={serviceColorMap} />
+              ))
+            )}
           </div>
         </div>
       ))}
@@ -63,11 +107,11 @@ const DailyCard: React.FC<{ appointment: Appointment; serviceColorMap?: Map<stri
   appointment,
   serviceColorMap,
 }) => {
-  const color = serviceColorMap?.get(appointment.service?.uuid ?? '');
+  const color = serviceColorMap?.get(appointment.service?.uuid ?? '') ?? appointment.service?.color;
   const tagType = STATUS_TAG_TYPES[appointment.status] ?? DEFAULT_STATUS_TAG_TYPE;
   const time = useMemo(() => {
-    if (appointment.startDateTime == null) return '—';
-    return formatAMPM(new Date(appointment.startDateTime));
+    const startDate = toValidDate(appointment.startDateTime);
+    return startDate ? formatAMPM(startDate) : '—';
   }, [appointment.startDateTime]);
 
   return (
@@ -76,7 +120,7 @@ const DailyCard: React.FC<{ appointment: Appointment; serviceColorMap?: Map<stri
       <div className={styles.cardDetails}>
         <div className={styles.cardName}>{appointment.patient?.name ?? '—'}</div>
         <div className={styles.cardService} style={{ color }}>
-          {appointment.service.name}
+          {appointment.service?.name}
         </div>
       </div>
       <Tag type={tagType} size="sm">
