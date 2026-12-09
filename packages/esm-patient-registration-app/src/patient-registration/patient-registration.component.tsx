@@ -365,9 +365,13 @@ const PatientRegistrationFormContent: React.FC<PatientRegistrationFormContentPro
 /**
  * The values without the blank ones: `undefined`, which React Hook Form stores for a field touched without a value,
  * `''`, which a field that started without a value holds once it is cleared, and the empty groups such fields leave
- * behind, for example `attributes: {}`.
+ * behind, for example `attributes: {}`. List items are cleaned but kept, so adding or removing one still counts as a
+ * change; restoring a deleted relationship, for example, leaves `action: undefined` on its item.
  */
 function withoutEmptyValues<T>(values: T): T {
+  if (Array.isArray(values)) {
+    return values.map(withoutEmptyValues) as T;
+  }
   if (!isPlainObject(values)) {
     return values;
   }

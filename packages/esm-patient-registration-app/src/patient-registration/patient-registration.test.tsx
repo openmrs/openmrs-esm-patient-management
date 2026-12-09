@@ -1347,6 +1347,39 @@ describe('Updating an existing patient record', () => {
     expect(mockShowModal).toHaveBeenCalledWith('cancel-patient-edit-modal', expect.anything(), expect.anything());
   });
 
+  it('does not open the unsaved-changes prompt after a saved relationship is deleted and restored', async () => {
+    const user = userEvent.setup();
+    const [patientValues] = mockUseInitialFormValues(mockPatient, mockPatient.id);
+    const savedRelationship = {
+      relatedPersonName: 'Jane Doe',
+      relatedPersonUuid: 'jane-doe-uuid',
+      relation: 'Sibling',
+      relationshipType: 'sibling-uuid/aIsToB',
+      initialrelationshipTypeValue: 'sibling-uuid/aIsToB',
+      uuid: 'relationship-uuid',
+    };
+    mockUseInitialFormValues.mockReturnValue([{ ...patientValues, relationships: [savedRelationship] }, vi.fn()]);
+    mockUseConfig.mockReturnValue({
+      ...getDefaultsFromConfigSchema(esmPatientRegistrationSchema),
+      ...mockOpenmrsConfig,
+      sections: ['demographics', 'relationships'],
+    });
+
+    renderWithContext(<PatientRegistration savePatientForm={vi.fn()} />, ResourcesContextProvider, {
+      ...mockResourcesContextValue,
+      relationshipTypes: {
+        results: [{ uuid: 'sibling-uuid', displayAIsToB: 'Sibling', displayBIsToA: 'Sibling' }],
+      },
+    });
+
+    await screen.findByRole('heading', { name: /edit patient details/i });
+    await user.click(screen.getByRole('button', { name: /^delete$/i }));
+    await user.click(await screen.findByRole('button', { name: /undo/i }));
+
+    navigateAway();
+    expect(mockShowModal).not.toHaveBeenCalled();
+  });
+
   it('does not open the unsaved-changes prompt for a patient without a middle name', async () => {
     const { useInitialFormValues: actualUseInitialFormValues } = await vi.importActual<{
       useInitialFormValues: typeof useInitialFormValues;
