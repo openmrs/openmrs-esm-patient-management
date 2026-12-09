@@ -154,7 +154,7 @@ vi.mock('./patient-registration-hooks', async () => {
     additionalMiddleName: '',
     addNameInLocalLanguage: false,
     address: {},
-    birthdate: '',
+    birthdate: null,
     birthdateEstimated: false,
     deathCause: '',
     deathDate: undefined,

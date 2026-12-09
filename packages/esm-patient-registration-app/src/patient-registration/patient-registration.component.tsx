@@ -364,9 +364,10 @@ const PatientRegistrationFormContent: React.FC<PatientRegistrationFormContentPro
 
 /**
  * The values without the blank ones: `undefined`, which React Hook Form stores for a field touched without a value,
- * `''`, which a field that started without a value holds once it is cleared, and the empty groups such fields leave
- * behind, for example `attributes: {}`. List items are cleaned but kept, so adding or removing one still counts as a
- * change; restoring a deleted relationship, for example, leaves `action: undefined` on its item.
+ * `''`, which a field that started without a value holds once it is cleared, `null`, which the birthdate starts as
+ * before a cleared date leaves `''`, and the empty groups such fields leave behind, for example `attributes: {}`.
+ * List items are cleaned but kept, so adding or removing one still counts as a change; restoring a deleted
+ * relationship, for example, leaves `action: undefined` on its item.
  */
 function withoutEmptyValues<T>(values: T): T {
   if (Array.isArray(values)) {
@@ -379,7 +380,7 @@ function withoutEmptyValues<T>(values: T): T {
   const result = {};
   for (const [key, value] of Object.entries(values as object)) {
     const cleaned = withoutEmptyValues(value);
-    if (cleaned !== undefined && cleaned !== '' && !(isPlainObject(cleaned) && isEmpty(cleaned))) {
+    if (cleaned !== undefined && cleaned !== null && cleaned !== '' && !(isPlainObject(cleaned) && isEmpty(cleaned))) {
       result[key] = cleaned;
     }
   }
