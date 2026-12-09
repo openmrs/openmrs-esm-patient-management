@@ -277,14 +277,19 @@ test('Add and edit an appointment from appointments dashboard', async ({ page, p
   });
 
   await test.step('When I select the appointment from the appointments table', async () => {
-    await page
-      .getByRole('row', { name: firstName + ' ' + lastName })
-      .locator('label')
-      .click();
+    const appointmentRow = page.getByRole('row', { name: `${firstName} ${lastName}` });
+    await expect(appointmentRow).toContainText('02:00 PM');
+
+    const rowCheckbox = appointmentRow.getByRole('checkbox', { name: 'Select row' });
+    await appointmentRow.getByRole('cell', { name: 'Select row' }).locator('label').click();
+    await expect(rowCheckbox).toBeChecked();
+    await expect(page.getByText('1 item selected')).toBeVisible();
   });
 
   await test.step('And I click the "Change status" button', async () => {
-    await page.getByRole('button', { name: 'Change status' }).click();
+    const changeStatusButton = page.getByRole('button', { name: 'Change status' });
+    await expect(changeStatusButton).toBeVisible();
+    await changeStatusButton.click();
   });
 
   await test.step('Then the bulk status change modal should appear', async () => {
