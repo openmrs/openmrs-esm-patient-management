@@ -1,3 +1,6 @@
+/**
+ * @vitest-environment jsdom
+ */
 import React from 'react';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import userEvent from '@testing-library/user-event';
@@ -343,6 +346,104 @@ describe('NameField', () => {
         dateTime: '2026-01-01',
       });
       expect(setFieldTouched).toHaveBeenCalledWith('photo', true, false);
+    });
+  });
+
+  describe('Whitespace validation', () => {
+    const validBaseValues: Partial<FormValues> = {
+      givenName: '',
+      familyName: '',
+      middleName: '',
+      gender: 'male',
+      birthdate: new Date('1990-01-01'),
+      birthdateEstimated: false,
+      isDead: false,
+      attributes: {
+        [unidentifiedPatientAttributeTypeUuid]: 'false',
+      },
+    };
+
+    const renderValidatedNameField = (
+      initialValues: Partial<FormValues> = {},
+      onSubmit: (values: FormValues) => void = vi.fn(),
+    ) => {
+      const config = getDefaultsFromConfigSchema<RegistrationConfig>(esmPatientRegistrationSchema);
+      return {
+        onSubmit,
+        ...renderWithRegistrationForm(
+          <>
+            <NameField />
+            <button type="submit">Submit</button>
+          </>,
+          {
+            initialValues: { ...validBaseValues, ...initialValues },
+            withValidation: true,
+            config,
+            onSubmit,
+          },
+        ),
+      };
+    };
+
+    it('shows inline required errors and blocks submission when givenName and familyName are whitespace-only', async () => {
+      const user = userEvent.setup();
+      const { onSubmit } = renderValidatedNameField();
+
+      const firstNameInput = screen.getByLabelText(/first name/i);
+      const familyNameInput = screen.getByLabelText(/family name/i);
+
+      await user.type(firstNameInput, '   ');
+      await user.type(familyNameInput, '   ');
+      await user.click(screen.getByRole('button', { name: /submit/i }));
+
+      expect(await screen.findByText('Given name is required')).toBeInTheDocument();
+      expect(screen.getByText('Family name is required')).toBeInTheDocument();
+      expect(firstNameInput).toHaveAttribute('aria-invalid', 'true');
+      expect(familyNameInput).toHaveAttribute('aria-invalid', 'true');
+      expect(onSubmit).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      {
+        field: 'givenName',
+        label: /first name/i,
+        expectedError: 'Given name is required',
+        initial: { familyName: 'Doe' },
+      },
+      {
+        field: 'familyName',
+        label: /family name/i,
+        expectedError: 'Family name is required',
+        initial: { givenName: 'John' },
+      },
+    ])('rejects whitespace-only $field while the other name is valid', async ({ label, expectedError, initial }) => {
+      const user = userEvent.setup();
+      const { onSubmit } = renderValidatedNameField(initial);
+
+      const input = screen.getByLabelText(label);
+      await user.type(input, '   ');
+      await user.click(screen.getByRole('button', { name: /submit/i }));
+
+      expect(await screen.findByText(expectedError)).toBeInTheDocument();
+      expect(input).toHaveAttribute('aria-invalid', 'true');
+      expect(onSubmit).not.toHaveBeenCalled();
+    });
+
+    it('allows submission when names have leading or trailing whitespace around valid characters', async () => {
+      const user = userEvent.setup();
+      const { onSubmit } = renderValidatedNameField();
+
+      await user.type(screen.getByLabelText(/first name/i), ' Paul ');
+      await user.type(screen.getByLabelText(/family name/i), ' Gaihre ');
+      await user.click(screen.getByRole('button', { name: /submit/i }));
+
+      await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+      expect(screen.queryByText('Given name is required')).not.toBeInTheDocument();
+      expect(screen.queryByText('Family name is required')).not.toBeInTheDocument();
+      expect(onSubmit.mock.calls[0][0]).toMatchObject({
+        givenName: ' Paul ',
+        familyName: ' Gaihre ',
+      });
     });
   });
 });

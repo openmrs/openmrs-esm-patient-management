@@ -304,4 +304,75 @@ describe('Patient registration validation', () => {
     const validationError = await validateFormValues(formValues);
     expect(validationError).toBeFalsy();
   });
+
+  describe('whitespace-only values', () => {
+    it.each(['   ', '\t', '\n'])('should reject whitespace-only givenName (%j)', async (whitespace) => {
+      const validationError = await validateFormValues({
+        ...validFormValues,
+        givenName: whitespace,
+      });
+      expect(validationError.errors).toContain('Given name is required');
+    });
+
+    it.each(['   ', '\t', '\n'])('should reject whitespace-only familyName (%j)', async (whitespace) => {
+      const validationError = await validateFormValues({
+        ...validFormValues,
+        familyName: whitespace,
+      });
+      expect(validationError.errors).toContain('Family name is required');
+    });
+
+    it.each(['   ', '\t', '\n'])(
+      'should reject whitespace-only local-language names when addNameInLocalLanguage is true (%j)',
+      async (whitespace) => {
+        const validationError = await validateFormValues({
+          ...validFormValues,
+          addNameInLocalLanguage: true,
+          additionalGivenName: whitespace,
+          additionalFamilyName: whitespace,
+        });
+        expect(validationError.errors).toEqual(
+          expect.arrayContaining(['Given name is required', 'Family name is required']),
+        );
+      },
+    );
+
+    it('should reject whitespace-only values for other required string fields', async () => {
+      const validationError = await validateFormValues({
+        ...validFormValues,
+        gender: '   ',
+        identifiers: {
+          nationalId: { required: true, identifierValue: '   ' },
+        },
+        relationships: [{ relatedPersonUuid: '   ', relationshipType: '\t' }],
+        isDead: true,
+        deathDate: new Date('2020-06-15'),
+        deathTime: '\n',
+        deathTimeFormat: '   ',
+        deathCause: '   ',
+      });
+      expect(validationError.errors).toEqual(
+        expect.arrayContaining([
+          'Gender is required',
+          'Identifier value is required',
+          'Required',
+          'Time format is required',
+          'Death time is required',
+          'Cause of death is required',
+        ]),
+      );
+    });
+
+    it('should allow names with leading or trailing whitespace around valid text', async () => {
+      const validationError = await validateFormValues({
+        ...validFormValues,
+        givenName: ' Paul ',
+        familyName: ' Gaihre ',
+        addNameInLocalLanguage: true,
+        additionalGivenName: '  Local Given  ',
+        additionalFamilyName: '  Local Family  ',
+      });
+      expect(validationError).toBeFalsy();
+    });
+  });
 });

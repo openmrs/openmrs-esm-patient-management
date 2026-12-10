@@ -536,4 +536,51 @@ describe('Patient registration validation parity', () => {
       ]
     `);
   });
+
+  describe('whitespace-only strings', () => {
+    it.each(['   ', '\t', '\n'])(
+      'rejects whitespace-only names and required string fields (%j)',
+      async (whitespace) => {
+        const values = {
+          ...validValues,
+          givenName: whitespace,
+          familyName: whitespace,
+          addNameInLocalLanguage: true,
+          additionalGivenName: whitespace,
+          additionalFamilyName: whitespace,
+          gender: whitespace,
+          identifiers: { a: { required: true, identifierValue: whitespace } },
+          isDead: true,
+          deathDate: new Date('2026-06-01'),
+          deathTimeFormat: 'AM',
+          deathTime: '10:00',
+          deathCause: 'free-text-uuid',
+          nonCodedCauseOfDeath: whitespace,
+        };
+
+        expect(await errorsFor(values)).toEqual({
+          givenName: 'Given name is required',
+          familyName: 'Family name is required',
+          additionalGivenName: 'Given name is required',
+          additionalFamilyName: 'Family name is required',
+          gender: 'Gender is required',
+          identifiers: { a: { identifierValue: 'Identifier value is required' } },
+          nonCodedCauseOfDeath: 'Non-coded cause of death is required',
+        });
+      },
+    );
+
+    it('accepts names with leading or trailing whitespace around valid characters', async () => {
+      const values = {
+        ...validValues,
+        givenName: ' Paul ',
+        familyName: ' Gaihre ',
+        addNameInLocalLanguage: true,
+        additionalGivenName: '  Local Given  ',
+        additionalFamilyName: '  Local Family  ',
+      };
+
+      expect(await errorsFor(values)).toEqual({});
+    });
+  });
 });
