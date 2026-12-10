@@ -1,4 +1,4 @@
-import React, { useCallback } from 'react';
+import React, { useCallback, useRef } from 'react';
 import { useController } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { ContentSwitcher, Layer, Switch, TextInput } from '@carbon/react';
@@ -62,7 +62,9 @@ export const DobField: React.FC = () => {
       onBirthdateEstimatedChange(e.name === 'unknown');
       onBirthdateChange('');
       onYearsEstimatedChange(0);
-      onMonthsEstimatedChange('');
+      // The months input starts blank in estimated mode. Back in exact mode it holds the form's starting value, so
+      // switching modes and back leaves the form unchanged.
+      onMonthsEstimatedChange(e.name === 'unknown' ? '' : 0);
       // The writes above already validate, so marking the field touched needs no second validation.
       setFieldTouched('birthdateEstimated', true, false);
     },
@@ -79,7 +81,20 @@ export const DobField: React.FC = () => {
     [onBirthdateChange, setFieldTouched],
   );
 
+  // The estimated age when one of its inputs gained focus. Leaving an input without editing it keeps the form unchanged.
+  const estimatedAgeOnFocus = useRef<{ years: unknown; months: unknown } | null>(null);
+  const recordEstimatedAgeOnFocus = useCallback(() => {
+    estimatedAgeOnFocus.current = { years: yearsEstimated.value, months: monthsEstimated.value };
+  }, [yearsEstimated.value, monthsEstimated.value]);
+
   const updateBirthdate = useCallback(() => {
+    const isUnchanged =
+      estimatedAgeOnFocus.current?.years === yearsEstimated.value &&
+      estimatedAgeOnFocus.current?.months === monthsEstimated.value;
+    if (isUnchanged && birthdateValue) {
+      return;
+    }
+
     const months = +monthsEstimated.value % 12;
     const years = +yearsEstimated.value + Math.floor(monthsEstimated.value / 12);
     onYearsEstimatedChange(years);
@@ -97,6 +112,7 @@ export const DobField: React.FC = () => {
     monthsEstimated.value,
     yearsEstimated.value,
     dateOfBirth,
+    birthdateValue,
   ]);
 
   return (
@@ -143,6 +159,7 @@ export const DobField: React.FC = () => {
                 min={0}
                 required
                 {...yearsEstimated}
+                onFocus={recordEstimatedAgeOnFocus}
                 onBlur={() => {
                   onYearsEstimatedBlur();
                   updateBirthdate();
@@ -161,6 +178,7 @@ export const DobField: React.FC = () => {
                 min={0}
                 {...monthsEstimated}
                 required={!yearsEstimated.value}
+                onFocus={recordEstimatedAgeOnFocus}
                 onBlur={() => {
                   onMonthsEstimatedBlur();
                   updateBirthdate();

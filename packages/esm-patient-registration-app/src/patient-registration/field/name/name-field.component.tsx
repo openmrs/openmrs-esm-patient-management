@@ -23,7 +23,7 @@ function checkNumber(value: string) {
 
 export const NameField = () => {
   const { t } = useTranslation();
-  const { setCapturePhotoProps, currentPhoto, setFieldTouched } = usePatientRegistrationContext();
+  const { setCapturePhotoProps, currentPhoto, setFieldTouched, initialFormValues } = usePatientRegistrationContext();
 
   const {
     fieldConfigurations: {
@@ -46,7 +46,7 @@ export const NameField = () => {
   // values of a patient who does not have it.
   const isPatientUnknownValue = useWatch<FormValues>({ name: unknownPatientPath }) as string | undefined;
   const { setFieldValue: setFormFieldValue } = useFormHelpers();
-  const setUnknownPatient = (value: string) => setFormFieldValue(unknownPatientPath, value);
+  const setUnknownPatient = (value: string | undefined) => setFormFieldValue(unknownPatientPath, value);
 
   const isPatientUnknown = isPatientUnknownValue === 'true';
 
@@ -67,7 +67,9 @@ export const NameField = () => {
     if (e.name === 'known') {
       givenName.field.onChange('');
       familyName.field.onChange('');
-      setUnknownPatient('false');
+      // A patient who started without the attribute goes back to not having it.
+      const hadAttribute = initialFormValues?.attributes?.[unidentifiedPatientAttributeTypeUuid] !== undefined;
+      setUnknownPatient(hadAttribute ? 'false' : undefined);
     } else {
       givenName.field.onChange(defaultUnknownGivenName);
       familyName.field.onChange(defaultUnknownFamilyName);
