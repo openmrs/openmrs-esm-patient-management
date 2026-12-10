@@ -234,6 +234,7 @@ const BedFormWorkspace: React.FC<Workspace2DefinitionProps<BedFormWorkspaceConfi
                       invalid={!!errors.bedRow?.message}
                       invalidText={errors.bedRow?.message}
                       label={t('bedRow', 'Bed row')}
+                      allowEmpty
                       onChange={(e, { value }) => field.onChange(value.toString())}
                       value={field.value}
                     />
@@ -253,6 +254,7 @@ const BedFormWorkspace: React.FC<Workspace2DefinitionProps<BedFormWorkspaceConfi
                       invalid={!!errors.bedColumn?.message}
                       invalidText={errors.bedColumn?.message}
                       label={t('bedColumn', 'Bed column')}
+                      allowEmpty
                       onChange={(e, { value }) => field.onChange(value.toString())}
                       value={field.value}
                     />
