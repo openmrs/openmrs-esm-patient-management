@@ -9,10 +9,23 @@ let bed: Bed;
 let bedType: BedType;
 
 const getAvailableBedPosition = async (api: APIRequestContext, locationUuid: string) => {
-  const response = await api.get(`/openmrs/ws/rest/v1/bed?locationUuid=${locationUuid}&v=full`);
-  expect(response.ok()).toBeTruthy();
-  const { results } = (await response.json()) as { results: Array<{ row: number; column: number }> };
-  const occupiedPositions = new Set(results.map(({ row, column }) => `${row}:${column}`));
+  const occupiedPositions = new Set<string>();
+  let startIndex = 0;
+  let hasNextPage = true;
+
+  while (hasNextPage) {
+    const response = await api.get(
+      `/openmrs/ws/rest/v1/bed?locationUuid=${locationUuid}&v=full&startIndex=${startIndex}`,
+    );
+    expect(response.ok()).toBeTruthy();
+    const { results, links } = (await response.json()) as {
+      results: Array<{ row: number; column: number }>;
+      links?: Array<{ rel: string }>;
+    };
+    results.forEach(({ row, column }) => occupiedPositions.add(`${row}:${column}`));
+    startIndex += results.length;
+    hasNextPage = results.length > 0 && Boolean(links?.some((link) => link.rel === 'next'));
+  }
 
   for (let row = 1; row <= 100; row++) {
     for (let column = 1; column <= 100; column++) {

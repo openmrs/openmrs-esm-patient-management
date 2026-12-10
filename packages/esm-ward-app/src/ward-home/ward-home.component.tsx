@@ -54,17 +54,17 @@ const WardHome: React.FC = () => {
   );
   useDefineAppContext<MaternalWardViewContext>('maternal-ward-view-context', { motherChildRelationships });
 
-  const handleTabChange = ({ selectedIndex }: { selectedIndex: number }) => {
-    setSelectedTabIndex(selectedIndex);
-
-    if (selectedIndex === wardViewTabIndex && location?.uuid) {
+  const refreshWard = () => {
+    if (location?.uuid) {
       mutate((key) => typeof key === 'string' && key.startsWith(`${admissionLocationKeyPrefix}${location.uuid}?`));
     }
   };
 
-  const refreshWard = () => {
-    if (location?.uuid) {
-      mutate((key) => typeof key === 'string' && key.startsWith(`${admissionLocationKeyPrefix}${location.uuid}?`));
+  const handleTabChange = ({ selectedIndex }: { selectedIndex: number }) => {
+    setSelectedTabIndex(selectedIndex);
+
+    if (selectedIndex === wardViewTabIndex) {
+      refreshWard();
     }
   };
 

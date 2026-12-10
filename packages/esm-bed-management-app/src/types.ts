@@ -76,6 +76,7 @@ export type Location = {
 
 export type BedFetchResponse = {
   results: Array<Bed>;
+  links?: Array<{ rel: string; uri: string }>;
 };
 
 export interface Bed {

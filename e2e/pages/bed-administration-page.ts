@@ -7,10 +7,6 @@ export class BedAdministrationPage {
     await this.page.goto(url);
   }
 
-  async openBedAdministration() {
-    await this.goto('bed-management/bed-administration');
-  }
-
   async openBedManagement() {
     await this.goto('bed-management');
   }

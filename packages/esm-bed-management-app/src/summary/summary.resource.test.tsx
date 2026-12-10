@@ -66,4 +66,32 @@ describe('useBedsGroupedByLocation', () => {
       display: 'Room 1',
     });
   });
+
+  it('fetches every page of beds for a location', async () => {
+    const secondPageBed = { ...parentBed, id: 3, uuid: 'second-page-bed-uuid', bedNumber: 'WARD-2' };
+    mockFetch.mockImplementation(async (url: string) => {
+      if (url.includes('/location?tag=')) {
+        return { data: { results: [{ ...wardLocation, childLocations: [] }] } } as FetchResponse;
+      }
+      if (url.endsWith(`${restBaseUrl}/bed?locationUuid=ward-uuid`)) {
+        return {
+          data: { results: [parentBed], links: [{ rel: 'next', uri: `${url}&startIndex=1` }] },
+        } as FetchResponse;
+      }
+      if (url.endsWith(`${restBaseUrl}/bed?locationUuid=ward-uuid&startIndex=1`)) {
+        return { data: { results: [secondPageBed], links: [{ rel: 'prev', uri: url }] } } as FetchResponse;
+      }
+      if (url.includes(`${restBaseUrl}/location/ward-uuid`)) {
+        return { data: { ...wardLocation, childLocations: [] } } as FetchResponse;
+      }
+      throw new Error(`Unexpected fetch: ${url}`);
+    });
+
+    const { result } = renderHook(() => useBedsGroupedByLocation('ward-uuid', 'Ward A'), { wrapper });
+
+    await waitFor(() => expect(result.current.isLoadingBedsGroupedByLocation).toBe(false));
+
+    const beds = result.current.bedsGroupedByLocation.flat();
+    expect(beds.map((bed) => bed.bedNumber)).toEqual(['WARD-1', 'WARD-2']);
+  });
 });

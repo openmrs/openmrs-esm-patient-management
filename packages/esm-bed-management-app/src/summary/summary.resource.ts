@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import useSWR from 'swr';
-import { type FetchResponse, openmrsFetch, restBaseUrl, useConfig } from '@openmrs/esm-framework';
+import { type FetchResponse, openmrsFetch, restBaseUrl, useConfig, useOpenmrsFetchAll } from '@openmrs/esm-framework';
 import type {
   AdmissionLocation,
   Bed,
@@ -41,12 +41,9 @@ export const useLocationsWithAdmissionTag = () => {
 export const useBedsForLocation = (locationUuid: string) => {
   const apiUrl = `${restBaseUrl}/bed?locationUuid=${locationUuid}&v=full`;
 
-  const { data, isLoading, error, mutate, isValidating } = useSWR<{ data: { results: Array<Bed> } }, Error>(
-    locationUuid ? apiUrl : null,
-    openmrsFetch,
-  );
+  const { data, isLoading, error, mutate, isValidating } = useOpenmrsFetchAll<Bed>(locationUuid ? apiUrl : null);
 
-  const mappedBedData: MappedBedData = (data?.data?.results ?? []).map((bed) => ({
+  const mappedBedData: MappedBedData = (data ?? []).map((bed) => ({
     id: bed.id,
     type: bed.bedType?.displayName,
     number: bed.bedNumber,
@@ -122,11 +119,19 @@ export function useBedsGroupedByLocation(locationUuid?: string, locationName?: s
 
         const promises = uniqueLocations.map(async (location) => {
           const bedsUrl = `${restBaseUrl}/bed?locationUuid=${location.uuid}`;
-          const bedsFetchResult = await openmrsFetch<BedFetchResponse>(bedsUrl, {
-            method: 'GET',
-          });
-          if (bedsFetchResult.data.results.length) {
-            return bedsFetchResult.data.results.map((bed) => ({
+          const beds: Array<Bed> = [];
+          let hasNextPage = true;
+
+          // The backend pages this endpoint, so keep fetching until there is no next page.
+          while (hasNextPage) {
+            const pageUrl = beds.length ? `${bedsUrl}&startIndex=${beds.length}` : bedsUrl;
+            const { data } = await openmrsFetch<BedFetchResponse>(pageUrl, { method: 'GET' });
+            beds.push(...data.results);
+            hasNextPage = data.results.length > 0 && Boolean(data.links?.some((link) => link.rel === 'next'));
+          }
+
+          if (beds.length) {
+            return beds.map((bed) => ({
               ...bed,
               location: location,
             }));
