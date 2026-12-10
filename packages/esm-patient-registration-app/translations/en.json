@@ -21,6 +21,7 @@
   "confirmIdentifierDeletionText": "Are you sure you want to remove this identifier?",
   "contactSection": "Contact Details",
   "createNewPatient": "Create new patient",
+  "dateBeforeMinimum": "{{fieldName}} cannot be before 1793",
   "dateInTheFuture": "{{fieldName}} cannot be in the future",
   "dateInThePast": "{{fieldName}} cannot be in the past",
   "dateOfBirthLabelText": "Date of birth",

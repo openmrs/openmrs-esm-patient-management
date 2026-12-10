@@ -12,7 +12,11 @@ interface DateFieldRuleMessages {
   required: string;
   inThePast: string;
   inTheFuture: string;
+  beforeMinimum: string;
 }
+
+// The date picker's default `minDate` (`DEFAULT_MIN_DATE_FLOOR` in esm-styleguide, which the framework does not export).
+const datePickerMinimum = dayjs('1793-01-01');
 
 /**
  * Registers the rules of a configured date field: required, and the date range that the date picker allows. The
@@ -24,6 +28,9 @@ export function useDateFieldRules(
   messages: DateFieldRuleMessages,
 ) {
   usePatternRule(requiredRule(path, !!required, messages.required));
+  usePatternRule(
+    allowPastDates ? dateRule(path, messages.beforeMinimum, (date) => date.isBefore(datePickerMinimum, 'day')) : null,
+  );
   usePatternRule(allowPastDates ? null : dateRule(path, messages.inThePast, (date) => date.isBefore(dayjs(), 'day')));
   usePatternRule(
     allowFutureDates ? null : dateRule(path, messages.inTheFuture, (date) => date.isAfter(dayjs(), 'day')),

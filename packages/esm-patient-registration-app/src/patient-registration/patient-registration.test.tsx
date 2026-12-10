@@ -1847,6 +1847,22 @@ describe('Required fields from the config', () => {
     expect(mockSavePatientForm).not.toHaveBeenCalled();
   });
 
+  it('blocks the save while a date obs holds a date before the date picker minimum', async () => {
+    const user = userEvent.setup();
+    const mockSavePatientForm = vi.fn();
+    const fieldCase = requiredFieldCases[7];
+    renderWithField(fieldCase, false, mockSavePatientForm);
+
+    const control = await fieldCase.findControl();
+    await fillRequiredFields();
+    await user.click(control);
+    await user.paste('1700-01-01');
+    await user.click(screen.getByRole('button', { name: /register patient/i }));
+
+    expect(await screen.findByText('Vaccination Date cannot be before 1793')).toBeInTheDocument();
+    expect(mockSavePatientForm).not.toHaveBeenCalled();
+  });
+
   describe('a numeric obs whose concept sets allowDecimal', () => {
     const mockUseConcept = vi.mocked(useConcept);
     const defaultUseConcept = mockUseConcept.getMockImplementation();
