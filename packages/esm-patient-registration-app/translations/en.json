@@ -22,6 +22,7 @@
   "contactSection": "Contact Details",
   "correctFieldsWithErrors": "Correct the fields with errors, then try again.",
   "createNewPatient": "Create new patient",
+  "dateBeforeMinimum": "{{fieldName}} cannot be before 1793",
   "dateInTheFuture": "{{fieldName}} cannot be in the future",
   "dateInThePast": "{{fieldName}} cannot be in the past",
   "dateOfBirthLabelText": "Date of birth",
