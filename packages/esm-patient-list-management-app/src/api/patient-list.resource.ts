@@ -128,14 +128,8 @@ export async function getAllPatientLists(
 
   const params = query.map(([key, value]) => `${key}=${encodeURIComponent(value)}`).join('&');
   const {
-    data: { results, error },
-  } = await openmrsFetch<CohortResponse<OpenmrsCohort>>(`${cohortUrl}/cohort?${params}`, {
-    signal: ac.signal,
-  });
-
-  if (error) {
-    throw error;
-  }
+    data: { results },
+  } = await openmrsFetchAll<OpenmrsCohort>(`${cohortUrl}/cohort?${params}`, cohortFetcher(ac));
 
   return results.map((cohort) => ({
     id: cohort.uuid,
@@ -223,17 +217,11 @@ export async function getAllPatientListMembers(url: string) {
 
 export async function getPatientListIdsForPatient(patientUuid: string, ac = new AbortController()) {
   const {
-    data: { results, error },
-  } = await openmrsFetch<CohortResponse<OpenmrsCohortRef>>(
+    data: { results },
+  } = await openmrsFetchAll<OpenmrsCohortRef>(
     `${cohortUrl}/cohortmember?patient=${patientUuid}&v=default`,
-    {
-      signal: ac.signal,
-    },
+    cohortFetcher(ac),
   );
-
-  if (error) {
-    throw error;
-  }
 
   return results.map((ref) => ref.cohort.uuid);
 }

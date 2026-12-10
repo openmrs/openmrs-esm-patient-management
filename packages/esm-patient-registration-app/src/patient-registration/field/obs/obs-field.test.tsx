@@ -1,15 +1,25 @@
 import React from 'react';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import userEvent from '@testing-library/user-event';
-import { Formik, Form } from 'formik';
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
-import { getDefaultsFromConfigSchema, useConfig } from '@openmrs/esm-framework';
+import { act, render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { get } from 'lodash-es';
+import { useFormState } from 'react-hook-form';
+import { getDefaultsFromConfigSchema, OpenmrsDatePicker, useConfig } from '@openmrs/esm-framework';
 import { esmPatientRegistrationSchema, type FieldDefinition, type RegistrationConfig } from '../../../config-schema';
 import { useConcept, useConceptAnswers } from '../field.resource';
 import { ObsField } from './obs-field.component';
-import { PatientRegistrationContextProvider } from '../../patient-registration-context';
-import { initialFormValues } from '../../patient-registration.component';
-import { type FormValues } from '../../patient-registration.types';
+import { createPatternRuleRegistry, PatternRulesProvider } from '../../validation/pattern-rules';
+import { renderWithRegistrationForm } from '../../../test-utils/render-with-registration-form';
+import { getMessage } from '../../form-adapter';
+import type { FormValues } from '../../patient-registration.types';
+
+const validationConfig = {
+  freeTextFieldConceptUuid: 'free-text-uuid',
+  fieldConfigurations: {
+    gender: [{ label: 'M', value: 'male' }],
+    identifier: { allowPreferredSelection: false },
+  },
+} as unknown as RegistrationConfig;
 
 const mockUseConcept = vi.mocked(useConcept);
 const mockUseConceptAnswers = vi.mocked(useConceptAnswers);
@@ -154,50 +164,25 @@ const codedFieldDef: FieldDefinition = {
 };
 
 /**
- * Helper to render ObsField with Formik render props for state-dependent tests.
+ * Helper to render ObsField in a validating registration form for state-dependent tests.
  */
-const renderObsFieldWithFormik = (
-  fieldDefinition: FieldDefinition,
-  initialValues: Partial<FormValues> = {},
-  options?: { enableReinitialize?: boolean },
-) => {
+const renderObsFieldInForm = (fieldDefinition: FieldDefinition, initialValues: Partial<FormValues> = {}) => {
   const defaultValues = {
     obs: {},
     ...initialValues,
   };
 
-  let formValuesRef: FormValues = { ...initialFormValues, ...defaultValues } as FormValues;
+  return renderWithRegistrationForm(<ObsField fieldDefinition={fieldDefinition} />, {
+    initialValues: defaultValues,
+    withValidation: true,
+    config: validationConfig as unknown as RegistrationConfig,
+  });
+};
 
-  const utils = render(
-    <Formik initialValues={defaultValues} onSubmit={() => {}} enableReinitialize={options?.enableReinitialize}>
-      {({ setFieldValue, values, setFieldTouched }) => {
-        formValuesRef = { ...initialFormValues, ...values } as FormValues;
-        return (
-          <Form>
-            <PatientRegistrationContextProvider
-              value={{
-                identifierTypes: [],
-                values: formValuesRef,
-                validationSchema: null,
-                inEditMode: false,
-                setFieldValue: setFieldValue as any,
-                setCapturePhotoProps: vi.fn(),
-                setFieldTouched: setFieldTouched as any,
-                currentPhoto: '',
-                initialFormValues: formValuesRef,
-              }}>
-              <ObsField fieldDefinition={fieldDefinition} />
-            </PatientRegistrationContextProvider>
-          </Form>
-        );
-      }}
-    </Formik>,
-  );
-
-  return {
-    ...utils,
-    getFormValues: () => formValuesRef,
-  };
+/** Shows the form-state error of `name` in an attribute, so a test can see an error the field does not show. */
+const ErrorInFormState: React.FC<{ name: string }> = ({ name }) => {
+  const { errors } = useFormState<FormValues>();
+  return <span data-testid="error-in-form-state" data-error={getMessage(get(errors, name)) ?? ''} />;
 };
 
 describe('ObsField', () => {
@@ -245,27 +230,47 @@ describe('ObsField', () => {
   });
 
   describe('Text obs field', () => {
+    it('registers the regex rule for a text obs field', async () => {
+      const registry = createPatternRuleRegistry();
+      renderWithRegistrationForm(
+        <PatternRulesProvider registry={registry}>
+          <ObsField fieldDefinition={{ ...textFieldDef, validation: { required: false, matches: '^[A-Z]+$' } }} />
+        </PatternRulesProvider>,
+        { initialValues: { obs: {} } },
+      );
+
+      await screen.findByRole('textbox', { name: /chief complaint/i });
+      expect(registry.getRules()).toEqual([
+        {
+          path: 'obs.chief-complaint-uuid',
+          pattern: '^[A-Z]+$',
+          message: 'Invalid Input',
+          onInvalidPattern: 'throw',
+        },
+      ]);
+    });
+
     it('renders a text input for text concept', () => {
-      renderObsFieldWithFormik(textFieldDef);
+      renderObsFieldInForm(textFieldDef);
 
       expect(screen.getByRole('textbox', { name: /chief complaint/i })).toBeInTheDocument();
     });
 
     it('allows user to enter text', async () => {
       const user = userEvent.setup();
-      const { getFormValues } = renderObsFieldWithFormik(textFieldDef);
+      const { getValues } = renderObsFieldInForm(textFieldDef);
 
       const textInput = screen.getByRole('textbox', { name: /chief complaint/i }) as HTMLInputElement;
       await user.type(textInput, 'Patient has fever');
 
       await waitFor(() => {
-        expect(getFormValues().obs['chief-complaint-uuid']).toBe('Patient has fever');
+        expect(getValues().obs['chief-complaint-uuid']).toBe('Patient has fever');
       });
     });
 
     it('validates input against regex pattern', async () => {
       const user = userEvent.setup();
-      renderObsFieldWithFormik({
+      renderObsFieldInForm({
         ...textFieldDef,
         validation: {
           required: false,
@@ -282,9 +287,35 @@ describe('ObsField', () => {
       });
     });
 
+    it('shows the regex error only after the field is blurred, even when the error is in form state', async () => {
+      const user = userEvent.setup();
+      renderWithRegistrationForm(
+        <>
+          <ObsField fieldDefinition={{ ...textFieldDef, validation: { required: false, matches: '^[A-Z]+$' } }} />
+          <ErrorInFormState name="obs.chief-complaint-uuid" />
+        </>,
+        { initialValues: { obs: {} }, withValidation: true, config: validationConfig },
+      );
+
+      const textInput = screen.getByRole('textbox', { name: /chief complaint/i });
+      await user.type(textInput, 'lowercase');
+
+      // Each change validates this field, so the error is in form state, but the field is not touched yet.
+      await waitFor(() =>
+        expect(screen.getByTestId('error-in-form-state')).toHaveAttribute('data-error', 'Invalid Input'),
+      );
+      expect(screen.queryByText('Invalid Input')).not.toBeInTheDocument();
+      expect(textInput).not.toHaveAttribute('aria-invalid', 'true');
+
+      await user.tab();
+
+      expect(await screen.findByText('Invalid Input')).toBeInTheDocument();
+      expect(textInput).toHaveAttribute('aria-invalid', 'true');
+    });
+
     it('does not show error for valid input matching regex', async () => {
       const user = userEvent.setup();
-      renderObsFieldWithFormik({
+      renderObsFieldInForm({
         ...textFieldDef,
         validation: {
           required: false,
@@ -302,7 +333,7 @@ describe('ObsField', () => {
     });
 
     it('renders as required when configured', () => {
-      renderObsFieldWithFormik({
+      renderObsFieldInForm({
         ...textFieldDef,
         validation: {
           required: true,
@@ -315,7 +346,7 @@ describe('ObsField', () => {
     });
 
     it('renders as optional when not required', () => {
-      renderObsFieldWithFormik(textFieldDef);
+      renderObsFieldInForm(textFieldDef);
 
       const textInput = screen.getByRole('textbox', { name: /chief complaint/i });
       expect(textInput).not.toBeRequired();
@@ -324,28 +355,40 @@ describe('ObsField', () => {
 
   describe('Numeric obs field', () => {
     it('renders a number input for numeric concept', () => {
-      renderObsFieldWithFormik(numberFieldDef);
+      renderObsFieldInForm(numberFieldDef);
 
       expect(screen.getByRole('spinbutton', { name: /weight/i })).toBeInTheDocument();
     });
 
     it('allows user to enter numeric value', async () => {
       const user = userEvent.setup();
-      const { getFormValues } = renderObsFieldWithFormik(numberFieldDef);
+      const { getValues } = renderObsFieldInForm(numberFieldDef);
 
       const numberInput = screen.getByRole('spinbutton', { name: /weight/i }) as HTMLInputElement;
       await user.type(numberInput, '75');
 
       await waitFor(() => {
         // Numeric inputs can store values as numbers or strings depending on Formik behavior
-        const value = getFormValues().obs['weight-uuid'];
+        const value = getValues().obs['weight-uuid'];
         const stringValue = String(value);
         expect(stringValue === '75' || Number(value) === 75).toBe(true);
       });
     });
 
+    it('stores the typed number as a number, and an empty string when cleared', async () => {
+      const user = userEvent.setup();
+      const { getValues } = renderObsFieldInForm(numberFieldDef);
+
+      const numberInput = screen.getByRole('spinbutton', { name: /weight/i });
+      await user.type(numberInput, '5');
+      await waitFor(() => expect(getValues().obs['weight-uuid']).toBe(5));
+
+      await user.clear(numberInput);
+      await waitFor(() => expect(getValues().obs['weight-uuid']).toBe(''));
+    });
+
     it('renders as required when configured', () => {
-      renderObsFieldWithFormik({
+      renderObsFieldInForm({
         ...numberFieldDef,
         validation: {
           required: true,
@@ -360,13 +403,13 @@ describe('ObsField', () => {
 
   describe('Date obs field', () => {
     it('renders a date picker for date concept', () => {
-      renderObsFieldWithFormik(dateFieldDef);
+      renderObsFieldInForm(dateFieldDef);
 
       expect(screen.getByLabelText(/vaccination date/i)).toBeInTheDocument();
     });
 
     it('allows user to enter date', async () => {
-      const { getFormValues } = renderObsFieldWithFormik(dateFieldDef);
+      const { getValues } = renderObsFieldInForm(dateFieldDef);
 
       const dateInput = screen.getByLabelText(/vaccination date/i) as HTMLInputElement;
       const dateString = '2020-01-15';
@@ -375,12 +418,66 @@ describe('ObsField', () => {
       fireEvent.blur(dateInput);
 
       await waitFor(() => {
-        expect(getFormValues().obs['vaccination-date-uuid']).toBeTruthy();
+        expect(getValues().obs['vaccination-date-uuid']).toBeTruthy();
       });
     });
 
+    it('stores the picked date as a Date', async () => {
+      const user = userEvent.setup();
+      const { getValues } = renderObsFieldInForm(dateFieldDef);
+
+      await user.click(screen.getByLabelText(/vaccination date/i));
+      await user.paste('2020-01-15');
+
+      await waitFor(() => expect(getValues().obs['vaccination-date-uuid']).toEqual(new Date(2020, 0, 15)));
+    });
+
+    it('shows the date from the form values', () => {
+      const date = new Date(2021, 5, 1);
+      renderObsFieldInForm(dateFieldDef, { obs: { 'vaccination-date-uuid': date } as unknown as FormValues['obs'] });
+
+      expect(screen.getByLabelText(/vaccination date/i)).toHaveValue('01/06/2021');
+      const props = vi.mocked(OpenmrsDatePicker).mock.lastCall[0];
+      expect(props.value).toEqual(date);
+      expect(props.name).toBe('obs.vaccination-date-uuid');
+      expect(props.id).toBe('obs.vaccination-date-uuid');
+      expect(props.isInvalid).toBeUndefined();
+      expect(props.invalidText).toBe('');
+    });
+
+    it('shows an empty date after a saved date is cleared', async () => {
+      const date = new Date(2021, 5, 1);
+      const { getValues } = renderObsFieldInForm(dateFieldDef, {
+        obs: { 'vaccination-date-uuid': date } as unknown as FormValues['obs'],
+      });
+
+      act(() => vi.mocked(OpenmrsDatePicker).mock.lastCall[0].onChange(undefined));
+
+      await waitFor(() => expect(getValues().obs['vaccination-date-uuid']).toBeUndefined());
+      expect(vi.mocked(OpenmrsDatePicker).mock.lastCall[0].value).toBeUndefined();
+    });
+
+    it("touches the blurred element's name, else its id, through the date picker's onBlur", async () => {
+      const { getTouched } = renderObsFieldInForm(dateFieldDef);
+
+      act(() =>
+        vi
+          .mocked(OpenmrsDatePicker)
+          .mock.lastCall[0].onBlur({ target: { name: 'obs.vaccination-date-uuid' } } as unknown as React.FocusEvent),
+      );
+      await waitFor(() => expect(getTouched().obs?.['vaccination-date-uuid']).toBe(true));
+
+      // A target with an id only touches that id, as Formik's handleBlur.
+      act(() =>
+        vi
+          .mocked(OpenmrsDatePicker)
+          .mock.lastCall[0].onBlur({ target: { id: 'obs.other-uuid' } } as unknown as React.FocusEvent),
+      );
+      await waitFor(() => expect(getTouched().obs?.['other-uuid']).toBe(true));
+    });
+
     it('renders as required when configured', () => {
-      renderObsFieldWithFormik({
+      renderObsFieldInForm({
         ...dateFieldDef,
         validation: {
           required: true,
@@ -396,7 +493,7 @@ describe('ObsField', () => {
 
   describe('Coded obs field', () => {
     it('renders a select for a coded concept', () => {
-      renderObsFieldWithFormik(codedFieldDef);
+      renderObsFieldInForm(codedFieldDef);
 
       expect(screen.getByRole('combobox', { name: 'Nationality' })).toBeInTheDocument();
       expect(screen.getByRole('option', { name: 'USA' })).toBeInTheDocument();
@@ -405,19 +502,48 @@ describe('ObsField', () => {
 
     it('allows user to select an option', async () => {
       const user = userEvent.setup();
-      const { getFormValues } = renderObsFieldWithFormik(codedFieldDef);
+      const { getValues } = renderObsFieldInForm(codedFieldDef);
 
       const select = screen.getByRole('combobox', { name: 'Nationality' }) as HTMLSelectElement;
       await user.selectOptions(select, 'usa');
 
       await waitFor(() => {
-        expect(getFormValues().obs['nationality-uuid']).toBe('usa');
+        expect(getValues().obs['nationality-uuid']).toBe('usa');
       });
       expect(select.value).toBe('usa');
     });
 
+    it('stores an empty string when "Select an option" is selected again', async () => {
+      const user = userEvent.setup();
+      const { getValues } = renderObsFieldInForm(codedFieldDef);
+
+      const select = screen.getByRole('combobox', { name: 'Nationality' });
+      await user.selectOptions(select, 'usa');
+      await waitFor(() => expect(getValues().obs['nationality-uuid']).toBe('usa'));
+
+      await user.selectOptions(select, 'Select an option');
+      await waitFor(() => expect(getValues().obs['nationality-uuid']).toBe(''));
+      expect(select).toHaveValue('');
+    });
+
+    it('touches the obs path on blur', async () => {
+      const user = userEvent.setup();
+      const { getTouched } = renderObsFieldInForm(codedFieldDef);
+
+      await user.click(screen.getByRole('combobox', { name: 'Nationality' }));
+      await user.tab();
+
+      await waitFor(() => expect(getTouched()).toEqual({ obs: { 'nationality-uuid': true } }));
+    });
+
+    it('selects the answer from the form values', () => {
+      renderObsFieldInForm(codedFieldDef, { obs: { 'nationality-uuid': 'mex' } as FormValues['obs'] });
+
+      expect(screen.getByRole('combobox', { name: 'Nationality' })).toHaveValue('mex');
+    });
+
     it('uses answerConceptSetUuid for answers when provided', () => {
-      renderObsFieldWithFormik({
+      renderObsFieldInForm({
         ...codedFieldDef,
         answerConceptSetUuid: 'other-countries-uuid',
       });
@@ -430,7 +556,7 @@ describe('ObsField', () => {
     });
 
     it('uses customConceptAnswers when provided', () => {
-      renderObsFieldWithFormik({
+      renderObsFieldInForm({
         ...codedFieldDef,
         customConceptAnswers: [
           {
@@ -446,7 +572,7 @@ describe('ObsField', () => {
     });
 
     it('renders as required when configured', () => {
-      renderObsFieldWithFormik({
+      renderObsFieldInForm({
         ...codedFieldDef,
         validation: {
           required: true,
@@ -456,6 +582,79 @@ describe('ObsField', () => {
 
       const select = screen.getByRole('combobox', { name: 'Nationality' });
       expect(select).toBeRequired();
+    });
+  });
+
+  describe('Validation count', () => {
+    function renderWithCountingResolver(fieldDefinition: FieldDefinition) {
+      const resolver = vi.fn(async (values: FormValues) => ({ values, errors: {} }));
+      const view = renderWithRegistrationForm(<ObsField fieldDefinition={fieldDefinition} />, {
+        initialValues: { obs: {} },
+        resolver,
+      });
+      return { ...view, resolver };
+    }
+
+    async function expectValidations(resolver: ReturnType<typeof vi.fn>, count: number) {
+      await waitFor(() => expect(resolver).toHaveBeenCalledTimes(count));
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      });
+      expect(resolver).toHaveBeenCalledTimes(count);
+    }
+
+    it('validates the form once for a typed character and once for a blur of a text obs', async () => {
+      const user = userEvent.setup();
+      const { resolver } = renderWithCountingResolver(textFieldDef);
+      const input = screen.getByRole('textbox', { name: /chief complaint/i });
+      await user.click(input);
+      const validationsBefore = resolver.mock.calls.length;
+
+      await user.type(input, 'a');
+      await expectValidations(resolver, validationsBefore + 1);
+
+      await user.tab();
+      await expectValidations(resolver, validationsBefore + 2);
+    });
+
+    it('validates the form once for a typed digit of a numeric obs', async () => {
+      const user = userEvent.setup();
+      const { resolver } = renderWithCountingResolver(numberFieldDef);
+      const input = screen.getByRole('spinbutton', { name: /weight/i });
+      await user.click(input);
+      const validationsBefore = resolver.mock.calls.length;
+
+      await user.type(input, '5');
+      await expectValidations(resolver, validationsBefore + 1);
+    });
+
+    it('validates the form once for a picked date and once for a blur of a date obs', async () => {
+      const { resolver } = renderWithCountingResolver(dateFieldDef);
+      const validationsBefore = resolver.mock.calls.length;
+
+      act(() => vi.mocked(OpenmrsDatePicker).mock.lastCall[0].onChange(new Date(2020, 0, 15)));
+      await expectValidations(resolver, validationsBefore + 1);
+
+      act(() =>
+        vi
+          .mocked(OpenmrsDatePicker)
+          .mock.lastCall[0].onBlur({ target: { name: 'obs.vaccination-date-uuid' } } as unknown as React.FocusEvent),
+      );
+      await expectValidations(resolver, validationsBefore + 2);
+    });
+
+    it('validates the form once for a selected answer and once for a blur of a coded obs', async () => {
+      const user = userEvent.setup();
+      const { resolver } = renderWithCountingResolver(codedFieldDef);
+      const select = screen.getByRole('combobox', { name: 'Nationality' });
+      await user.click(select);
+      const validationsBefore = resolver.mock.calls.length;
+
+      await user.selectOptions(select, 'usa');
+      await expectValidations(resolver, validationsBefore + 1);
+
+      await user.tab();
+      await expectValidations(resolver, validationsBefore + 2);
     });
   });
 
@@ -472,7 +671,7 @@ describe('ObsField', () => {
         isLoading: false,
       });
 
-      renderObsFieldWithFormik({
+      renderObsFieldInForm({
         ...textFieldDef,
         uuid: 'unknown-uuid',
       });

@@ -1,15 +1,16 @@
 import React from 'react';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import userEvent from '@testing-library/user-event';
-import { Form, Formik, type FormikTouched } from 'formik';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { useFormContext, useFormState } from 'react-hook-form';
 import { OpenmrsDatePicker } from '@openmrs/esm-framework';
-import { type FieldDefinition } from '../../../config-schema';
 import { usePersonAttributeType } from './person-attributes.resource';
 import { useConceptAnswers } from '../field.resource';
 import { PersonAttributeField } from './person-attribute-field.component';
-import { initialFormValues } from '../../patient-registration.component';
-import { type FormValues } from '../../patient-registration.types';
+import { renderWithRegistrationForm } from '../../../test-utils/render-with-registration-form';
+import type { FieldDefinition, RegistrationConfig } from '../../../config-schema';
+import type { FormValues } from '../../patient-registration.types';
+import type { createRegistrationResolver } from '../../registration-resolver';
 
 vi.mock('./person-attributes.resource', async () => ({
   ...((await vi.importActual('./person-attributes.resource')) as object),
@@ -20,6 +21,41 @@ vi.mock('../field.resource', async () => ({
   ...((await vi.importActual('../field.resource')) as object),
   useConceptAnswers: vi.fn(),
 }));
+
+// Counts the validation runs of forms rendered with `withValidation`
+const resolverCalls = vi.hoisted(() => ({ count: 0 }));
+vi.mock('../../registration-resolver', async () => {
+  const actual = await vi.importActual<{ createRegistrationResolver: typeof createRegistrationResolver }>(
+    '../../registration-resolver',
+  );
+  return {
+    ...actual,
+    createRegistrationResolver: (...args: Parameters<typeof createRegistrationResolver>) => {
+      const resolve = actual.createRegistrationResolver(...args);
+      return (...resolverArgs: Parameters<typeof resolve>) => {
+        resolverCalls.count++;
+        return resolve(...resolverArgs);
+      };
+    },
+  };
+});
+
+/** Waits for `count` validation runs in total, and checks that no other run follows. */
+async function expectValidations(count: number) {
+  await waitFor(() => expect(resolverCalls.count).toBe(count));
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  });
+  expect(resolverCalls.count).toBe(count);
+}
+
+const validationConfig = {
+  freeTextFieldConceptUuid: 'free-text-uuid',
+  fieldConfigurations: {
+    gender: [{ label: 'M', value: 'male' }],
+    identifier: { allowPreferredSelection: false },
+  },
+} as unknown as RegistrationConfig;
 
 const mockUsePersonAttributeType = vi.mocked(usePersonAttributeType);
 const mockUseConceptAnswers = vi.mocked(useConceptAnswers);
@@ -33,40 +69,20 @@ const mockPersonAttributeType = {
 };
 
 /**
- * Helper to render PersonAttributeField with Formik render props for state-dependent tests.
+ * Helper to render PersonAttributeField in a registration form for state-dependent tests.
  */
-const renderPersonAttributeFieldWithFormik = (
+const renderPersonAttributeFieldInForm = (
   fieldDefinition: FieldDefinition,
   initialValues: Partial<FormValues> = {},
-  options?: { enableReinitialize?: boolean },
 ) => {
   const defaultValues = {
     attributes: {},
     ...initialValues,
   };
 
-  let formValuesRef: FormValues = { ...initialFormValues, ...defaultValues } as FormValues;
-  let formTouchedRef: FormikTouched<FormValues> = {};
-
-  const utils = render(
-    <Formik initialValues={defaultValues} onSubmit={() => {}} enableReinitialize={options?.enableReinitialize}>
-      {({ setFieldValue, values, setFieldTouched, touched }) => {
-        formValuesRef = { ...initialFormValues, ...values } as FormValues;
-        formTouchedRef = touched;
-        return (
-          <Form>
-            <PersonAttributeField fieldDefinition={fieldDefinition} />
-          </Form>
-        );
-      }}
-    </Formik>,
-  );
-
-  return {
-    ...utils,
-    getFormValues: () => formValuesRef,
-    getFormTouched: () => formTouchedRef,
-  };
+  return renderWithRegistrationForm(<PersonAttributeField fieldDefinition={fieldDefinition} />, {
+    initialValues: defaultValues,
+  });
 };
 
 describe('PersonAttributeField', () => {
@@ -94,7 +110,7 @@ describe('PersonAttributeField', () => {
         type: 'person attribute',
       };
 
-      renderPersonAttributeFieldWithFormik(fieldDefinition);
+      renderPersonAttributeFieldInForm(fieldDefinition);
 
       await screen.findByRole('heading', { name: /attribute/i });
       expect(screen.queryByLabelText(/referred by/i)).not.toBeInTheDocument();
@@ -115,7 +131,7 @@ describe('PersonAttributeField', () => {
         type: 'person attribute',
       };
 
-      renderPersonAttributeFieldWithFormik(fieldDefinition);
+      renderPersonAttributeFieldInForm(fieldDefinition);
 
       // Check for the specific error message text
       expect(screen.getByText(/Unable to fetch person attribute type/i)).toBeInTheDocument();
@@ -140,7 +156,7 @@ describe('PersonAttributeField', () => {
         showHeading: true,
       };
 
-      renderPersonAttributeFieldWithFormik(fieldDefinition);
+      renderPersonAttributeFieldInForm(fieldDefinition);
 
       // Check for the specific error message text
       expect(screen.getByText(/Patient attribute type has unknown format/i)).toBeInTheDocument();
@@ -162,7 +178,7 @@ describe('PersonAttributeField', () => {
         showHeading: true,
       };
 
-      renderPersonAttributeFieldWithFormik(fieldDefinition);
+      renderPersonAttributeFieldInForm(fieldDefinition);
 
       expect(screen.getByRole('heading', { name: /referred by/i })).toBeInTheDocument();
     });
@@ -180,7 +196,7 @@ describe('PersonAttributeField', () => {
         showHeading: false,
       };
 
-      renderPersonAttributeFieldWithFormik(fieldDefinition);
+      renderPersonAttributeFieldInForm(fieldDefinition);
 
       expect(screen.queryByRole('heading')).not.toBeInTheDocument();
     });
@@ -200,7 +216,7 @@ describe('PersonAttributeField', () => {
     };
 
     it('renders a text input field for String format', () => {
-      renderPersonAttributeFieldWithFormik(textFieldDefinition);
+      renderPersonAttributeFieldInForm(textFieldDefinition);
 
       const input = screen.getByRole('textbox', { name: /referred by/i });
       expect(input).toBeInTheDocument();
@@ -208,18 +224,18 @@ describe('PersonAttributeField', () => {
 
     it('allows user to enter text', async () => {
       const user = userEvent.setup();
-      const { getFormValues } = renderPersonAttributeFieldWithFormik(textFieldDefinition);
+      const { getValues } = renderPersonAttributeFieldInForm(textFieldDefinition);
 
       const input = screen.getByRole('textbox', { name: /referred by/i }) as HTMLInputElement;
       await user.type(input, 'Dr. Smith');
 
       await waitFor(() => {
-        expect(getFormValues().attributes['4dd56a75-14ab-4148-8700-1f4f704dc5b0']).toBe('Dr. Smith');
+        expect(getValues().attributes['4dd56a75-14ab-4148-8700-1f4f704dc5b0']).toBe('Dr. Smith');
       });
     });
 
     it('renders as required when configured', () => {
-      renderPersonAttributeFieldWithFormik({
+      renderPersonAttributeFieldInForm({
         ...textFieldDefinition,
         validation: {
           matches: '',
@@ -232,7 +248,7 @@ describe('PersonAttributeField', () => {
     });
 
     it('renders as optional when not required', () => {
-      renderPersonAttributeFieldWithFormik(textFieldDefinition);
+      renderPersonAttributeFieldInForm(textFieldDefinition);
 
       const input = screen.getByRole('textbox', { name: /referred by/i });
       expect(input).not.toBeRequired();
@@ -271,7 +287,7 @@ describe('PersonAttributeField', () => {
     });
 
     it('renders a select field for Concept format', () => {
-      renderPersonAttributeFieldWithFormik(codedFieldDefinition);
+      renderPersonAttributeFieldInForm(codedFieldDefinition);
 
       const select = screen.getByRole('combobox', { name: /referred by/i });
       expect(select).toBeInTheDocument();
@@ -281,19 +297,19 @@ describe('PersonAttributeField', () => {
 
     it('allows user to select an option', async () => {
       const user = userEvent.setup();
-      const { getFormValues } = renderPersonAttributeFieldWithFormik(codedFieldDefinition);
+      const { getValues } = renderPersonAttributeFieldInForm(codedFieldDefinition);
 
       const select = screen.getByRole('combobox', { name: /referred by/i }) as HTMLSelectElement;
       await user.selectOptions(select, '1');
 
       await waitFor(() => {
-        expect(getFormValues().attributes['4dd56a75-14ab-4148-8700-1f4f704dc5b0']).toBe('1');
+        expect(getValues().attributes['4dd56a75-14ab-4148-8700-1f4f704dc5b0']).toBe('1');
       });
       expect(select.value).toBe('1');
     });
 
     it('renders as required when configured', () => {
-      renderPersonAttributeFieldWithFormik({
+      renderPersonAttributeFieldInForm({
         ...codedFieldDefinition,
         validation: {
           matches: '',
@@ -306,7 +322,7 @@ describe('PersonAttributeField', () => {
     });
 
     it('renders as optional when not required', () => {
-      renderPersonAttributeFieldWithFormik(codedFieldDefinition);
+      renderPersonAttributeFieldInForm(codedFieldDefinition);
 
       const select = screen.getByRole('combobox', { name: /referred by/i });
       expect(select).not.toBeRequired();
@@ -331,34 +347,195 @@ describe('PersonAttributeField', () => {
     });
 
     it('saves the selected date in the YYYY-MM-DD format', async () => {
-      const { getFormValues } = renderPersonAttributeFieldWithFormik(dateFieldDefinition);
+      const { getValues } = renderPersonAttributeFieldInForm(dateFieldDefinition);
 
       fireEvent.change(screen.getByLabelText('Date of first visit'), { target: { value: '2026-09-20' } });
 
-      await waitFor(() => expect(getFormValues().attributes[uuid]).toBe('2026-09-20'));
+      await waitFor(() => expect(getValues().attributes[uuid]).toBe('2026-09-20'));
     });
 
     it('marks the field as touched when a date is selected', async () => {
-      const { getFormTouched } = renderPersonAttributeFieldWithFormik(dateFieldDefinition);
+      const { getTouched } = renderPersonAttributeFieldInForm(dateFieldDefinition);
 
       fireEvent.change(screen.getByLabelText('Date of first visit'), { target: { value: '2026-09-20' } });
 
-      await waitFor(() => expect(getFormTouched().attributes?.[uuid]).toBe(true));
+      await waitFor(() => expect(getTouched().attributes?.[uuid]).toBe(true));
     });
 
     it('renders a saved date', () => {
-      renderPersonAttributeFieldWithFormik(dateFieldDefinition, { attributes: { [uuid]: '2026-09-20' } });
+      renderPersonAttributeFieldInForm(dateFieldDefinition, { attributes: { [uuid]: '2026-09-20' } });
 
       expect(screen.getByLabelText('Date of first visit')).toHaveValue('20/09/2026');
     });
 
+    it('runs the resolver once when a date is selected', async () => {
+      const user = userEvent.setup();
+      const { getValues, getTouched } = renderWithRegistrationForm(
+        <PersonAttributeField fieldDefinition={dateFieldDefinition} />,
+        { initialValues: { attributes: {} }, withValidation: true, config: validationConfig },
+      );
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      });
+      const dateInput = screen.getByLabelText('Date of first visit');
+      await user.click(dateInput);
+      const before = resolverCalls.count;
+
+      await user.paste('2026-09-20');
+
+      await waitFor(() => expect(getTouched().attributes?.[uuid]).toBe(true));
+      expect(getValues().attributes[uuid]).toBe('2026-09-20');
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      });
+      // The controller's write validates, and marking the field touched adds no validation.
+      expect(resolverCalls.count - before).toBe(1);
+    });
+
+    it('validates only the date attribute when a date is selected, not the whole form', async () => {
+      const user = userEvent.setup();
+      const ErrorsProbe = () => {
+        const { errors } = useFormState<FormValues>();
+        return <span data-testid="given-name-error" data-error={errors.givenName?.message ?? ''} />;
+      };
+      const { getValues } = renderWithRegistrationForm(
+        <>
+          <ErrorsProbe />
+          <PersonAttributeField fieldDefinition={dateFieldDefinition} />
+        </>,
+        { initialValues: { attributes: {}, givenName: '' }, withValidation: true, config: validationConfig },
+      );
+
+      await user.click(screen.getByLabelText('Date of first visit'));
+      await user.paste('2026-09-20');
+
+      await waitFor(() => expect(getValues().attributes[uuid]).toBe('2026-09-20'));
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      });
+      // A whole-form validation would add the error of the empty given name
+      expect(screen.getByTestId('given-name-error')).toHaveAttribute('data-error', '');
+    });
+
+    it('saves an empty string when the date is cleared', async () => {
+      const { getValues } = renderPersonAttributeFieldInForm(dateFieldDefinition, {
+        attributes: { [uuid]: '2026-09-20' },
+      });
+
+      act(() => vi.mocked(OpenmrsDatePicker).mock.calls.at(-1)[0].onChange(null));
+
+      await waitFor(() => expect(getValues().attributes[uuid]).toBe(''));
+      expect(screen.getByLabelText('Date of first visit')).toHaveValue('');
+    });
+
+    it('renders a date set from outside the field', async () => {
+      let setValue: ReturnType<typeof useFormContext<FormValues>>['setValue'];
+      const Writer = () => {
+        setValue = useFormContext<FormValues>().setValue;
+        return null;
+      };
+      renderWithRegistrationForm(
+        <>
+          <Writer />
+          <PersonAttributeField fieldDefinition={dateFieldDefinition} />
+        </>,
+        { initialValues: { attributes: {} } },
+      );
+      expect(screen.getByLabelText('Date of first visit')).toHaveValue('');
+
+      act(() => setValue(`attributes.${uuid}` as never, '2026-09-21' as never));
+
+      await waitFor(() => expect(screen.getByLabelText('Date of first visit')).toHaveValue('21/09/2026'));
+    });
+
+    it('passes an empty invalidText and no isInvalid, also when the form has an error for the field', async () => {
+      let setError: ReturnType<typeof useFormContext<FormValues>>['setError'];
+      const ErrorSetter = () => {
+        setError = useFormContext<FormValues>().setError;
+        return null;
+      };
+      renderWithRegistrationForm(
+        <>
+          <ErrorSetter />
+          <PersonAttributeField fieldDefinition={dateFieldDefinition} />
+        </>,
+        { initialValues: { attributes: {} } },
+      );
+
+      act(() => setError(`attributes.${uuid}` as never, { type: 'custom', message: 'Invalid date' }));
+
+      await waitFor(() => expect(vi.mocked(OpenmrsDatePicker).mock.calls.at(-1)[0].invalidText).toBe(''));
+      expect(vi.mocked(OpenmrsDatePicker).mock.calls.at(-1)[0].isInvalid).toBeUndefined();
+    });
+
     it('does not allow future dates when allowFutureDates is false', () => {
       vi.mocked(OpenmrsDatePicker).mockClear();
-      renderPersonAttributeFieldWithFormik({ ...dateFieldDefinition, allowFutureDates: false });
+      renderPersonAttributeFieldInForm({ ...dateFieldDefinition, allowFutureDates: false });
 
       const props = vi.mocked(OpenmrsDatePicker).mock.calls.at(-1)[0];
       expect(props.maxDate).toBeInstanceOf(Date);
       expect(props.minDate).toBeUndefined();
+    });
+  });
+
+  describe('Validation count', () => {
+    const fieldDefinition: FieldDefinition = {
+      id: 'referredby',
+      label: 'Referred by',
+      type: 'person attribute',
+      uuid: '4dd56a75-14ab-4148-8700-1f4f704dc5b0',
+      validation: { matches: '', required: false },
+      showHeading: true,
+    };
+
+    it('validates the form once for a typed character and once for a blur of a text attribute', async () => {
+      const user = userEvent.setup();
+      renderWithRegistrationForm(<PersonAttributeField fieldDefinition={fieldDefinition} />, {
+        initialValues: { attributes: {} },
+        withValidation: true,
+        config: validationConfig,
+      });
+      const input = screen.getByRole('textbox', { name: /referred by/i });
+      await user.click(input);
+      const validationsBefore = resolverCalls.count;
+
+      await user.type(input, 'a');
+      await expectValidations(validationsBefore + 1);
+
+      await user.tab();
+      await expectValidations(validationsBefore + 2);
+    });
+
+    it('validates the form once for a selected answer and once for a blur of a coded attribute', async () => {
+      const user = userEvent.setup();
+      mockUsePersonAttributeType.mockReturnValue({
+        data: { ...mockPersonAttributeType, format: 'org.openmrs.Concept' },
+        isLoading: false,
+        error: null,
+      });
+      mockUseConceptAnswers.mockReturnValue({
+        data: [
+          { uuid: '1', display: 'Option 1' },
+          { uuid: '2', display: 'Option 2' },
+        ],
+        error: null,
+        isLoading: false,
+      });
+      renderWithRegistrationForm(
+        <PersonAttributeField
+          fieldDefinition={{ ...fieldDefinition, answerConceptSetUuid: '6682d17f-0777-45e4-a39b-93f77eb3531c' }}
+        />,
+        { initialValues: { attributes: {} }, withValidation: true, config: validationConfig },
+      );
+      const select = screen.getByRole('combobox', { name: /referred by/i });
+      await user.click(select);
+      const validationsBefore = resolverCalls.count;
+
+      await user.selectOptions(select, '1');
+      await expectValidations(validationsBefore + 1);
+
+      await user.tab();
+      await expectValidations(validationsBefore + 2);
     });
   });
 });

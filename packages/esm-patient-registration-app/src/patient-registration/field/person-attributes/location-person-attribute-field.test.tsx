@@ -1,11 +1,13 @@
 import React from 'react';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { SWRConfig } from 'swr';
-import { Formik, useFormikContext } from 'formik';
+import { type Resolver, useFormContext } from 'react-hook-form';
 import { openmrsFetch } from '@openmrs/esm-framework';
+import { renderWithRegistrationForm } from '../../../test-utils/render-with-registration-form';
 import { LocationPersonAttributeField } from './location-person-attribute-field.component';
+import type { FormValues } from '../../patient-registration.types';
 
 const mockOpenmrsFetch = vi.mocked(openmrsFetch);
 
@@ -27,15 +29,17 @@ const allLocations = [
   { id: 'kitale-uuid', name: 'Kitale Clinic' },
 ];
 
-function AttributeValue() {
-  const { values } = useFormikContext<{ attributes: Record<string, unknown> }>();
-  return (
-    <output data-testid="attribute-value">{JSON.stringify(values.attributes[personAttributeType.uuid] ?? null)}</output>
-  );
-}
+let getValues: () => FormValues;
+let setFormValue: ReturnType<typeof useFormContext<FormValues>>['setValue'];
+
+/** Gives the tests the form's `setValue`, to change the value from outside the field. */
+const Writer = () => {
+  setFormValue = useFormContext<FormValues>().setValue;
+  return null;
+};
 
 function getAttributeValue() {
-  return JSON.parse(screen.getByTestId('attribute-value').textContent ?? 'null');
+  return getValues().attributes?.[personAttributeType.uuid] ?? null;
 }
 
 function locationsResponse(url: string) {
@@ -46,23 +50,22 @@ function locationsResponse(url: string) {
   return { data: { entry: matches.map((resource) => ({ resource })) } };
 }
 
-function renderField(initialValue: unknown = savedLocation) {
-  return render(
+function renderField(initialValue: unknown = savedLocation, resolver?: Resolver<FormValues>) {
+  const utils = renderWithRegistrationForm(
     <SWRConfig value={{ provider: () => new Map() }}>
-      <Formik initialValues={{ attributes: { [personAttributeType.uuid]: initialValue } }} onSubmit={() => {}}>
-        <>
-          <LocationPersonAttributeField
-            id="healthCenter"
-            label="Health Center"
-            locationTag="Login Location"
-            personAttributeType={personAttributeType}
-          />
-          <AttributeValue />
-          <button type="button">Next field</button>
-        </>
-      </Formik>
+      <Writer />
+      <LocationPersonAttributeField
+        id="healthCenter"
+        label="Health Center"
+        locationTag="Login Location"
+        personAttributeType={personAttributeType}
+      />
+      <button type="button">Next field</button>
     </SWRConfig>,
+    { initialValues: { attributes: { [personAttributeType.uuid]: initialValue } } as Partial<FormValues>, resolver },
   );
+  getValues = utils.getValues;
+  return utils;
 }
 
 describe('LocationPersonAttributeField', () => {
@@ -175,6 +178,29 @@ describe('LocationPersonAttributeField', () => {
     expect(getAttributeValue()).toEqual(kitale);
   });
 
+  it('validates the form once when another location is selected', async () => {
+    const user = userEvent.setup();
+    const resolver = vi.fn(async (values: FormValues) => ({ values, errors: {} }));
+    renderField(savedLocation, resolver);
+    const combobox = screen.getByRole('combobox', { name: /health center/i });
+    await waitFor(() => expect(combobox).toHaveValue('Kisumu Clinic'));
+    await user.clear(combobox);
+    await user.type(combobox, 'Kitale');
+    const option = await screen.findByRole('option', { name: 'Kitale Clinic' });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    const validationsBefore = resolver.mock.calls.length;
+
+    await user.click(option);
+
+    await waitFor(() => expect(getAttributeValue()).toEqual({ uuid: 'kitale-uuid', display: 'Kitale Clinic' }));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(resolver).toHaveBeenCalledTimes(validationsBefore + 1);
+  });
+
   it('removes the value when the field is explicitly cleared', async () => {
     const user = userEvent.setup();
     renderField();
@@ -186,5 +212,33 @@ describe('LocationPersonAttributeField', () => {
 
     await waitFor(() => expect(getAttributeValue()).toBeNull());
     expect(combobox).toHaveValue('');
+  });
+
+  it('displays a location set from outside the field', async () => {
+    renderField();
+
+    const combobox = screen.getByRole('combobox', { name: /health center/i });
+    await waitFor(() => expect(combobox).toHaveValue('Kisumu Clinic'));
+
+    act(() =>
+      setFormValue(
+        `attributes.${personAttributeType.uuid}` as never,
+        {
+          uuid: 'kitale-uuid',
+          display: 'Kitale Clinic',
+        } as never,
+      ),
+    );
+
+    await waitFor(() => expect(combobox).toHaveValue('Kitale Clinic'));
+  });
+
+  it('names the input after the person attribute type', () => {
+    renderField();
+
+    expect(screen.getByRole('combobox', { name: /health center/i })).toHaveAttribute(
+      'name',
+      `person-attribute-${personAttributeType.uuid}`,
+    );
   });
 });

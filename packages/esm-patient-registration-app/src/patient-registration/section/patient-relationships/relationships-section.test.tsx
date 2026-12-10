@@ -1,15 +1,14 @@
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
-import { screen, waitFor } from '@testing-library/react';
-import { Form, Formik } from 'formik';
-import { type Resources } from '../../../registration.resource';
-import { type FormValues } from '../../patient-registration.types';
-import { PatientRegistrationContextProvider } from '../../patient-registration-context';
+import { act, screen, waitFor } from '@testing-library/react';
 import { RelationshipsSection } from './relationships-section.component';
 import { ResourcesContextProvider } from '../../../resources-context';
-import { renderWithContext } from 'tools';
+import { renderWithRegistrationForm } from '../../../test-utils/render-with-registration-form';
 import { initialFormValues } from '../../patient-registration.component';
+import { useFormHelpers } from '../../form-adapter';
+import type { Resources } from '../../../registration.resource';
+import type { FormValues } from '../../patient-registration.types';
 
 vi.mock('../../patient-registration.resource', () => ({
   fetchPerson: vi.fn().mockResolvedValue([
@@ -38,52 +37,24 @@ const mockRelationshipTypes = {
 };
 
 /**
- * Helper to render RelationshipsSection with Formik for state-dependent tests.
+ * Helper to render RelationshipsSection in a registration form for state-dependent tests.
  */
-function renderRelationshipsSectionWithFormik(
-  initialValues: Partial<FormValues> = {},
-  resourcesContextValue: Resources,
-) {
+function renderRelationshipsSectionInForm(initialValues: Partial<FormValues> = {}, resourcesContextValue: Resources) {
   const defaultValues = {
     ...initialFormValues,
     relationships: [],
     ...initialValues,
   };
 
-  let formValuesRef: FormValues = { ...initialFormValues, ...defaultValues } as FormValues;
-
-  const utils = renderWithContext(
-    <Formik initialValues={defaultValues} onSubmit={() => {}}>
-      {({ setFieldValue, values }) => {
-        formValuesRef = { ...initialFormValues, ...values } as FormValues;
-        return (
-          <Form>
-            <PatientRegistrationContextProvider
-              value={{
-                identifierTypes: [],
-                values: formValuesRef,
-                validationSchema: null,
-                inEditMode: false,
-                setFieldValue: setFieldValue as any,
-                setCapturePhotoProps: vi.fn(),
-                setFieldTouched: vi.fn().mockResolvedValue(undefined),
-                currentPhoto: '',
-                initialFormValues: formValuesRef,
-              }}>
-              <RelationshipsSection />
-            </PatientRegistrationContextProvider>
-          </Form>
-        );
-      }}
-    </Formik>,
-    ResourcesContextProvider,
-    resourcesContextValue,
+  return renderWithRegistrationForm(
+    <ResourcesContextProvider value={resourcesContextValue}>
+      <RelationshipsSection />
+    </ResourcesContextProvider>,
+    {
+      initialValues: defaultValues,
+      contextValues: { setFieldTouched: vi.fn().mockResolvedValue(undefined) },
+    },
   );
-
-  return {
-    ...utils,
-    getFormValues: () => formValuesRef,
-  };
 }
 
 describe('RelationshipsSection', () => {
@@ -112,7 +83,7 @@ describe('RelationshipsSection', () => {
         relationshipTypes: null,
       } as Resources;
 
-      renderRelationshipsSectionWithFormik({}, mockResourcesContextValue);
+      renderRelationshipsSectionInForm({}, mockResourcesContextValue);
 
       expect(screen.getByLabelText(/loading relationships section/i)).toBeInTheDocument();
       expect(screen.getByRole('progressbar')).toBeInTheDocument();
@@ -133,7 +104,7 @@ describe('RelationshipsSection', () => {
         relationshipTypes: mockRelationshipTypes,
       } as Resources;
 
-      renderRelationshipsSectionWithFormik({}, mockResourcesContextValue);
+      renderRelationshipsSectionInForm({}, mockResourcesContextValue);
 
       expect(screen.getByLabelText(/relationships section/i)).toBeInTheDocument();
       expect(screen.getByRole('button', { name: /add relationship/i })).toBeInTheDocument();
@@ -151,7 +122,7 @@ describe('RelationshipsSection', () => {
         relationshipTypes: mockRelationshipTypes,
       } as Resources;
 
-      renderRelationshipsSectionWithFormik(
+      renderRelationshipsSectionInForm(
         {
           relationships: [
             {
@@ -184,7 +155,7 @@ describe('RelationshipsSection', () => {
         relationshipTypes: mockRelationshipTypes,
       } as Resources;
 
-      renderRelationshipsSectionWithFormik(
+      renderRelationshipsSectionInForm(
         {
           relationships: [
             { clientId: 'new-relationship-1', action: 'ADD', relatedPersonUuid: '', relationshipType: '' },
@@ -213,7 +184,7 @@ describe('RelationshipsSection', () => {
         relationshipTypes: mockRelationshipTypes,
       } as Resources;
 
-      const { getFormValues } = renderRelationshipsSectionWithFormik({}, mockResourcesContextValue);
+      const { getValues } = renderRelationshipsSectionInForm({}, mockResourcesContextValue);
 
       const addButton = screen.getByRole('button', { name: /add relationship/i });
       expect(addButton).toBeInTheDocument();
@@ -221,12 +192,12 @@ describe('RelationshipsSection', () => {
       await user.click(addButton);
 
       await waitFor(() => {
-        const formValues = getFormValues();
+        const formValues = getValues();
         expect(formValues.relationships.length).toBe(1);
       });
 
       await waitFor(() => {
-        const formValues = getFormValues();
+        const formValues = getValues();
         expect(formValues.relationships[0]?.action).toBe('ADD');
       });
 
@@ -247,7 +218,7 @@ describe('RelationshipsSection', () => {
         relationshipTypes: mockRelationshipTypes,
       } as Resources;
 
-      const { getFormValues } = renderRelationshipsSectionWithFormik(
+      const { getValues } = renderRelationshipsSectionInForm(
         {
           relationships: [
             {
@@ -262,7 +233,7 @@ describe('RelationshipsSection', () => {
         mockResourcesContextValue,
       );
 
-      expect(getFormValues().relationships.length).toBe(1);
+      expect(getValues().relationships.length).toBe(1);
 
       const deleteButton = screen.getByRole('button', { name: /delete/i });
       expect(deleteButton).toBeInTheDocument();
@@ -271,7 +242,7 @@ describe('RelationshipsSection', () => {
 
       // For new relationships (action: 'ADD'), clicking delete removes them from the array
       await waitFor(() => {
-        const formValues = getFormValues();
+        const formValues = getValues();
         expect(formValues.relationships.length).toBe(0);
       });
     });
@@ -289,7 +260,7 @@ describe('RelationshipsSection', () => {
         relationshipTypes: mockRelationshipTypes,
       } as Resources;
 
-      const { getFormValues } = renderRelationshipsSectionWithFormik(
+      const { getValues } = renderRelationshipsSectionInForm(
         {
           relationships: [
             {
@@ -310,7 +281,7 @@ describe('RelationshipsSection', () => {
 
       // For existing relationships (with uuid, no action), clicking delete sets action to 'DELETE'
       await waitFor(() => {
-        const formValues = getFormValues();
+        const formValues = getValues();
         expect(formValues.relationships[0]?.action).toBe('DELETE');
       });
 
@@ -337,7 +308,7 @@ describe('RelationshipsSection', () => {
         relationshipTypes: mockRelationshipTypes,
       } as Resources;
 
-      const { getFormValues } = renderRelationshipsSectionWithFormik({}, mockResourcesContextValue);
+      const { getValues } = renderRelationshipsSectionInForm({}, mockResourcesContextValue);
 
       const addButton = screen.getByRole('button', { name: /add relationship/i });
       await user.click(addButton);
@@ -357,7 +328,7 @@ describe('RelationshipsSection', () => {
       await user.selectOptions(selects[1], fatherValue);
 
       await waitFor(() => {
-        const { relationships } = getFormValues();
+        const { relationships } = getValues();
         expect(relationships[0]).toMatchObject({ relatedPersonUuid: person1Uuid, relationshipType: motherValue });
         expect(relationships[1]).toMatchObject({ relatedPersonUuid: person2Uuid, relationshipType: fatherValue });
       });
@@ -365,7 +336,7 @@ describe('RelationshipsSection', () => {
       await user.click(screen.getAllByRole('button', { name: /delete/i })[0]);
 
       await waitFor(() => {
-        const { relationships } = getFormValues();
+        const { relationships } = getValues();
         expect(relationships).toHaveLength(1);
         expect(relationships[0]).toMatchObject({
           action: 'ADD',
@@ -374,6 +345,184 @@ describe('RelationshipsSection', () => {
         });
       });
       expect(screen.getByRole('searchbox', { name: /full name/i })).toHaveValue('Person 2');
+      expect(screen.getByRole('combobox', { name: /relationship/i })).toHaveValue(fatherValue);
+    });
+  });
+
+  describe('Rows', () => {
+    const mockResourcesContextValue = {
+      addressTemplate: null,
+      currentSession: {
+        authenticated: true,
+        sessionId: 'JSESSION',
+        currentProvider: { uuid: '45ce6c2e-dd5a-11e6-9d9c-0242ac150002', identifier: 'PRO-123' },
+      },
+      identifierTypes: [],
+      relationshipTypes: mockRelationshipTypes,
+    } as Resources;
+    const motherValue = '42ae5ce0-d64b-11ea-9064-5adc43bbdd34/aIsToB';
+    const fatherValue = '52ae5ce0-d64b-11ea-9064-5adc43bbdd24/aIsToB';
+
+    it('appends a row after the existing rows', async () => {
+      const user = userEvent.setup();
+      const { getValues } = renderRelationshipsSectionInForm(
+        {
+          relationships: [{ clientId: 'row-1', action: 'ADD', relatedPersonUuid: '', relationshipType: motherValue }],
+        },
+        mockResourcesContextValue,
+      );
+
+      await user.click(screen.getByRole('button', { name: /add relationship/i }));
+
+      await waitFor(() => expect(screen.getAllByRole('combobox', { name: /relationship/i })).toHaveLength(2));
+      const { relationships } = getValues();
+      expect(relationships).toHaveLength(2);
+      expect(relationships[0]).toMatchObject({ clientId: 'row-1', relationshipType: motherValue });
+      expect(relationships[1]).toMatchObject({ action: 'ADD', relatedPersonUuid: '' });
+      expect(relationships[1].clientId).toEqual(expect.any(String));
+      expect(relationships[1].clientId).not.toBe('row-1');
+    });
+
+    it('removes the deleted row and keeps the type selected in the next row', async () => {
+      const user = userEvent.setup();
+      const { getValues } = renderRelationshipsSectionInForm(
+        {
+          relationships: [
+            { clientId: 'row-1', action: 'ADD', relatedPersonUuid: '', relationshipType: '' },
+            { clientId: 'row-2', action: 'ADD', relatedPersonUuid: '', relationshipType: '' },
+          ],
+        },
+        mockResourcesContextValue,
+      );
+
+      await user.selectOptions(screen.getAllByRole('combobox', { name: /relationship/i })[1], fatherValue);
+      await waitFor(() => expect(getValues().relationships[1].relationshipType).toBe(fatherValue));
+
+      await user.click(screen.getAllByRole('button', { name: /delete/i })[0]);
+
+      await waitFor(() => expect(getValues().relationships).toHaveLength(1));
+      expect(getValues().relationships[0]).toMatchObject({ clientId: 'row-2', relationshipType: fatherValue });
+      expect(screen.getByRole('combobox', { name: /relationship/i })).toHaveValue(fatherValue);
+    });
+
+    it('keeps a value written in the first row when a row is appended', async () => {
+      const user = userEvent.setup();
+      const { getValues } = renderRelationshipsSectionInForm(
+        {
+          relationships: [{ clientId: 'row-1', action: 'ADD', relatedPersonUuid: '', relationshipType: '' }],
+        },
+        mockResourcesContextValue,
+      );
+
+      await user.selectOptions(screen.getByRole('combobox', { name: /relationship/i }), motherValue);
+      await waitFor(() => expect(getValues().relationships[0].relationshipType).toBe(motherValue));
+
+      await user.click(screen.getByRole('button', { name: /add relationship/i }));
+
+      await waitFor(() => expect(getValues().relationships).toHaveLength(2));
+      expect(getValues().relationships[0]).toMatchObject({ clientId: 'row-1', relationshipType: motherValue });
+      expect(screen.getAllByRole('combobox', { name: /relationship/i })[0]).toHaveValue(motherValue);
+    });
+  });
+
+  describe('Writes through the form helpers', () => {
+    const mockResourcesContextValue = {
+      addressTemplate: null,
+      currentSession: {
+        authenticated: true,
+        sessionId: 'JSESSION',
+        currentProvider: { uuid: '45ce6c2e-dd5a-11e6-9d9c-0242ac150002', identifier: 'PRO-123' },
+      },
+      identifierTypes: [],
+      relationshipTypes: mockRelationshipTypes,
+    } as Resources;
+    const motherValue = '42ae5ce0-d64b-11ea-9064-5adc43bbdd34/aIsToB';
+    const fatherValue = '52ae5ce0-d64b-11ea-9064-5adc43bbdd24/aIsToB';
+    const savedRelationship = {
+      uuid: 'existing-relationship-uuid',
+      relatedPersonUuid: 'test-uuid',
+      relatedPersonName: 'Test Person',
+      relationshipType: motherValue,
+      initialrelationshipTypeValue: motherValue,
+    };
+
+    it('sets the action to UPDATE when the type of a saved relationship changes, and keeps it on a second change', async () => {
+      const user = userEvent.setup();
+      const { getValues } = renderRelationshipsSectionInForm(
+        { relationships: [{ ...savedRelationship }] },
+        mockResourcesContextValue,
+      );
+
+      await user.selectOptions(screen.getByRole('combobox', { name: /relationship/i }), fatherValue);
+      await waitFor(() => {
+        expect(getValues().relationships[0]).toMatchObject({ relationshipType: fatherValue, action: 'UPDATE' });
+      });
+
+      await user.selectOptions(screen.getByRole('combobox', { name: /relationship/i }), motherValue);
+      await waitFor(() => {
+        expect(getValues().relationships[0]).toMatchObject({ relationshipType: motherValue, action: 'UPDATE' });
+      });
+    });
+
+    it('validates the form once when the type of a saved relationship changes', async () => {
+      const user = userEvent.setup();
+      const resolver = vi.fn(async (values: FormValues) => ({ values, errors: {} }));
+      renderWithRegistrationForm(
+        <ResourcesContextProvider value={mockResourcesContextValue}>
+          <RelationshipsSection />
+        </ResourcesContextProvider>,
+        { initialValues: { ...initialFormValues, relationships: [{ ...savedRelationship }] }, resolver },
+      );
+
+      await user.selectOptions(screen.getByRole('combobox', { name: /relationship/i }), fatherValue);
+      await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+
+      expect(resolver).toHaveBeenCalledTimes(1);
+    });
+
+    it('restores a deleted saved relationship when the user clicks undo', async () => {
+      const user = userEvent.setup();
+      const { getValues } = renderRelationshipsSectionInForm(
+        { relationships: [{ ...savedRelationship }] },
+        mockResourcesContextValue,
+      );
+
+      await user.selectOptions(screen.getByRole('combobox', { name: /relationship/i }), fatherValue);
+      await waitFor(() => expect(getValues().relationships[0].action).toBe('UPDATE'));
+
+      await user.click(screen.getByRole('button', { name: /delete/i }));
+      await waitFor(() => expect(getValues().relationships[0].action).toBe('DELETE'));
+      expect(screen.getByText(/relationship removed/i)).toBeInTheDocument();
+
+      await user.click(screen.getByRole('button', { name: /undo/i }));
+
+      await waitFor(() => expect(screen.queryByText(/relationship removed/i)).not.toBeInTheDocument());
+      expect(getValues().relationships[0].action).toBeUndefined();
+      expect(getValues().relationships[0].relationshipType).toBe(motherValue);
+      expect(screen.getByRole('combobox', { name: /relationship/i })).toHaveValue(motherValue);
+    });
+
+    it('shows a type written from outside the section in the row', () => {
+      const helpersRef: { current?: ReturnType<typeof useFormHelpers> } = {};
+      const Capture = () => {
+        helpersRef.current = useFormHelpers();
+        return null;
+      };
+      renderWithRegistrationForm(
+        <ResourcesContextProvider value={mockResourcesContextValue}>
+          <RelationshipsSection />
+          <Capture />
+        </ResourcesContextProvider>,
+        {
+          initialValues: {
+            ...initialFormValues,
+            relationships: [{ clientId: 'row-1', action: 'ADD', relatedPersonUuid: '', relationshipType: '' }],
+          },
+        },
+      );
+
+      act(() => helpersRef.current.setFieldValue('relationships[0].relationshipType', fatherValue));
+
       expect(screen.getByRole('combobox', { name: /relationship/i })).toHaveValue(fatherValue);
     });
   });

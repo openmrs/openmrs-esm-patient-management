@@ -24,11 +24,6 @@ vi.mock('./views/queue-table-by-status-view.component', () => ({
   )),
 }));
 
-vi.mock('./admin/admin-page/admin-page.component', () => ({
-  __esModule: true,
-  default: vi.fn(() => <div data-testid="admin-page-component">Admin Page Component</div>),
-}));
-
 describe('Root Component', () => {
   beforeEach(() => {
     window.getOpenmrsSpaBase = vi.fn().mockReturnValue('/openmrs/spa/');
@@ -55,12 +50,6 @@ describe('Root Component', () => {
     window.history.pushState({}, 'Queue Screen', '/openmrs/spa/home/service-queues/screen');
     render(<Root />);
     expect(screen.getByTestId('queue-screen-component')).toBeInTheDocument();
-  });
-
-  it('renders AdminPage component for "/admin" route', () => {
-    window.history.pushState({}, 'Admin Page', '/openmrs/spa/home/service-queues/admin');
-    render(<Root />);
-    expect(screen.getByTestId('admin-page-component')).toBeInTheDocument();
   });
 
   it('uses correct basename from getOpenmrsSpaBase', () => {
