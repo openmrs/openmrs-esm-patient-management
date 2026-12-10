@@ -2,7 +2,7 @@ import React from 'react';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { ExtensionSlot, useFeatureFlag } from '@openmrs/esm-framework';
+import { ExtensionSlot, useFeatureFlag, useSession, userHasAccess } from '@openmrs/esm-framework';
 import type * as SWR from 'swr';
 import { renderWithSwr } from 'tools';
 import useWardLocation from '../hooks/useWardLocation';
@@ -19,6 +19,8 @@ const mockUseWardConfig = vi.mocked(useWardConfig);
 const mockUseMotherChildrenRelationshipsByPatient = vi.mocked(useMotherChildrenRelationshipsByPatient);
 const mockExtensionSlot = vi.mocked(ExtensionSlot);
 const mockUseFeatureFlag = vi.mocked(useFeatureFlag);
+const mockUseSession = vi.mocked(useSession);
+const mockUserHasAccess = vi.mocked(userHasAccess);
 
 vi.mock('../hooks/useWardLocation', () => ({
   default: vi.fn(),
@@ -84,6 +86,8 @@ beforeEach(() => {
   } as unknown as ReturnType<typeof useMotherChildrenRelationshipsByPatient>);
   mockExtensionSlot.mockImplementation(({ name }) => <div data-testid={name} />);
   mockUseFeatureFlag.mockReturnValue(true);
+  mockUseSession.mockReturnValue({ user: { uuid: 'user-uuid', display: 'admin', privileges: [] } } as never);
+  mockUserHasAccess.mockReturnValue(true);
   mockMutate.mockClear();
 });
 
@@ -114,7 +118,7 @@ describe('WardHome', () => {
     expect(mockExtensionSlot.mock.calls[0][0]).toEqual(
       expect.objectContaining({
         name: 'ward-beds-slot',
-        state: { locationUuid: 'ward-location-uuid', locationName: 'Ward A' },
+        state: expect.objectContaining({ locationUuid: 'ward-location-uuid', locationName: 'Ward A' }),
       }),
     );
   });
@@ -128,6 +132,16 @@ describe('WardHome', () => {
     expect(screen.queryByRole('tab', { name: 'Beds' })).not.toBeInTheDocument();
     expect(screen.queryByTestId('ward-beds-slot')).not.toBeInTheDocument();
     expect(screen.getByText('Ward view content')).toBeInTheDocument();
+  });
+
+  it('hides the Beds tab when the user does not have the Edit Beds privilege', () => {
+    mockUserHasAccess.mockReturnValue(false);
+
+    renderWithSwr(<WardHome />);
+
+    expect(screen.getByRole('tab', { name: 'Ward view' })).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'Beds' })).not.toBeInTheDocument();
+    expect(screen.queryByTestId('ward-beds-slot')).not.toBeInTheDocument();
   });
 
   it('revalidates the current ward admission locations when returning to the Ward view', async () => {

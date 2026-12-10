@@ -28,9 +28,14 @@ import styles from './bed-administration-table.scss';
 interface BedAdministrationTableProps {
   locationUuid?: string;
   locationName?: string;
+  onBedsChanged?: () => void;
 }
 
-const BedAdministrationTable: React.FC<BedAdministrationTableProps> = ({ locationUuid, locationName }) => {
+const BedAdministrationTable: React.FC<BedAdministrationTableProps> = ({
+  locationUuid,
+  locationName,
+  onBedsChanged,
+}) => {
   const { t } = useTranslation();
   const headerTitle = locationUuid ? t('beds', 'Beds') : t('bedAllocation', 'Bed allocation');
   const layout = useLayoutType();
@@ -44,6 +49,12 @@ const BedAdministrationTable: React.FC<BedAdministrationTableProps> = ({ locatio
     mutateBedsGroupedByLocation,
     errorFetchingBedsGroupedByLocation,
   } = useBedsGroupedByLocation(locationUuid, locationName);
+
+  const mutateBeds = useCallback(() => {
+    mutateBedsGroupedByLocation();
+    onBedsChanged?.();
+  }, [mutateBedsGroupedByLocation, onBedsChanged]);
+  const mutateBedsForWorkspace = onBedsChanged ? mutateBeds : mutateBedsGroupedByLocation;
   const [filterOption, setFilterOption] = useState('ALL');
 
   function CustomTag({ condition }: { condition: boolean }) {
@@ -67,7 +78,7 @@ const BedAdministrationTable: React.FC<BedAdministrationTableProps> = ({ locatio
   const handleLaunchBedWorkspace = useCallback(
     (mode: WorkspaceMode, bed?: Bed) => {
       const config: BedFormWorkspaceConfig = {
-        mutateBeds: mutateBedsGroupedByLocation,
+        mutateBeds: mutateBedsForWorkspace,
       };
 
       if (locationUuid) {
@@ -80,7 +91,7 @@ const BedAdministrationTable: React.FC<BedAdministrationTableProps> = ({ locatio
 
       launchWorkspace2('bed-form-workspace', config);
     },
-    [mutateBedsGroupedByLocation, locationUuid, locationName],
+    [mutateBedsForWorkspace, locationUuid, locationName],
   );
 
   const handleBedStatusChange = ({ selectedItem }: { selectedItem: string }) =>
@@ -90,11 +101,11 @@ const BedAdministrationTable: React.FC<BedAdministrationTableProps> = ({ locatio
     (bed: Bed) => {
       const dispose = showModal('delete-bed-modal', {
         bed,
-        mutateBeds: mutateBedsGroupedByLocation,
+        mutateBeds: mutateBedsForWorkspace,
         closeModal: () => dispose(),
       });
     },
-    [mutateBedsGroupedByLocation],
+    [mutateBedsForWorkspace],
   );
 
   const filteredData = useMemo(() => {

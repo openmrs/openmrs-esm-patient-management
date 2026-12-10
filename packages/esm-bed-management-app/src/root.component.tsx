@@ -1,7 +1,6 @@
 import React from 'react';
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { useLeftNav } from '@openmrs/esm-framework';
-import BedAdministrationTable from './bed-administration/bed-administration-table.component';
 import BedTagAdministrationTable from './bed-tag/bed-tag-administration-table.component';
 import BedTypeAdministrationTable from './bed-type/bed-type-administration-table.component';
 import Home from './home.component';
@@ -22,7 +21,6 @@ const Root: React.FC = () => {
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/location/:location" element={<WardWithBeds />} />
-          <Route path="/bed-administration" element={<BedAdministrationTable />} />
           <Route path="/bed-tags" element={<BedTagAdministrationTable />} />
           <Route path="/bed-types" element={<BedTypeAdministrationTable />} />
         </Routes>

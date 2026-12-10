@@ -82,7 +82,7 @@ test('Add a bed from the Beds tab and see it in the ward view', async ({ page, a
     const bedResponse = await bedResponsePromise;
     const bedBody = await bedResponse.json();
     expect(bedBody.uuid, 'Expected bed POST response to include UUID').toBeTruthy();
-    (bed as any).uuid = bedBody.uuid as string;
+    bed.uuid = bedBody.uuid;
     await expect(page.getByText('Bed created successfully')).toBeVisible();
   });
 
