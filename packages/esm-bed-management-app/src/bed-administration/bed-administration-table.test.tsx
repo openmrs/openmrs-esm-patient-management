@@ -219,6 +219,28 @@ describe('BedAdministrationTable', () => {
   });
 
   //though only 3 beds are there in mock data and Carbon's Pagination will be disabled,but it will still be present in the DOM and the test checks toBeInTheDocument() so test passes
+  it('orders beds by bed number, treating digits as numbers', () => {
+    const [firstBed] = mockBeds[0];
+    mockUseBedsGroupedByLocation.mockReturnValue({
+      ...defaultHookReturn,
+      bedsGroupedByLocation: [
+        [
+          { ...firstBed, id: 4, uuid: 'bed-uuid-4', bedNumber: 'B10' },
+          { ...firstBed, id: 5, uuid: 'bed-uuid-5', bedNumber: 'B9' },
+        ],
+        [{ ...firstBed, id: 6, uuid: 'bed-uuid-6', bedNumber: 'B2' }],
+      ],
+    });
+
+    renderWithSwr(<BedAdministrationTable />);
+
+    const bedNumbers = screen
+      .getAllByRole('row')
+      .slice(1)
+      .map((row) => within(row).getAllByRole('cell')[0].textContent);
+    expect(bedNumbers).toEqual(['B2', 'B9', 'B10']);
+  });
+
   it('renders pagination when beds are present', () => {
     renderWithSwr(<BedAdministrationTable />);
 

@@ -110,7 +110,10 @@ const BedAdministrationTable: React.FC<BedAdministrationTableProps> = ({
 
   const filteredData = useMemo(() => {
     const flattenedData = Array.isArray(bedsGroupedByLocation) ? bedsGroupedByLocation.flat() : [];
-    return filterOption === 'ALL' ? flattenedData : flattenedData.filter((bed) => bed.status === filterOption);
+    // Order beds by bed number, treating digits as numbers, to match the ward view
+    const collator = new Intl.Collator([], { numeric: true });
+    const sortedData = flattenedData.sort((bedA, bedB) => collator.compare(bedA.bedNumber, bedB.bedNumber));
+    return filterOption === 'ALL' ? sortedData : sortedData.filter((bed) => bed.status === filterOption);
   }, [bedsGroupedByLocation, filterOption]);
 
   const [pageSize, setPageSize] = useState(10);
