@@ -365,7 +365,7 @@ describe('NameField', () => {
 
     const renderValidatedNameField = (
       initialValues: Partial<FormValues> = {},
-      onSubmit: (values: FormValues) => void = vi.fn(),
+      onSubmit = vi.fn<(values: FormValues) => void>(),
     ) => {
       const config = getDefaultsFromConfigSchema<RegistrationConfig>(esmPatientRegistrationSchema);
       return {
