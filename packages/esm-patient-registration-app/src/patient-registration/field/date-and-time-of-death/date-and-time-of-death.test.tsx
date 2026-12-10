@@ -86,7 +86,7 @@ describe('DateAndTimeOfDeathField', () => {
       });
     });
 
-    it('does not show the required error when a date segment is blurred, as under Formik', async () => {
+    it('does not show the required error when a date segment is blurred', async () => {
       // The framework mock of OpenmrsDatePicker drops `onBlur`. The real picker passes it to its date segments, which
       // have a generated id and no name.
       const originalImplementation = vi.mocked(OpenmrsDatePicker).getMockImplementation();
@@ -177,7 +177,7 @@ describe('DateAndTimeOfDeathField', () => {
       expect(props.value).toEqual(deathDate);
     });
 
-    it("touches the blurred element's name through the date picker's onBlur, as Formik's handleBlur", async () => {
+    it("touches the blurred element's name through the date picker's onBlur", async () => {
       const { getTouched } = renderWithOutsideButtons({ isDead: true });
 
       // A target name other than the field's own shows that the target decides what is touched.

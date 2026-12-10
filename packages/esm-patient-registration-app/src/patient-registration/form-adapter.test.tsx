@@ -163,7 +163,7 @@ describe('form adapter', () => {
     expect(form.getValues('givenName')).toBe('Jane');
   });
 
-  it('parses number inputs as Formik does', async () => {
+  it('stores number inputs as numbers, and an empty string when cleared', async () => {
     const user = userEvent.setup();
     render(
       <TestForm>
@@ -193,7 +193,7 @@ describe('form adapter', () => {
     expect(screen.getByTestId('givenName-touched')).toHaveTextContent('true');
   });
 
-  it("onBlur touches the blurred element's name, else its id, as Formik does", async () => {
+  it("onBlur touches the blurred element's name, else its id", async () => {
     const user = userEvent.setup();
     function Probe() {
       const handlers = useFieldHandlers('givenName');

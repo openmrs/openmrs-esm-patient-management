@@ -24,7 +24,10 @@ const options = {
   shouldUseNativeValidation: false,
 } as ResolverOptions<FormValues>;
 
-/** Maps each error path to its message, for Formik errors (strings) and React Hook Form errors ({ message }). */
+/**
+ * Maps each error path to its message, for message strings (from `validateRegistrationForm`) and React Hook Form
+ * errors ({ message }).
+ */
 function flatten(errors: object, prefix = ''): Record<string, string> {
   return Object.entries(errors).reduce((acc, [key, value]) => {
     const path = prefix ? `${prefix}.${key}` : key;
