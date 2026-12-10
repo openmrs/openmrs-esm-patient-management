@@ -1,12 +1,13 @@
 import React from 'react';
 import { vi, describe, it, expect } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Formik, Form } from 'formik';
+import { renderWithRegistrationForm } from '../../../../test-utils/render-with-registration-form';
 import { SelectInput } from './select-input.component';
+import type { FormValues } from '../../../patient-registration.types';
 
 /**
- * Helper to render SelectInput component with Formik.
+ * Helper to render SelectInput component in a registration form.
  */
 function renderSelectInput(
   props: {
@@ -25,13 +26,9 @@ function renderSelectInput(
     ...props,
   };
 
-  return render(
-    <Formik initialValues={{ select: '', ...initialValues }} onSubmit={() => {}}>
-      <Form>
-        <SelectInput {...defaultProps} />
-      </Form>
-    </Formik>,
-  );
+  return renderWithRegistrationForm(<SelectInput {...defaultProps} />, {
+    initialValues: { select: '', ...initialValues } as Partial<FormValues>,
+  });
 }
 
 describe('SelectInput component', () => {
@@ -84,26 +81,17 @@ describe('SelectInput component', () => {
 
     it('updates form values when user selects an option', async () => {
       const user = userEvent.setup();
-      let formValues: Record<string, string> = {};
-
-      render(
-        <Formik initialValues={{ select: '' }} onSubmit={() => {}}>
-          {({ values }) => {
-            formValues = values as Record<string, string>;
-            return (
-              <Form>
-                <SelectInput name="select" label="Select" options={['A Option', 'B Option']} required />
-              </Form>
-            );
-          }}
-        </Formik>,
+      const { getValues } = renderWithRegistrationForm(
+        <SelectInput name="select" label="Select" options={['A Option', 'B Option']} required />,
+        { initialValues: { select: '' } as Partial<FormValues> },
       );
+      const formValues = () => getValues() as unknown as Record<string, string>;
 
       const select = await screen.findByRole('combobox');
       await user.selectOptions(select, 'B Option');
 
       await waitFor(() => {
-        expect(formValues.select).toBe('B Option');
+        expect(formValues().select).toBe('B Option');
       });
     });
 
@@ -124,6 +112,48 @@ describe('SelectInput component', () => {
       await waitFor(() => {
         expect(select).toHaveValue('B Option');
       });
+    });
+  });
+
+  describe('Form state', () => {
+    it('stores the selected option and marks the field touched on blur', async () => {
+      const user = userEvent.setup();
+      const { getValues, getTouched } = renderSelectInput({ required: true });
+      const formValues = () => getValues() as unknown as Record<string, string>;
+
+      const select = await screen.findByRole('combobox', { name: /^select$/i });
+      await user.selectOptions(select, 'B Option');
+
+      expect(formValues().select).toBe('B Option');
+      expect(getTouched().select).toBeUndefined();
+
+      await user.tab();
+
+      expect(getTouched().select).toBe(true);
+    });
+
+    it('validates the form once for a selection and once for a blur', async () => {
+      const user = userEvent.setup();
+      const resolver = vi.fn(async (values: FormValues) => ({ values, errors: {} }));
+      renderWithRegistrationForm(
+        <SelectInput name="select" label="Select" options={['A Option', 'B Option']} required />,
+        {
+          initialValues: { select: '' } as Partial<FormValues>,
+          resolver,
+        },
+      );
+      const select = await screen.findByRole('combobox');
+
+      await user.selectOptions(select, 'B Option');
+      resolver.mockClear();
+      await user.selectOptions(select, 'A Option');
+      await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+      expect(resolver).toHaveBeenCalledTimes(1);
+
+      resolver.mockClear();
+      await user.tab();
+      await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+      expect(resolver).toHaveBeenCalledTimes(1);
     });
   });
 });

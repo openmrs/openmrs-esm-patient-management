@@ -2,14 +2,20 @@ import React from 'react';
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 import dayjs from 'dayjs';
 import userEvent from '@testing-library/user-event';
-import { render, screen, waitFor } from '@testing-library/react';
-import { BrowserRouter } from 'react-router-dom';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import { BrowserRouter, MemoryRouter, Route, Routes } from 'react-router-dom';
 import { SWRConfig } from 'swr';
-import { type FetchResponse, openmrsFetch } from '@openmrs/esm-framework';
+import { type FetchResponse, getDefaultCalendar, navigate, openmrsFetch } from '@openmrs/esm-framework';
+import { spaHomePage } from '../constants';
 import AppointmentsCalendarView from './appointments-calendar-view.component';
 import { useAppointmentsCalendar } from '../hooks/useAppointmentsCalendar';
 import { useAppointmentsByDate } from '../hooks/useAppointmentsByDate';
 import { type Appointment } from '../types';
+
+vi.mock('@openmrs/esm-framework', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  getDefaultCalendar: vi.fn(),
+}));
 
 vi.mock('../hooks/useAppointmentsCalendar', () => ({
   useAppointmentsCalendar: vi.fn().mockReturnValue({ calendarEvents: [], isLoading: false, error: null }),
@@ -27,6 +33,7 @@ vi.mock('../hooks/useAppointmentService', () => ({
   }),
 }));
 
+const mockGetDefaultCalendar = vi.mocked(getDefaultCalendar);
 const mockUseAppointmentsCalendar = vi.mocked(useAppointmentsCalendar);
 const mockUseAppointmentsByDate = vi.mocked(useAppointmentsByDate);
 const mockOpenmrsFetch = vi.mocked(openmrsFetch);
@@ -329,7 +336,7 @@ describe('Appointment calendar view', () => {
     await user.click(screen.getByRole('tab', { name: /daily/i }));
 
     expect(screen.queryByText(/error state/i)).not.toBeInTheDocument();
-    expect(screen.getByText('No appointments scheduled')).toBeInTheDocument();
+    expect(screen.getByText(/· No appointments$/)).toBeInTheDocument();
   });
 
   // These run the real useAppointmentsCalendar hook, because whether a failed request is an error to show
@@ -394,6 +401,57 @@ describe('Appointment calendar view', () => {
 
       expect(screen.getByTestId(dayCellTestId)).toBeInTheDocument();
       expect(screen.queryByText(/error state/i)).not.toBeInTheDocument();
+    });
+  });
+
+  describe('back button', () => {
+    it('renders a Back button', () => {
+      renderCalendar();
+      expect(screen.getByRole('button', { name: /back/i })).toBeInTheDocument();
+    });
+
+    it('navigates to the appointments dashboard when Back is clicked', async () => {
+      const user = userEvent.setup();
+      renderCalendar();
+
+      await user.click(screen.getByRole('button', { name: /back/i }));
+
+      expect(vi.mocked(navigate)).toHaveBeenCalledWith({ to: `${spaHomePage}/appointments` });
+    });
+  });
+
+  describe('when the locale uses the Ethiopic calendar', () => {
+    beforeEach(() => {
+      mockGetDefaultCalendar.mockReturnValue('ethiopic');
+    });
+
+    it('shows the Ethiopic month and its days, and moves by Ethiopic months', async () => {
+      const user = userEvent.setup();
+      render(
+        <MemoryRouter initialEntries={['/2026-06-15']}>
+          <Routes>
+            <Route path="/:date" element={<AppointmentsCalendarView />} />
+          </Routes>
+        </MemoryRouter>,
+      );
+
+      // 15 June 2026 is Sene 8, 2018 in the Ethiopic calendar. Sene 2018 runs from 8 June to 7 July 2026.
+      expect(screen.getByText('Sene 2018')).toBeInTheDocument();
+      expect(within(screen.getByTestId('workload-cell-2026-06-08')).getByTestId('current-month-day')).toHaveTextContent(
+        '1',
+      );
+      expect(within(screen.getByTestId('workload-cell-2026-07-07')).getByTestId('current-month-day')).toHaveTextContent(
+        '30',
+      );
+      expect(within(screen.getByTestId('workload-cell-2026-06-07')).getByTestId('other-month-day')).toHaveTextContent(
+        '30',
+      );
+
+      await user.click(screen.getByRole('button', { name: /next/i }));
+
+      // Hamle 8, 2018
+      expect(latestRequestedDate().format('YYYY-MM-DD')).toBe('2026-07-15');
+      expect(screen.getByText('Hamle 2018')).toBeInTheDocument();
     });
   });
 });

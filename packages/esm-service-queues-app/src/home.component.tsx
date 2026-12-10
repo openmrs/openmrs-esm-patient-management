@@ -8,10 +8,13 @@ import ClinicMetrics from './metrics/metrics-container.component';
 import ClinicOverview from './clinic-administrator/clinic-overview.component';
 import AttendingPatients from './attending-patients/attending-patients.component';
 import DefaultQueueTable from './queue-table/default-queue-table.component';
+import ManageQueues from './admin/admin-page/manage-queues.component';
 import { type ConfigObject } from './config-schema';
 import styles from './home.scss';
 
 const clinicOverviewTabIndex = 0;
+const waitingListTabIndex = 1;
+const manageQueuesTabIndex = 2;
 
 const Home: React.FC = () => {
   const { t } = useTranslation();
@@ -36,17 +39,19 @@ const Home: React.FC = () => {
     );
   }
 
-  // The overview tab carries its own clinic totals, so the header's metrics would duplicate them.
+  // The overview tab carries its own clinic totals, and Manage queues is for configuration,
+  // so the header's waiting-patient metrics belong only alongside the waiting list.
   return (
     <>
       <PatientQueueHeader
         title={<QueueLocationHeaderTitle />}
-        actions={selectedTabIndex === clinicOverviewTabIndex ? undefined : <ClinicMetrics />}
+        actions={selectedTabIndex === waitingListTabIndex ? <ClinicMetrics /> : undefined}
       />
       <Tabs selectedIndex={selectedTabIndex} onChange={({ selectedIndex }) => setSelectedTabIndex(selectedIndex)}>
         <TabList aria-label={t('serviceQueueViews', 'Service queue views')} className={styles.tabList} contained>
           <Tab className={styles.tab}>{t('clinicOverview', 'Clinic overview')}</Tab>
           <Tab className={styles.tab}>{t('waitingList', 'Waiting list')}</Tab>
+          <Tab className={styles.tab}>{t('manageQueues', 'Manage queues')}</Tab>
         </TabList>
         {/* Carbon keeps hidden panels mounted, so each panel is gated on being the selected one:
             otherwise the tab nobody is looking at keeps polling for queue entries. */}
@@ -55,7 +60,10 @@ const Home: React.FC = () => {
             {selectedTabIndex === clinicOverviewTabIndex && <ClinicOverview />}
           </TabPanel>
           <TabPanel className={styles.tabPanel}>
-            {selectedTabIndex !== clinicOverviewTabIndex && <WaitingListView />}
+            {selectedTabIndex === waitingListTabIndex && <WaitingListView />}
+          </TabPanel>
+          <TabPanel className={styles.tabPanel}>
+            {selectedTabIndex === manageQueuesTabIndex && <ManageQueues />}
           </TabPanel>
         </TabPanels>
       </Tabs>

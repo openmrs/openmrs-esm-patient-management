@@ -20,7 +20,7 @@ export const QueueTableByStatusSkeleton = () => {
                 <SkeletonText heading width="40%" />
               </div>
             </div>
-            <DataTableSkeleton compact={isDesktop(layout)} showHeader={false} zebra />
+            <DataTableSkeleton showHeader={false} zebra />
           </Layer>
         </div>
       ))}

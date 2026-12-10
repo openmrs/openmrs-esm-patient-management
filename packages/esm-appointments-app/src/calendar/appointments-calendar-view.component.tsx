@@ -2,13 +2,15 @@ import React, { useState, useCallback, useMemo } from 'react';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import { InlineLoading } from '@carbon/react';
-import { ErrorState } from '@openmrs/esm-framework';
+import { ErrorState, navigate } from '@openmrs/esm-framework';
+import { spaHomePage } from '../constants';
 import { useAppointmentsByDate } from '../hooks/useAppointmentsByDate';
 import { useAppointmentsCalendar } from '../hooks/useAppointmentsCalendar';
 import { useAppointmentServices } from '../hooks/useAppointmentService';
 import AppointmentsHeader from '../header/appointments-header.component';
 import { useSelectedDate } from '../hooks/useSelectedDate';
 import { type CalendarViewMode } from '../types';
+import { addCalendarMonths, getCalendarFormat } from './calendar-utils';
 import CalendarHeader from './header/calendar-header.component';
 import MonthlyCalendarView from './monthly/monthly-calendar-view.component';
 import DailyCalendarView from './daily/daily-calendar-view.component';
@@ -25,18 +27,24 @@ const AppointmentsCalendarView: React.FC = () => {
   const { serviceTypes } = useAppointmentServices();
   const serviceColorMap = useMemo(() => buildServiceColorMap(serviceTypes), [serviceTypes]);
 
+  const { calendar } = getCalendarFormat();
+
   const handlePrev = useCallback(() => {
-    if (viewMode === 'monthly') setCalendarSelectedDate((d) => d.subtract(1, 'month'));
+    if (viewMode === 'monthly') setCalendarSelectedDate((d) => addCalendarMonths(d, -1, calendar));
     else setCalendarSelectedDate((d) => d.subtract(1, 'day'));
-  }, [viewMode]);
+  }, [viewMode, calendar]);
 
   const handleNext = useCallback(() => {
-    if (viewMode === 'monthly') setCalendarSelectedDate((d) => d.add(1, 'month'));
+    if (viewMode === 'monthly') setCalendarSelectedDate((d) => addCalendarMonths(d, 1, calendar));
     else setCalendarSelectedDate((d) => d.add(1, 'day'));
-  }, [viewMode]);
+  }, [viewMode, calendar]);
 
   const handleToday = useCallback(() => {
     setCalendarSelectedDate(dayjs());
+  }, []);
+
+  const handleBack = useCallback(() => {
+    navigate({ to: `${spaHomePage}/appointments` });
   }, []);
 
   const handleViewModeChange = useCallback((mode: CalendarViewMode) => {
@@ -91,6 +99,7 @@ const AppointmentsCalendarView: React.FC = () => {
           onToday={handleToday}
           onPrev={handlePrev}
           onNext={handleNext}
+          onBack={handleBack}
         />
         {/* Without these two states, a failed or pending request looks like a month with no appointments */}
         {viewMode === 'monthly' && error && (

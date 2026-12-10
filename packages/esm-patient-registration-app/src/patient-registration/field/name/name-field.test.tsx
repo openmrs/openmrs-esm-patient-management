@@ -1,24 +1,20 @@
 import React from 'react';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import userEvent from '@testing-library/user-event';
-import { Formik, Form } from 'formik';
-import { render, screen, waitFor } from '@testing-library/react';
-import { getDefaultsFromConfigSchema, useConfig } from '@openmrs/esm-framework';
+import { act, screen, waitFor } from '@testing-library/react';
+import { ExtensionSlot, getDefaultsFromConfigSchema, useConfig } from '@openmrs/esm-framework';
 import { type RegistrationConfig, esmPatientRegistrationSchema } from '../../../config-schema';
-import { PatientRegistrationContextProvider } from '../../patient-registration-context';
-import { initialFormValues } from '../../patient-registration.component';
 import { NameField, unidentifiedPatientAttributeTypeUuid } from './name-field.component';
-import { type FormValues } from '../../patient-registration.types';
+import { renderWithRegistrationForm } from '../../../test-utils/render-with-registration-form';
+import type { FormValues } from '../../patient-registration.types';
 
 const mockUseConfig = vi.mocked(useConfig<RegistrationConfig>);
+const mockExtensionSlot = vi.mocked(ExtensionSlot);
 
 /**
- * Helper to render NameField with Formik render props for state-dependent tests.
+ * Helper to render NameField in a registration form for state-dependent tests.
  */
-const renderNameFieldWithFormik = (
-  initialValues: Partial<FormValues> = {},
-  options?: { enableReinitialize?: boolean },
-) => {
+const renderNameFieldInForm = (initialValues: Partial<FormValues> = {}) => {
   const defaultValues: Partial<FormValues> = {
     givenName: '',
     familyName: '',
@@ -30,38 +26,7 @@ const renderNameFieldWithFormik = (
     ...initialValues,
   };
 
-  let formValuesRef: FormValues = { ...initialFormValues, ...defaultValues } as FormValues;
-
-  const utils = render(
-    <Formik initialValues={defaultValues} onSubmit={() => {}} enableReinitialize={options?.enableReinitialize}>
-      {({ setFieldValue, values, setFieldTouched }) => {
-        formValuesRef = { ...initialFormValues, ...values } as FormValues;
-        return (
-          <Form>
-            <PatientRegistrationContextProvider
-              value={{
-                identifierTypes: [],
-                values: formValuesRef,
-                validationSchema: null,
-                inEditMode: false,
-                setFieldValue: setFieldValue as any,
-                setCapturePhotoProps: vi.fn(),
-                setFieldTouched: setFieldTouched as any,
-                currentPhoto: '',
-                initialFormValues: formValuesRef,
-              }}>
-              <NameField />
-            </PatientRegistrationContextProvider>
-          </Form>
-        );
-      }}
-    </Formik>,
-  );
-
-  return {
-    ...utils,
-    getFormValues: () => formValuesRef,
-  };
+  return renderWithRegistrationForm(<NameField />, { initialValues: defaultValues });
 };
 
 describe('NameField', () => {
@@ -82,7 +47,7 @@ describe('NameField', () => {
   });
 
   it('renders the name field with all inputs', () => {
-    renderNameFieldWithFormik();
+    renderNameFieldInForm();
 
     expect(screen.getByRole('heading', { name: /full name/i })).toBeInTheDocument();
     expect(screen.getByLabelText(/first name/i)).toBeInTheDocument();
@@ -92,7 +57,7 @@ describe('NameField', () => {
 
   describe('Unidentified patient toggle', () => {
     it('shows toggle when allowUnidentifiedPatients is enabled', () => {
-      renderNameFieldWithFormik();
+      renderNameFieldInForm();
 
       expect(screen.getByText(/patient's name is known\?/i)).toBeInTheDocument();
       expect(screen.getByRole('tab', { name: /yes/i })).toBeInTheDocument();
@@ -101,7 +66,7 @@ describe('NameField', () => {
 
     it('hides name inputs when patient is unknown', async () => {
       const user = userEvent.setup();
-      renderNameFieldWithFormik({
+      renderNameFieldInForm({
         attributes: {
           [unidentifiedPatientAttributeTypeUuid]: 'false',
         },
@@ -116,7 +81,7 @@ describe('NameField', () => {
     });
 
     it('shows name inputs when patient is known', () => {
-      renderNameFieldWithFormik({
+      renderNameFieldInForm({
         attributes: {
           [unidentifiedPatientAttributeTypeUuid]: 'false',
         },
@@ -128,16 +93,13 @@ describe('NameField', () => {
 
     it('sets unknown name values when user selects unknown', async () => {
       const user = userEvent.setup();
-      const { getFormValues } = renderNameFieldWithFormik(
-        {
-          attributes: {
-            [unidentifiedPatientAttributeTypeUuid]: 'false',
-          },
-          givenName: 'John',
-          familyName: 'Doe',
+      const { getValues } = renderNameFieldInForm({
+        attributes: {
+          [unidentifiedPatientAttributeTypeUuid]: 'false',
         },
-        { enableReinitialize: true },
-      );
+        givenName: 'John',
+        familyName: 'Doe',
+      });
 
       await user.click(screen.getByRole('tab', { name: /no/i }));
 
@@ -148,28 +110,25 @@ describe('NameField', () => {
 
       // Verify name values were set to UNKNOWN (user-visible through form state)
       await waitFor(() => {
-        const formValues = getFormValues();
+        const formValues = getValues();
         expect(formValues.givenName).toBe('UNKNOWN');
       });
-      const formValues = getFormValues();
+      const formValues = getValues();
       expect(formValues.familyName).toBe('UNKNOWN');
     });
 
     it('shows name inputs when user switches from unknown to known', async () => {
       const user = userEvent.setup();
-      const { getFormValues } = renderNameFieldWithFormik(
-        {
-          attributes: {
-            [unidentifiedPatientAttributeTypeUuid]: 'true',
-          },
-          givenName: 'UNKNOWN',
-          familyName: 'UNKNOWN',
+      const { getValues } = renderNameFieldInForm({
+        attributes: {
+          [unidentifiedPatientAttributeTypeUuid]: 'true',
         },
-        { enableReinitialize: true },
-      );
+        givenName: 'UNKNOWN',
+        familyName: 'UNKNOWN',
+      });
 
       // Verify initial state - patient is unknown
-      const initialValues = getFormValues();
+      const initialValues = getValues();
       expect(initialValues.attributes?.[unidentifiedPatientAttributeTypeUuid]).toBe('true');
 
       // When patient is unknown, name inputs should be hidden (component logic: !isPatientUnknown)
@@ -188,37 +147,37 @@ describe('NameField', () => {
   describe('Name input', () => {
     it('allows user to enter first name', async () => {
       const user = userEvent.setup();
-      const { getFormValues } = renderNameFieldWithFormik();
+      const { getValues } = renderNameFieldInForm();
 
       const firstNameInput = screen.getByLabelText(/first name/i) as HTMLInputElement;
       await user.type(firstNameInput, 'John');
 
       await waitFor(() => {
-        expect(getFormValues().givenName).toBe('John');
+        expect(getValues().givenName).toBe('John');
       });
     });
 
     it('allows user to enter family name', async () => {
       const user = userEvent.setup();
-      const { getFormValues } = renderNameFieldWithFormik();
+      const { getValues } = renderNameFieldInForm();
 
       const familyNameInput = screen.getByLabelText(/family name/i) as HTMLInputElement;
       await user.type(familyNameInput, 'Doe');
 
       await waitFor(() => {
-        expect(getFormValues().familyName).toBe('Doe');
+        expect(getValues().familyName).toBe('Doe');
       });
     });
 
     it('allows user to enter middle name when displayMiddleName is enabled', async () => {
       const user = userEvent.setup();
-      const { getFormValues } = renderNameFieldWithFormik();
+      const { getValues } = renderNameFieldInForm();
 
       const middleNameInput = screen.getByLabelText(/middle name/i) as HTMLInputElement;
       await user.type(middleNameInput, 'Michael');
 
       await waitFor(() => {
-        expect(getFormValues().middleName).toBe('Michael');
+        expect(getValues().middleName).toBe('Michael');
       });
     });
 
@@ -237,7 +196,7 @@ describe('NameField', () => {
         } as RegistrationConfig['fieldConfigurations'],
       });
 
-      renderNameFieldWithFormik();
+      renderNameFieldInForm();
 
       expect(screen.queryByLabelText(/middle name/i)).not.toBeInTheDocument();
     });
@@ -245,7 +204,7 @@ describe('NameField', () => {
 
   describe('Field order', () => {
     it('renders fields in default order when displayReverseFieldOrder is false', () => {
-      renderNameFieldWithFormik();
+      renderNameFieldInForm();
 
       const inputs = screen.getAllByRole('textbox');
       const firstNameIndex = inputs.findIndex((input) => (input as HTMLInputElement).id === 'givenName');
@@ -269,13 +228,121 @@ describe('NameField', () => {
         } as RegistrationConfig['fieldConfigurations'],
       });
 
-      renderNameFieldWithFormik();
+      renderNameFieldInForm();
 
       const inputs = screen.getAllByRole('textbox');
       const familyNameIndex = inputs.findIndex((input) => (input as HTMLInputElement).id === 'familyName');
       const firstNameIndex = inputs.findIndex((input) => (input as HTMLInputElement).id === 'givenName');
 
       expect(familyNameIndex).toBeLessThan(firstNameIndex);
+    });
+  });
+
+  describe('Name-known toggle writes', () => {
+    it('sets the defaults and the attribute, and touches the three paths, when the toggle goes to no', async () => {
+      const user = userEvent.setup();
+      const { getValues, getTouched } = renderNameFieldInForm({ givenName: 'John', familyName: 'Doe' });
+
+      await user.click(screen.getByRole('tab', { name: /no/i }));
+
+      await waitFor(() => expect(getValues().attributes[unidentifiedPatientAttributeTypeUuid]).toBe('true'));
+      expect(getValues().givenName).toBe('UNKNOWN');
+      expect(getValues().familyName).toBe('UNKNOWN');
+      expect(getTouched().givenName).toBe(true);
+      expect(getTouched().familyName).toBe(true);
+      expect(getTouched().attributes?.[unidentifiedPatientAttributeTypeUuid]).toBe(true);
+    });
+
+    it('clears the names and sets the attribute to false when the toggle goes back to yes', async () => {
+      const user = userEvent.setup();
+      const { getValues, getTouched } = renderNameFieldInForm({
+        attributes: { [unidentifiedPatientAttributeTypeUuid]: 'true' },
+        givenName: 'UNKNOWN',
+        familyName: 'UNKNOWN',
+      });
+
+      await user.click(screen.getByRole('tab', { name: /yes/i }));
+
+      await waitFor(() => expect(getValues().attributes[unidentifiedPatientAttributeTypeUuid]).toBe('false'));
+      expect(getValues().givenName).toBe('');
+      expect(getValues().familyName).toBe('');
+      expect(getTouched().givenName).toBe(true);
+      expect(getTouched().familyName).toBe(true);
+      expect(getTouched().attributes?.[unidentifiedPatientAttributeTypeUuid]).toBe(true);
+    });
+
+    it('validates each written field once when the toggle changes', async () => {
+      const user = userEvent.setup();
+      const resolver = vi.fn(async (values: FormValues) => ({ values, errors: {} }));
+      renderWithRegistrationForm(<NameField />, {
+        initialValues: {
+          givenName: 'John',
+          familyName: 'Doe',
+          attributes: { [unidentifiedPatientAttributeTypeUuid]: 'false' },
+        },
+        resolver,
+      });
+
+      await user.click(screen.getByRole('tab', { name: /no/i }));
+      await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+
+      // The given name, the family name and the unidentified patient attribute: one validation each.
+      expect(resolver).toHaveBeenCalledTimes(3);
+    });
+  });
+
+  describe('Name inputs with controllers from the name field', () => {
+    it('validates the form once for each key press in the first name and stores the text', async () => {
+      const user = userEvent.setup();
+      const resolver = vi.fn(async (values: FormValues) => ({ values, errors: {} }));
+      const { getValues } = renderWithRegistrationForm(<NameField />, {
+        initialValues: { givenName: '', familyName: '', attributes: {} },
+        resolver,
+      });
+      const firstName = screen.getByLabelText('First Name');
+
+      await user.click(firstName);
+      resolver.mockClear();
+      await user.keyboard('Jo');
+      await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+
+      expect(resolver).toHaveBeenCalledTimes(2);
+      expect(getValues().givenName).toBe('Jo');
+    });
+  });
+
+  describe('Photo capture', () => {
+    it('touches photo without revalidation', () => {
+      const setCapturePhotoProps = vi.fn();
+      const setFieldTouched = vi.fn();
+      mockUseConfig.mockReturnValue({
+        ...getDefaultsFromConfigSchema(esmPatientRegistrationSchema),
+        fieldConfigurations: {
+          name: {
+            displayCapturePhoto: true,
+            allowUnidentifiedPatients: true,
+            defaultUnknownGivenName: 'UNKNOWN',
+            defaultUnknownFamilyName: 'UNKNOWN',
+            displayMiddleName: true,
+            displayReverseFieldOrder: false,
+          },
+        } as RegistrationConfig['fieldConfigurations'],
+      });
+      mockExtensionSlot.mockImplementation((() => null) as any);
+
+      renderWithRegistrationForm(<NameField />, {
+        initialValues: { givenName: '', familyName: '', attributes: {} },
+        contextValues: { setCapturePhotoProps, setFieldTouched },
+      });
+
+      const state = (mockExtensionSlot.mock.calls.at(-1)[0] as any).state;
+      state.onCapturePhoto('data:image/png;base64,abc', '2026-01-01');
+
+      expect(setCapturePhotoProps).toHaveBeenCalledWith({
+        imageData: 'data:image/png;base64,abc',
+        dateTime: '2026-01-01',
+      });
+      expect(setFieldTouched).toHaveBeenCalledWith('photo', true, false);
     });
   });
 });
