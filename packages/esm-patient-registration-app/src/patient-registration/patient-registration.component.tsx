@@ -15,7 +15,13 @@ import {
   usePatientPhoto,
 } from '@openmrs/esm-framework';
 import { builtInSections, type RegistrationConfig, type SectionDefinition } from '../config-schema';
-import { cancelRegistration, filterOutUndefinedPatientIdentifiers, scrollIntoView } from './patient-registration-utils';
+import {
+  cancelRegistration,
+  filterOutUndefinedPatientIdentifiers,
+  getHiddenElements,
+  sanitizeFormValuesForSkipLogic,
+  scrollIntoView,
+} from './patient-registration-utils';
 import { getValidationSchema } from './validation/patient-registration-validation';
 import { validateRegistrationForm } from './validation/validate-registration-form';
 import { createPatternRuleRegistry, PatternRulesProvider } from './validation/pattern-rules';
@@ -60,7 +66,10 @@ const PatientRegistrationForm: React.FC<PatientRegistrationProps> = ({ savePatie
 
   const form = useForm<FormValues>({
     defaultValues: initialFormValues,
-    resolver: createRegistrationResolver(validationSchema),
+    // Validate the values that get saved, so fields hidden by skip logic can't block submission
+    resolver: createRegistrationResolver(validationSchema, (values) =>
+      sanitizeFormValuesForSkipLogic(values, config, initialFormValues),
+    ),
     mode: 'all',
     // Formik does not move the focus on a failed submit.
     shouldFocusError: false,
@@ -158,9 +167,10 @@ const PatientRegistrationFormContent: React.FC<PatientRegistrationFormContentPro
     // keys out, and the save treats every `obs` key as an obs to post.
     // Person attributes stay as they are: a saved attribute that loads without a value (for example a concept
     // attribute whose concept is gone) keeps its key, as with Formik, so the save deletes it.
+    const sanitizedValues = sanitizeFormValuesForSkipLogic(submittedValues, config, initialFormValues);
     const values = {
-      ...removeUndefinedLeaves(submittedValues),
-      ...(submittedValues.attributes && { attributes: submittedValues.attributes }),
+      ...removeUndefinedLeaves(sanitizedValues),
+      ...(sanitizedValues.attributes && { attributes: sanitizedValues.attributes }),
     };
     const updatedFormValues = { ...values, identifiers: filterOutUndefinedPatientIdentifiers(values.identifiers) };
     try {
@@ -271,9 +281,13 @@ const PatientRegistrationFormContent: React.FC<PatientRegistrationFormContentPro
     trigger();
   };
 
+  const hiddenElements = useMemo(() => getHiddenElements(values, config), [values, config]);
+  const visibleSections = sections.filter((section) => !hiddenElements.sectionIds.has(section.id));
+
   const contextValue = {
     identifierTypes,
     values,
+    hiddenElements,
     inEditMode,
     setFieldValue,
     setFieldTouched,
@@ -294,7 +308,7 @@ const PatientRegistrationFormContent: React.FC<PatientRegistrationFormContentPro
           </h4>
           {showDummyDataInput && <DummyDataInput setValues={setValues} />}
           <p className={styles.label01}>{t('jumpTo', 'Jump to')}</p>
-          {sections.map((section) => (
+          {visibleSections.map((section) => (
             <div className={classNames(styles.space05, styles.touchTarget)} key={section.name}>
               <Link className={styles.linkName} onClick={() => scrollIntoView(section.id)}>
                 <XAxis size={16} /> {t(`${section.id}Section`, section.name)}
@@ -307,7 +321,12 @@ const PatientRegistrationFormContent: React.FC<PatientRegistrationFormContentPro
             type="submit"
             onClick={async () => {
               await trigger();
-              displayErrors(validateRegistrationForm(validationSchema, getValues()));
+              displayErrors(
+                validateRegistrationForm(
+                  validationSchema,
+                  sanitizeFormValuesForSkipLogic(getValues(), config, initialFormValues),
+                ),
+              );
             }}
             // Current session and identifiers are required for patient registration.
             // If currentSession or identifierTypes are not available, then the
@@ -333,7 +352,7 @@ const PatientRegistrationFormContent: React.FC<PatientRegistrationFormContentPro
         <div className={styles.infoGrid}>
           <PatientRegistrationContextProvider value={contextValue}>
             <PatternRulesProvider registry={patternRules}>
-              {sections.map((section, index) => (
+              {visibleSections.map((section, index) => (
                 <SectionWrapper key={`registration-section-${section.id}`} sectionDefinition={section} index={index} />
               ))}
             </PatternRulesProvider>

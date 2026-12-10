@@ -3,10 +3,12 @@ import { get } from 'lodash-es';
 
 export interface PatternRule {
   path: string;
-  pattern: string;
+  pattern?: string;
+  /** When set, an empty value is a violation. */
+  required?: boolean;
   message: string;
   /** `pass` logs and accepts the value; `throw` rethrows the SyntaxError so the save is blocked. */
-  onInvalidPattern: 'pass' | 'throw';
+  onInvalidPattern?: 'pass' | 'throw';
 }
 
 export interface PatternRuleRegistry {
@@ -64,9 +66,13 @@ export function findPatternViolations(
 ): Array<{ path: string; message: string }> {
   const violations: Array<{ path: string; message: string }> = [];
 
-  for (const { path, pattern, message, onInvalidPattern } of rules) {
+  for (const { path, pattern, required, message, onInvalidPattern } of rules) {
     const value = get(values, path);
-    if (typeof value !== 'string' || value === '') {
+    if (required && (value === undefined || value === null || value === '')) {
+      violations.push({ path, message });
+      continue;
+    }
+    if (typeof value !== 'string' || value === '' || !pattern) {
       continue;
     }
 

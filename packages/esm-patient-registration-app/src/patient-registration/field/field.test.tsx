@@ -6,6 +6,7 @@ import { getDefaultsFromConfigSchema, useConfig } from '@openmrs/esm-framework';
 import { Field } from './field.component';
 import { esmPatientRegistrationSchema, type RegistrationConfig } from '../../config-schema';
 import { renderWithRegistrationForm } from '../../test-utils/render-with-registration-form';
+import { PatientRegistrationContextProvider } from '../patient-registration-context';
 import { ResourcesContextProvider } from '../../resources-context';
 import type { Resources } from '../../registration.resource';
 import type { AddressTemplate, FormValues } from '../patient-registration.types';
@@ -281,7 +282,11 @@ describe('Field', () => {
       ] as RegistrationConfig['fieldDefinitions'],
     });
 
-    render(<Field name="studyConsentStatement" />);
+    render(
+      <PatientRegistrationContextProvider value={initialContextValues}>
+        <Field name="studyConsentStatement" />
+      </PatientRegistrationContextProvider>,
+    );
 
     expect(screen.getByText('I consent to being a part of the study.')).toBeInTheDocument();
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
@@ -299,9 +304,34 @@ describe('Field', () => {
       .mockImplementation((key: string) => (key === 'studyConsentStatementText' ? 'Ninakubali' : key));
     onTestFinished(() => translate.mockRestore());
 
-    render(<Field name="studyConsentStatement" />);
+    render(
+      <PatientRegistrationContextProvider value={initialContextValues}>
+        <Field name="studyConsentStatement" />
+      </PatientRegistrationContextProvider>,
+    );
 
     expect(screen.getByText('Ninakubali')).toBeInTheDocument();
+  });
+
+  it('should render nothing for a field hidden by skip logic', () => {
+    mockUseConfig.mockReturnValue({
+      ...getDefaultsFromConfigSchema(esmPatientRegistrationSchema),
+      fieldDefinitions: [
+        { id: 'studyConsentStatement', type: 'text', label: 'I consent to being a part of the study.' },
+      ] as RegistrationConfig['fieldDefinitions'],
+    });
+
+    render(
+      <PatientRegistrationContextProvider
+        value={{
+          ...initialContextValues,
+          hiddenElements: { fieldIds: new Set(['studyConsentStatement']), sectionIds: new Set() },
+        }}>
+        <Field name="studyConsentStatement" />
+      </PatientRegistrationContextProvider>,
+    );
+
+    expect(screen.queryByText('I consent to being a part of the study.')).not.toBeInTheDocument();
   });
 
   it('should keep the line breaks of a text field label', () => {
@@ -312,7 +342,11 @@ describe('Field', () => {
       ] as RegistrationConfig['fieldDefinitions'],
     });
 
-    render(<Field name="studyConsentStatement" />);
+    render(
+      <PatientRegistrationContextProvider value={initialContextValues}>
+        <Field name="studyConsentStatement" />
+      </PatientRegistrationContextProvider>,
+    );
 
     expect(screen.getByText('First paragraph.\nSecond paragraph.', { normalizer: (text) => text })).toHaveClass(
       'textField',

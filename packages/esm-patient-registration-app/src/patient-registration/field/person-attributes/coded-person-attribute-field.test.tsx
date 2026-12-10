@@ -1,8 +1,9 @@
 import React from 'react';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import userEvent from '@testing-library/user-event';
-import { screen, waitFor } from '@testing-library/react';
-import { reportError } from '@openmrs/esm-framework';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { getDefaultsFromConfigSchema, reportError } from '@openmrs/esm-framework';
+import { esmPatientRegistrationSchema, type RegistrationConfig } from '../../../config-schema';
 import { useConceptAnswers } from '../field.resource';
 import { CodedPersonAttributeField } from './coded-person-attribute-field.component';
 import { renderWithRegistrationForm } from '../../../test-utils/render-with-registration-form';
@@ -33,8 +34,10 @@ const renderCodedPersonAttributeFieldInForm = (
     answerConceptSetUuid?: string | null;
     customConceptAnswers?: Array<{ uuid: string; label?: string }>;
     required?: boolean;
+    displayStyle?: 'dropdown' | 'radio';
   } = {},
   initialValues: Partial<FormValues> = {},
+  { withValidation = false }: { withValidation?: boolean } = {},
 ) => {
   const defaultValues = {
     attributes: {},
@@ -42,15 +45,25 @@ const renderCodedPersonAttributeFieldInForm = (
   };
 
   return renderWithRegistrationForm(
-    <CodedPersonAttributeField
-      id="attributeId"
-      personAttributeType={personAttributeType}
-      answerConceptSetUuid={props.answerConceptSetUuid ?? answerConceptSetUuid}
-      label={personAttributeType.display}
-      customConceptAnswers={props.customConceptAnswers ?? []}
-      required={props.required ?? false}
-    />,
-    { initialValues: defaultValues },
+    <>
+      <CodedPersonAttributeField
+        id="attributeId"
+        personAttributeType={personAttributeType}
+        answerConceptSetUuid={props.answerConceptSetUuid ?? answerConceptSetUuid}
+        label={personAttributeType.display}
+        customConceptAnswers={props.customConceptAnswers ?? []}
+        required={props.required ?? false}
+        displayStyle={props.displayStyle}
+      />
+      <button type="submit">Submit</button>
+    </>,
+    {
+      initialValues: defaultValues,
+      withValidation,
+      config: withValidation
+        ? getDefaultsFromConfigSchema<RegistrationConfig>(esmPatientRegistrationSchema)
+        : undefined,
+    },
   );
 };
 
@@ -246,6 +259,54 @@ describe('CodedPersonAttributeField', () => {
 
       // Component returns null while loading, so select should not be in document
       expect(screen.queryByRole('combobox', { name: /Referred by/i })).not.toBeInTheDocument();
+    });
+  });
+
+  describe('Radio display style and validation', () => {
+    it('renders radio buttons with options when displayStyle is radio', () => {
+      renderCodedPersonAttributeFieldInForm({ displayStyle: 'radio' });
+
+      expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+      expect(screen.getByRole('radio', { name: 'Option 1' })).toBeInTheDocument();
+      expect(screen.getByRole('radio', { name: 'Option 2' })).toBeInTheDocument();
+    });
+
+    it('updates form values when a radio option is clicked', async () => {
+      const user = userEvent.setup();
+      const { getValues } = renderCodedPersonAttributeFieldInForm({ displayStyle: 'radio' });
+
+      await user.click(screen.getByRole('radio', { name: 'Option 2' }));
+      expect(getValues().attributes[personAttributeType.uuid]).toBe('2');
+    });
+
+    it('allows an optional radio answer to be cleared', async () => {
+      const user = userEvent.setup();
+      const { getValues } = renderCodedPersonAttributeFieldInForm({ displayStyle: 'radio', required: false });
+
+      await user.click(screen.getByRole('radio', { name: 'Option 1' }));
+      await user.click(screen.getByRole('button', { name: /clear selection/i }));
+
+      expect(getValues().attributes[personAttributeType.uuid] ?? '').toBe('');
+    });
+
+    it('shows validation error when required and submitted without selection', async () => {
+      const user = userEvent.setup();
+      renderCodedPersonAttributeFieldInForm({ displayStyle: 'radio', required: true }, {}, { withValidation: true });
+
+      expect(screen.queryByText(/This field is required/i)).not.toBeInTheDocument();
+
+      // Native validation blocks a click on the submit button in jsdom.
+      fireEvent.submit(screen.getByRole('button', { name: 'Submit' }));
+
+      await waitFor(() => {
+        expect(screen.getByText(/This field is required/i)).toBeInTheDocument();
+      });
+
+      // Error clears after selection
+      await user.click(screen.getByRole('radio', { name: 'Option 1' }));
+      await waitFor(() => {
+        expect(screen.queryByText(/This field is required/i)).not.toBeInTheDocument();
+      });
     });
   });
 });
