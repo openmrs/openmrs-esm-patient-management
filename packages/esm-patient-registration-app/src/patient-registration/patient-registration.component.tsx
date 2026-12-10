@@ -5,7 +5,7 @@ import { XAxis } from '@carbon/react/icons';
 import { useLocation, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { FormProvider, type FieldPath, useForm, useFormContext, useFormState } from 'react-hook-form';
-import { cloneDeep, has, isEmpty, isEqual, isPlainObject, set } from 'lodash-es';
+import { cloneDeep, has, isEmpty, isEqual, isPlainObject, set, uniq } from 'lodash-es';
 import {
   createErrorHandler,
   interpolateUrl,
@@ -215,13 +215,20 @@ const PatientRegistrationFormContent: React.FC<PatientRegistrationFormContentPro
 
       setTarget(redirectUrl);
     } catch (error) {
-      if (error.responseBody?.error?.globalErrors) {
-        error.responseBody.error.globalErrors.forEach((error) => {
+      // A validation failure can come back with only field errors and an empty `globalErrors` list.
+      const validationMessages = uniq(
+        [
+          ...(error.responseBody?.error?.globalErrors ?? []),
+          ...Object.values<Array<{ message: string }>>(error.responseBody?.error?.fieldErrors ?? {}).flat(),
+        ].map(({ message }) => message),
+      );
+      if (validationMessages.length) {
+        validationMessages.forEach((message) => {
           showSnackbar({
             title: inEditMode
               ? t('updatePatientErrorSnackbarTitle', 'Patient Details Update Failed')
               : t('registrationErrorSnackbarTitle', 'Patient Registration Failed'),
-            subtitle: error.message,
+            subtitle: message,
             kind: 'error',
           });
         });
