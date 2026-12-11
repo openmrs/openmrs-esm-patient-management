@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { emptyStringsToUndefined } from './empty-strings-to-undefined';
 
 describe('emptyStringsToUndefined', () => {
-  it('turns empty strings into undefined, as Formik prepareDataForValidation does', () => {
+  it('turns empty strings into undefined in nested objects and arrays', () => {
     const input = {
       name: '',
       nested: { a: '', b: 'x', deeper: { c: '' } },

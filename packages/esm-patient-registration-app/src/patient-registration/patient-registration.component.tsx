@@ -5,7 +5,7 @@ import { XAxis } from '@carbon/react/icons';
 import { useLocation, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { FormProvider, type FieldPath, useForm, useFormContext, useFormState } from 'react-hook-form';
-import { cloneDeep, has, isEmpty, isEqual, isPlainObject, set } from 'lodash-es';
+import { cloneDeep, has, isEmpty, isEqual, isPlainObject, set, uniq } from 'lodash-es';
 import {
   createErrorHandler,
   interpolateUrl,
@@ -62,7 +62,7 @@ const PatientRegistrationForm: React.FC<PatientRegistrationProps> = ({ savePatie
     defaultValues: initialFormValues,
     resolver: createRegistrationResolver(validationSchema),
     mode: 'all',
-    // Formik does not move the focus on a failed submit.
+    // Do not move the focus to the first invalid field on a failed submit.
     shouldFocusError: false,
   });
   const { reset } = form;
@@ -74,7 +74,7 @@ const PatientRegistrationForm: React.FC<PatientRegistrationProps> = ({ savePatie
     baselineValuesRef.current = cloneDeep(initialFormValues);
   }
 
-  // As Formik's `enableReinitialize`: new initial values reset the values, touched state and errors.
+  // New initial values reset the values, touched state and errors.
   const previousInitialFormValues = useRef(initialFormValues);
   useEffect(() => {
     if (!isEqual(previousInitialFormValues.current, initialFormValues)) {
@@ -174,10 +174,10 @@ const PatientRegistrationFormContent: React.FC<PatientRegistrationFormContentPro
   }, [config.sections, config.sectionDefinitions]);
 
   const onFormSubmit = async (submittedValues: FormValues) => {
-    // React Hook Form keeps an `undefined` value for each field that was touched without a value. Formik left those
-    // keys out, and the save treats every `obs` key as an obs to post.
+    // React Hook Form keeps an `undefined` value for each field that was touched without a value. Remove those keys,
+    // because the save treats every `obs` key as an obs to post.
     // Person attributes stay as they are: a saved attribute that loads without a value (for example a concept
-    // attribute whose concept is gone) keeps its key, as with Formik, so the save deletes it.
+    // attribute whose concept is gone) keeps its key, so the save deletes it.
     const values = {
       ...removeUndefinedLeaves(submittedValues),
       ...(submittedValues.attributes && { attributes: submittedValues.attributes }),
@@ -215,13 +215,20 @@ const PatientRegistrationFormContent: React.FC<PatientRegistrationFormContentPro
 
       setTarget(redirectUrl);
     } catch (error) {
-      if (error.responseBody?.error?.globalErrors) {
-        error.responseBody.error.globalErrors.forEach((error) => {
+      // A validation failure can come back with only field errors and an empty `globalErrors` list.
+      const validationMessages = uniq(
+        [
+          ...(error.responseBody?.error?.globalErrors ?? []),
+          ...Object.values<Array<{ message: string }>>(error.responseBody?.error?.fieldErrors ?? {}).flat(),
+        ].map(({ message }) => message),
+      );
+      if (validationMessages.length) {
+        validationMessages.forEach((message) => {
           showSnackbar({
             title: inEditMode
               ? t('updatePatientErrorSnackbarTitle', 'Patient Details Update Failed')
               : t('registrationErrorSnackbarTitle', 'Patient Registration Failed'),
-            subtitle: error.message,
+            subtitle: message,
             kind: 'error',
           });
         });
@@ -260,7 +267,7 @@ const PatientRegistrationFormContent: React.FC<PatientRegistrationFormContentPro
     }
   };
 
-  // As Formik's submit handler: mark every field touched, then validate and save. Native validation can block the
+  // Mark every field touched, then validate and save. Native validation can block the
   // submit event; the button's click handler still validates and lists the errors.
   const onSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     revalidation.pause();
@@ -272,14 +279,14 @@ const PatientRegistrationFormContent: React.FC<PatientRegistrationFormContentPro
     } finally {
       revalidation.resume();
     }
-    // React Hook Form rethrows errors from the submit handler; Formik logged them.
+    // React Hook Form rethrows errors from the submit handler. Log them instead.
     return handleSubmit(onFormSubmit)(event).catch((reason) => {
       console.warn('Warning: An unhandled error was caught from submitForm()', reason);
     });
   };
 
   const setValues = (newValues: FormValues) => {
-    // Replaces all values and keeps the rest of the form state, as Formik's `setValues`.
+    // Replaces all values and keeps the rest of the form state.
     reset(newValues, {
       keepDefaultValues: true,
       keepTouched: true,

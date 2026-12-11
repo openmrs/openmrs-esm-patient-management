@@ -162,6 +162,28 @@ describe('Patient registration validation', () => {
     expect(validationError.errors).toContain('Family name is required');
   });
 
+  it('should reject whitespace-only given and family names', async () => {
+    const validationError = await validateFormValues({ ...validFormValues, givenName: '   ', familyName: ' \t ' });
+    expect(validationError.errors).toEqual(
+      expect.arrayContaining(['Given name is required', 'Family name is required']),
+    );
+  });
+
+  it('should reject whitespace-only local-language names when addNameInLocalLanguage is true', async () => {
+    const validationError = await validateFormValues({
+      ...validFormValues,
+      addNameInLocalLanguage: true,
+      additionalGivenName: '  ',
+      additionalFamilyName: '  ',
+    });
+    expect(validationError.errors).toEqual(['Given name is required', 'Family name is required']);
+  });
+
+  it('should accept names with surrounding whitespace', async () => {
+    const validationError = await validateFormValues({ ...validFormValues, givenName: ' John ', familyName: ' Doe ' });
+    expect(validationError).toBeFalsy();
+  });
+
   it('should require additionalGivenName when addNameInLocalLanguage is true', async () => {
     const invalidFormValues = {
       ...validFormValues,
