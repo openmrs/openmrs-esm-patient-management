@@ -141,8 +141,8 @@ export function useFieldHandlers(name: string): FieldHandlers {
 }
 
 /**
- * The value of a change event: a number for number and range inputs, the checked state for checkboxes, else the input
- * value. A value that is not an event is returned as it is.
+ * The value of a change event: a number for number and range inputs (or an empty string when the input has no number),
+ * the checked state for checkboxes, else the input value. A value that is not an event is returned as it is.
  */
 export function getChangeValue(eventOrValue: unknown): unknown {
   const target = (eventOrValue as { target?: HTMLInputElement })?.target;
