@@ -24,7 +24,6 @@ export class BedAdministrationPage {
   readonly bedRowInput = () => this.page.locator('#bedRow');
   readonly bedColumnInput = () => this.page.locator('#bedColumn');
   readonly bedLocationInput = () => this.page.locator('#location');
-  readonly occupancyStatusInput = () => this.page.locator('form select#occupancyStatus');
   readonly bedTypeInput = () => this.page.locator('#bedType');
   readonly bedTagsMultiSelect = () => this.page.locator('#bedTags');
   readonly bedNameInput = () => this.page.locator('#bedName');

@@ -78,7 +78,6 @@ test('Add a bed from the Beds tab and see it in the ward view', async ({ page, a
     await bedAdministration.bedNumberInput().fill(bedNumber);
     await bedAdministration.bedRowInput().fill(row.toString());
     await bedAdministration.bedColumnInput().fill(column.toString());
-    await bedAdministration.occupancyStatusInput().selectOption({ value: 'AVAILABLE' });
     await bedAdministration.bedTypeInput().selectOption(bedType.name);
     bed = { bedNumber } as Bed;
   });

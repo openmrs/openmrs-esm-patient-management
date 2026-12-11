@@ -69,7 +69,7 @@ describe('BedAdministrationTable', () => {
     expect(screen.getByRole('columnheader', { name: /bed id/i })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: /location/i })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: /occupancy status/i })).toBeInTheDocument();
-    expect(screen.getByRole('columnheader', { name: /allocated/i })).toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: /allocated/i })).not.toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: /actions/i })).toBeInTheDocument();
   });
 

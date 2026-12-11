@@ -127,7 +127,6 @@ export interface BedPostPayload {
   bedType: string;
   row: number;
   column: number;
-  status?: string;
   locationUuid: string;
   bedTag?: BedTag[];
 }

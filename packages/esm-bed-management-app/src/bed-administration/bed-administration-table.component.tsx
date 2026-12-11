@@ -133,10 +133,6 @@ const BedAdministrationTable: React.FC<BedAdministrationTableProps> = ({
       header: t('occupancyStatus', 'Occupancy status'),
     },
     {
-      key: 'allocationStatus',
-      header: t('allocationStatus', 'Allocated'),
-    },
-    {
       key: 'actions',
       header: t('actions', 'Actions'),
     },
@@ -148,7 +144,6 @@ const BedAdministrationTable: React.FC<BedAdministrationTableProps> = ({
       bedNumber: bed.bedNumber,
       location: bed.location.display,
       occupancyStatus: <CustomTag condition={bed?.status === 'OCCUPIED'} />,
-      allocationStatus: <CustomTag condition={Boolean(bed.location?.uuid)} />,
       actions: (
         <>
           <Button
