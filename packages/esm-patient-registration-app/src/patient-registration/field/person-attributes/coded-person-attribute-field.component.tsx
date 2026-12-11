@@ -38,12 +38,18 @@ export function CodedPersonAttributeField({
     fieldState: { error: fieldError, isTouched },
   } = useController<FormValues>({ name: fieldName as FieldPath<FormValues> });
   const [error, setError] = useState(false);
-  // Only while the select is rendered, so a field without answers does not block the save
-  const requiredRule =
-    required && !error && !isLoadingConceptAnswers
-      ? { path: fieldName, required: true as const, message: t('fieldRequired', 'Required') }
-      : null;
-  useRequiredRule(requiredRule);
+  // Not for a field without answers, which renders nothing and must not block the save. While the answers load the
+  // rule holds the save, since the select is not there yet to hold it natively.
+  useRequiredRule(
+    required && !error
+      ? {
+          path: fieldName,
+          required: true,
+          label: label ?? personAttributeType?.display,
+          message: t('fieldRequired', 'Required'),
+        }
+      : null,
+  );
 
   useEffect(() => {
     if (!answerConceptSetUuid && !customConceptAnswers.length) {

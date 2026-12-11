@@ -735,7 +735,8 @@ describe('Registering a new patient', () => {
     expect(screen.getAllByText('Required')).toHaveLength(2);
     expect(screen.queryAllByRole('listitem')).toHaveLength(0);
     render(<>{mockShowSnackbar.mock.lastCall[0].subtitle}</>);
-    expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Clinic', 'Phone number']);
+    // The toast names each field as the form labels it; the phone shows its attribute type's display
+    expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Clinic', 'Telephone Number']);
     expect(mockSavePatientForm).not.toHaveBeenCalled();
   });
 

@@ -6,6 +6,7 @@ import { reportError } from '@openmrs/esm-framework';
 import { useConceptAnswers } from '../field.resource';
 import { CodedPersonAttributeField } from './coded-person-attribute-field.component';
 import { renderWithRegistrationForm } from '../../../test-utils/render-with-registration-form';
+import { createPatternRuleRegistry, PatternRulesProvider } from '../../validation/pattern-rules';
 import type { RegistrationConfig } from '../../../config-schema';
 import type { FormValues } from '../../patient-registration.types';
 
@@ -286,6 +287,51 @@ describe('CodedPersonAttributeField', () => {
 
       await waitFor(() => expect(select).not.toHaveAttribute('aria-invalid', 'true'));
       expect(screen.queryByText('Required')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('Required rule', () => {
+    it('registers the rule while the answers load, so the save waits for the field', () => {
+      mockUseConceptAnswers.mockReturnValue({ data: null, isLoading: true });
+      const registry = createPatternRuleRegistry();
+      renderWithRegistrationForm(
+        <PatternRulesProvider registry={registry}>
+          <CodedPersonAttributeField
+            id="attributeId"
+            personAttributeType={personAttributeType}
+            answerConceptSetUuid={answerConceptSetUuid}
+            label={personAttributeType.display}
+            customConceptAnswers={[]}
+            required
+          />
+        </PatternRulesProvider>,
+        { initialValues: { attributes: {} } },
+      );
+
+      expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+      expect(registry.getRules()).toEqual([
+        { path: `attributes.${personAttributeType.uuid}`, required: true, label: 'Referred by', message: 'Required' },
+      ]);
+    });
+
+    it('registers no rule for a field without an answer set, which renders nothing', async () => {
+      const registry = createPatternRuleRegistry();
+      renderWithRegistrationForm(
+        <PatternRulesProvider registry={registry}>
+          <CodedPersonAttributeField
+            id="attributeId"
+            personAttributeType={personAttributeType}
+            answerConceptSetUuid={null}
+            label={personAttributeType.display}
+            customConceptAnswers={[]}
+            required
+          />
+        </PatternRulesProvider>,
+        { initialValues: { attributes: {} } },
+      );
+
+      await waitFor(() => expect(registry.getRules()).toEqual([]));
+      expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
     });
   });
 

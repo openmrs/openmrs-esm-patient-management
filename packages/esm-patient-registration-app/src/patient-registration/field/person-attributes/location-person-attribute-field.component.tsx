@@ -4,6 +4,7 @@ import { useController } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { ComboBox, InlineLoading, Layer } from '@carbon/react';
 import { useLocations } from './location-person-attribute-field.resource';
+import { useFormHelpers } from '../../form-adapter';
 import { useRequiredRule } from '../../validation/pattern-rules';
 import type { FieldPath } from 'react-hook-form';
 import type { FormValues, PersonAttributeTypeResponse } from '../../patient-registration.types';
@@ -39,7 +40,17 @@ export function LocationPersonAttributeField({
     fieldState: { error, isTouched },
   } = useController<FormValues>({ name: fieldName as FieldPath<FormValues> });
   const value = fieldValue as LocationAttributeValue;
-  useRequiredRule(required ? { path: fieldName, required: true, message: t('fieldRequired', 'Required') } : null);
+  const { setFieldTouched } = useFormHelpers();
+  useRequiredRule(
+    required
+      ? {
+          path: fieldName,
+          required: true,
+          label: label ?? personAttributeType?.display,
+          message: t('fieldRequired', 'Required'),
+        }
+      : null,
+  );
   const [searchQuery, setSearchQuery] = useState('');
   const downshiftActions: React.ComponentProps<typeof ComboBox<LocationOption>>['downshiftActions'] = useRef(undefined);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -95,6 +106,8 @@ export function LocationPersonAttributeField({
       if (item) {
         if (item.value !== savedUuid) {
           onChange({ uuid: item.value, display: item.label });
+          // The write above already validates, so marking the field touched needs no second validation.
+          setFieldTouched(fieldName, true, false);
         }
         return;
       }
@@ -106,8 +119,9 @@ export function LocationPersonAttributeField({
       }
 
       onChange(null);
+      setFieldTouched(fieldName, true, false);
     },
-    [savedUuid, selectedItem, onChange],
+    [savedUuid, selectedItem, onChange, setFieldTouched, fieldName],
   );
 
   return (

@@ -9,10 +9,11 @@ export interface PatternRule {
   onInvalidPattern: 'pass' | 'throw';
 }
 
-/** A field that must have a value while it is rendered. */
+/** A field that must have a value while it is rendered. `label` is the label the field shows, for the errors toast. */
 export interface RequiredRule {
   path: string;
   required: true;
+  label: string;
   message: string;
 }
 

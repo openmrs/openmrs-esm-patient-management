@@ -129,7 +129,9 @@ describe('TextPersonAttributeField', () => {
         </PatternRulesProvider>,
       );
 
-      expect(registry.getRules()).toEqual([{ path: attributeName, required: true, message: 'Required' }]);
+      expect(registry.getRules()).toEqual([
+        { path: attributeName, required: true, label: 'Referred by', message: 'Required' },
+      ]);
     });
 
     it('registers no required rule for an optional attribute', () => {

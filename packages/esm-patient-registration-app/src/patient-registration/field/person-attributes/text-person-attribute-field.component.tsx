@@ -31,7 +31,16 @@ export function TextPersonAttributeField({
       ? { path: fieldName, pattern: validationRegex, message: invalidInputMessage, onInvalidPattern: 'throw' }
       : null;
   usePatternRule(regexRule);
-  useRequiredRule(required ? { path: fieldName, required: true, message: t('fieldRequired', 'Required') } : null);
+  useRequiredRule(
+    required
+      ? {
+          path: fieldName,
+          required: true,
+          label: label ?? personAttributeType?.display,
+          message: t('fieldRequired', 'Required'),
+        }
+      : null,
+  );
 
   return (
     <div className={classNames(styles.customField, styles.halfWidthInDesktopView)}>

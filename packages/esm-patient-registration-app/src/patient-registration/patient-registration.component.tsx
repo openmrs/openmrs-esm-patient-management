@@ -18,7 +18,7 @@ import { builtInSections, type RegistrationConfig, type SectionDefinition } from
 import { cancelRegistration, filterOutUndefinedPatientIdentifiers, scrollIntoView } from './patient-registration-utils';
 import { getValidationSchema } from './validation/patient-registration-validation';
 import { validateRegistrationForm } from './validation/validate-registration-form';
-import { createPatternRuleRegistry, PatternRulesProvider } from './validation/pattern-rules';
+import { createPatternRuleRegistry, isRequiredRule, PatternRulesProvider } from './validation/pattern-rules';
 import { DummyDataInput } from './input/dummy-data/dummy-data-input.component';
 import { useFormHelpers, useRevalidateOnChange, useStableFormValues } from './form-adapter';
 import { getLeafPaths, removeUndefinedLeaves } from './form-values-utils';
@@ -219,14 +219,22 @@ const PatientRegistrationFormContent: React.FC<PatientRegistrationFormContentPro
     }
   };
 
+  /** The label the attribute's field shows: from its required rule, else from the config. */
   const getAttributeLabel = (uuid: string) => {
-    // The built-in phone field is configured in fieldConfigurations, not fieldDefinitions
-    if (uuid === config.fieldConfigurations?.phone?.personAttributeUuid) {
-      return t('phoneNumberInputLabelText', 'Phone number');
+    const path = `attributes.${uuid}`;
+    const rule = patternRules.getRules().find((rule) => isRequiredRule(rule) && rule.path === path);
+    if (rule && isRequiredRule(rule)) {
+      return rule.label;
     }
     const field = config.fieldDefinitions.find((definition) => definition.uuid === uuid);
     // A field definition's label defaults to ''
-    return field?.label || field?.id || uuid;
+    if (field?.label || field?.id) {
+      return field.label || field.id;
+    }
+    // The built-in phone field is configured in fieldConfigurations, not fieldDefinitions
+    return uuid === config.fieldConfigurations?.phone?.personAttributeUuid
+      ? t('phoneNumberInputLabelText', 'Phone number')
+      : uuid;
   };
 
   const getDescription = (errors: Record<string, unknown>): React.JSX.Element => {

@@ -19,7 +19,7 @@ const rule = (pattern: string, onInvalidPattern: PatternRule['onInvalidPattern']
   onInvalidPattern,
 });
 
-const requiredRule: RequiredRule = { path: 'attributes.x', required: true, message: 'Required' };
+const requiredRule: RequiredRule = { path: 'attributes.x', required: true, label: 'X', message: 'Required' };
 
 function Field({ rule }: { rule: PatternRule | null }) {
   usePatternRule(rule);

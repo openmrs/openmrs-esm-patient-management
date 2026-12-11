@@ -34,7 +34,16 @@ export function DatePersonAttributeField({
     fieldState: { error, isTouched },
   } = useController<FormValues>({ name: fieldName as FieldPath<FormValues> });
   const { setFieldTouched } = useFormHelpers();
-  useRequiredRule(required ? { path: fieldName, required: true, message: t('fieldRequired', 'Required') } : null);
+  useRequiredRule(
+    required
+      ? {
+          path: fieldName,
+          required: true,
+          label: label ?? personAttributeType?.display,
+          message: t('fieldRequired', 'Required'),
+        }
+      : null,
+  );
   const futureDatesAllowed = allowFutureDates ?? true;
   const pastDatesAllowed = allowPastDates ?? true;
 

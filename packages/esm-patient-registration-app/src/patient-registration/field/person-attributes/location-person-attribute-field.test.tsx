@@ -116,6 +116,32 @@ describe('LocationPersonAttributeField', () => {
     expect(await screen.findByText('Required')).toBeInTheDocument();
   });
 
+  it('shows "Required" as soon as a required field is cleared', async () => {
+    const user = userEvent.setup();
+    renderWithRegistrationForm(
+      <SWRConfig value={{ provider: () => new Map() }}>
+        <LocationPersonAttributeField
+          id="healthCenter"
+          label="Health Center"
+          locationTag="Login Location"
+          personAttributeType={personAttributeType}
+          required
+        />
+      </SWRConfig>,
+      {
+        initialValues: { attributes: { [personAttributeType.uuid]: savedLocation } } as Partial<FormValues>,
+        withValidation: true,
+        config: validationConfig,
+      },
+    );
+    const combobox = screen.getByRole('combobox', { name: /health center/i });
+    await waitFor(() => expect(combobox).toHaveValue('Kisumu Clinic'));
+
+    await user.click(screen.getByRole('button', { name: /clear selected item/i }));
+
+    expect(await screen.findByText('Required')).toBeInTheDocument();
+  });
+
   it('shows no message once a required field has a location', async () => {
     const user = userEvent.setup();
     renderWithRegistrationForm(
