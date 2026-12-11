@@ -147,6 +147,23 @@ describe('FormManager', () => {
       );
       expect(mockGenerateIdentifier.mock.calls).toHaveLength(0);
     });
+
+    it('should generate identifier if manual entry enabled and the value is left empty', async () => {
+      formValues.identifiers.foo.autoGeneration = true;
+      formValues.identifiers.foo.selectedSource.autoGenerationOption.manualEntryEnabled = true;
+      formValues.identifiers.foo.identifierValue = '';
+      mockGenerateIdentifier.mockResolvedValue({ data: { identifier: '10001V' } } as any);
+      const identifiers = await FormManager.savePatientIdentifiers(
+        true,
+        undefined,
+        formValues.identifiers,
+        {},
+        'Nyc',
+        new SavePatientTransactionManager(),
+      );
+      expect(mockGenerateIdentifier.mock.calls).toHaveLength(1);
+      expect(identifiers).toEqual([expect.objectContaining({ identifier: '10001V' })]);
+    });
   });
 
   describe('changing the preferred identifier of an existing patient', () => {
@@ -784,6 +801,25 @@ describe('FormManager', () => {
       expect(mockGenerateIdentifier).toHaveBeenCalledTimes(2);
       expect(mockGenerateIdentifier).toHaveBeenLastCalledWith('other-source-uuid');
       expect(mockSavePatient.mock.calls[1][0].identifiers).toEqual([expect.objectContaining({ identifier: '10002X' })]);
+    });
+  });
+
+  describe('getPatientToCreate addresses', () => {
+    it('includes preferredAddressUuid on the address when editing an existing patient', () => {
+      const patient = FormManager.getPatientToCreate(
+        { ...formValues, address: { cityVillage: 'Kisumu' } },
+        { preferredNameUuid: 'name-uuid', preferredAddressUuid: 'address-uuid' },
+        [],
+      );
+
+      expect(patient.person.addresses).toEqual([{ uuid: 'address-uuid', cityVillage: 'Kisumu' }]);
+    });
+
+    it('omits uuid from the address when there is no existing address uuid', () => {
+      const patient = FormManager.getPatientToCreate({ ...formValues, address: { cityVillage: 'Kisumu' } }, {}, []);
+
+      expect(patient.person.addresses).toEqual([{ cityVillage: 'Kisumu' }]);
+      expect('uuid' in patient.person.addresses[0]).toBe(false);
     });
   });
 });

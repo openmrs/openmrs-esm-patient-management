@@ -16,7 +16,7 @@ import {
   Tile,
 } from '@carbon/react';
 import { Add, Edit, TrashCan } from '@carbon/react/icons';
-import { ErrorState, isDesktop as desktopLayout, showModal, showSnackbar, useLayoutType } from '@openmrs/esm-framework';
+import { ErrorState, showModal, showSnackbar, useLayoutType } from '@openmrs/esm-framework';
 import type { BedTagData } from '../types';
 import { deleteBedTag, useBedTags } from '../summary/summary.resource';
 import CardHeader from '../card-header/card-header.component';
@@ -29,7 +29,6 @@ const BedTagAdministrationTable: React.FC = () => {
   const layout = useLayoutType();
   const isTablet = layout === 'tablet';
   const responsiveSize = isTablet ? 'lg' : 'sm';
-  const isDesktop = desktopLayout(layout);
   const { bedTags, errorLoadingBedTags, isLoadingBedTags, isValidatingBedTags, mutateBedTags } = useBedTags();
 
   const [isBedDataLoading] = useState(false);
@@ -139,7 +138,7 @@ const BedTagAdministrationTable: React.FC = () => {
       <>
         <Header title={t('bedTags', 'Bed tags')} />
         <div className={styles.widgetCard}>
-          <DataTableSkeleton role="progressbar" compact={isDesktop} zebra />
+          <DataTableSkeleton role="progressbar" zebra />
         </div>
       </>
     );

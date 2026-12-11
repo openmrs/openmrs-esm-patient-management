@@ -1,18 +1,15 @@
 import React from 'react';
 import { vi, describe, it, expect, test, beforeEach, type Mock } from 'vitest';
-import { Form, Formik } from 'formik';
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { getDefaultsFromConfigSchema, useConfig, useLayoutType, isDesktop } from '@openmrs/esm-framework';
 import { mockPatient, mockSession } from '__mocks__';
-import { renderWithContext } from 'tools';
 import { esmPatientRegistrationSchema, type RegistrationConfig } from '../../../config-schema';
-import {
-  PatientRegistrationContextProvider,
-  type PatientRegistrationContextProps,
-} from '../../patient-registration-context';
 import { ResourcesContextProvider } from '../../../resources-context';
+import { useFormHelpers } from '../../form-adapter';
+import { renderWithRegistrationForm } from '../../../test-utils/render-with-registration-form';
 import PatientIdentifierOverlay from './identifier-selection-overlay.component';
+import type { PatientRegistrationContextProps } from '../../patient-registration-context';
 import type { AddressTemplate, FormValues, PatientIdentifierType } from '../../patient-registration.types';
 import type { Resources } from '../../../registration.resource';
 
@@ -112,14 +109,11 @@ const mockContextValues: PatientRegistrationContextProps = {
   identifierTypes: [],
   initialFormValues: mockInitialFormValues,
   setCapturePhotoProps: vi.fn(),
-  setFieldValue: vi.fn(),
   setInitialFormValues: vi.fn(),
-  validationSchema: null,
-  values: mockInitialFormValues,
 } as unknown as PatientRegistrationContextProps;
 
 /**
- * Helper to render PatientIdentifierOverlay with Formik.
+ * Helper to render PatientIdentifierOverlay in a registration form.
  */
 function renderIdentifierSelectionOverlay(
   contextValues: PatientRegistrationContextProps = mockContextValues,
@@ -128,16 +122,11 @@ function renderIdentifierSelectionOverlay(
   const mockSetFieldValue = vi.fn();
   const mockCloseOverlay = vi.fn();
 
-  const utils = renderWithContext(
-    <Formik initialValues={{}} onSubmit={() => {}}>
-      <Form>
-        <PatientRegistrationContextProvider value={contextValues}>
-          <PatientIdentifierOverlay setFieldValue={mockSetFieldValue} closeOverlay={mockCloseOverlay} />
-        </PatientRegistrationContextProvider>
-      </Form>
-    </Formik>,
-    ResourcesContextProvider,
-    resourcesContextValue,
+  const utils = renderWithRegistrationForm(
+    <ResourcesContextProvider value={resourcesContextValue}>
+      <PatientIdentifierOverlay setFieldValue={mockSetFieldValue} closeOverlay={mockCloseOverlay} />
+    </ResourcesContextProvider>,
+    { contextValues, initialValues: mockInitialFormValues },
   );
 
   return {
@@ -281,9 +270,7 @@ describe('PatientIdentifierOverlay component', () => {
         identifierTypes: manyIdentifierTypes,
       });
 
-      // Search input has both labelText and placeholder with same text, get the first one
-      const searchInputs = screen.getAllByLabelText(/search identifier/i);
-      const searchInput = searchInputs[0];
+      const searchInput = screen.getByRole('searchbox', { name: /search identifier/i });
       await user.type(searchInput, 'Passport');
 
       expect(screen.getByLabelText('Passport Number')).toBeInTheDocument();
@@ -302,6 +289,41 @@ describe('PatientIdentifierOverlay component', () => {
 
       expect(mockSetFieldValue).toHaveBeenCalledWith('identifiers', expect.any(Object));
       expect(mockCloseOverlay).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps unconfirmed selections when another field changes', async () => {
+      const user = userEvent.setup();
+      const mockSetFieldValue = vi.fn();
+      let setFormValue: ReturnType<typeof useFormHelpers>['setFieldValue'];
+      const CaptureHelpers: React.FC = () => {
+        setFormValue = useFormHelpers().setFieldValue;
+        return null;
+      };
+
+      renderWithRegistrationForm(
+        <ResourcesContextProvider value={mockResourcesContextValue}>
+          <CaptureHelpers />
+          <PatientIdentifierOverlay setFieldValue={mockSetFieldValue} closeOverlay={vi.fn()} />
+        </ResourcesContextProvider>,
+        { initialValues: mockInitialFormValues },
+      );
+
+      const passportCheckbox = screen.getByLabelText('Passport Number');
+      await user.click(passportCheckbox);
+      expect(passportCheckbox).toBeChecked();
+
+      await act(async () => {
+        setFormValue('givenName', 'Jane');
+      });
+
+      expect(screen.getByLabelText('Passport Number')).toBeChecked();
+
+      await user.click(screen.getByRole('button', { name: /configure identifiers/i }));
+
+      expect(mockSetFieldValue).toHaveBeenCalledWith(
+        'identifiers',
+        expect.objectContaining({ passportId: expect.any(Object) }),
+      );
     });
 
     it('calls closeOverlay when Cancel button is clicked', async () => {
