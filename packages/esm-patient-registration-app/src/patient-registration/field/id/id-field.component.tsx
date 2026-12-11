@@ -63,7 +63,7 @@ export function deleteIdentifierType(identifiers: FormValues['identifiers'], ide
 export const Identifiers: React.FC = () => {
   const { identifierTypes } = useResourcesContext();
   const isLoading = !identifierTypes?.length;
-  const { initialFormValues } = usePatientRegistrationContext();
+  const { initialFormValues, recordInitialFieldValue } = usePatientRegistrationContext();
   const values = useStableFormValues();
   const { setFieldValue } = useFormHelpers();
   const { t } = useTranslation();
@@ -101,6 +101,9 @@ export const Identifiers: React.FC = () => {
         fall into an infinite run.
       */
       if (Object.keys(identifiers).length) {
+        Object.entries(identifiers).forEach(([fieldName, value]) => {
+          recordInitialFieldValue?.(`identifiers.${fieldName}`, value);
+        });
         setFieldValue('identifiers', {
           ...values.identifiers,
           ...identifiers,

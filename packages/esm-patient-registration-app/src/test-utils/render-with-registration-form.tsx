@@ -10,7 +10,7 @@ import {
   type UseFormReturn,
 } from 'react-hook-form';
 import { useConfig } from '@openmrs/esm-framework';
-import { useFormHelpers, useRevalidateOnChange, useStableFormValues } from '../patient-registration/form-adapter';
+import { useFormHelpers, useRevalidateOnChange } from '../patient-registration/form-adapter';
 import {
   PatientRegistrationContextProvider,
   type PatientRegistrationContextProps,
@@ -115,7 +115,6 @@ const TestFormContent: React.FC<{
 }> = ({ options, patternRules, touchedRef, children }) => {
   useRevalidateOnChange();
   const { setFieldValue, setFieldTouched } = useFormHelpers();
-  const values = useStableFormValues();
   const { handleSubmit, control } = useFormContext<FormValues>();
   touchedRef.current = useFormState({ control }).touchedFields;
   const setCapturePhotoProps = useRef(vi.fn()).current;
@@ -126,7 +125,6 @@ const TestFormContent: React.FC<{
     currentPhoto: '',
     setCapturePhotoProps,
     initialFormValues: (options.initialValues ?? {}) as FormValues,
-    values,
     setFieldValue,
     setFieldTouched,
     ...options.contextValues,

@@ -87,7 +87,7 @@ export const appointmentsFormSchema = z
       message: translateFrom(moduleName, 'serviceRequired', 'Service is required'),
     }),
     recurringPatternType: z.enum(['DAY', 'WEEK']),
-    recurringPatternPeriod: z.number(),
+    recurringPatternPeriod: z.number().nullable(),
     recurringPatternDaysOfWeek: z.array(z.string()),
     selectedDaysOfWeekText: z.string().optional(),
     startTime: z.string().refine((value) => isValidTime(value), {
@@ -161,6 +161,13 @@ export const appointmentsFormSchema = z
         path: ['duration'],
         code: z.ZodIssueCode.custom,
         message: translateFrom(moduleName, 'durationMaxErrorMessage', 'Duration cannot exceed 1440 minutes (24 hours)'),
+      });
+    }
+    if (data.formIsRecurringAppointment && (!data.recurringPatternPeriod || data.recurringPatternPeriod < 1)) {
+      ctx.addIssue({
+        path: ['recurringPatternPeriod'],
+        code: z.ZodIssueCode.custom,
+        message: translateFrom(moduleName, 'recurringPatternPeriodErrorMessage', 'Must be at least 1'),
       });
     }
   });
@@ -666,13 +673,17 @@ const AppointmentsForm: React.FC<Workspace2DefinitionProps<AppointmentsFormProps
                       control={control}
                       render={({ field: { onBlur, onChange, value } }) => (
                         <NumberInput
+                          allowEmpty
                           hideSteppers
                           id="repeatNumber"
                           min={1}
                           max={356}
                           label={t('repeatEvery', 'Repeat every')}
-                          invalidText={t('invalidNumber', 'Number is not valid')}
-                          value={value}
+                          invalid={!!errors?.recurringPatternPeriod}
+                          invalidText={
+                            errors?.recurringPatternPeriod?.message ?? t('invalidNumber', 'Number is not valid')
+                          }
+                          value={value ?? ''}
                           onBlur={onBlur}
                           onChange={(e, state) => {
                             const value = state?.value ?? (e.target as HTMLInputElement).value;
