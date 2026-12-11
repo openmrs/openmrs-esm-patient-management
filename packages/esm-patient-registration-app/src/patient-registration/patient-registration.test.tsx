@@ -1043,7 +1043,7 @@ describe('Registering a new patient', () => {
     expect(Object.keys(mockSavePatientForm.mock.calls[0][1].obs ?? {})).toEqual([]);
   });
 
-  it('arms the unsaved-changes prompt when native validation blocks the submit', async () => {
+  it('does not arm the unsaved-changes prompt when native validation blocks the submit', async () => {
     const user = userEvent.setup();
     const mockSavePatientForm = vi.fn();
 
@@ -1058,7 +1058,7 @@ describe('Registering a new patient', () => {
 
     expect(await screen.findByText('Given name is required')).toBeInTheDocument();
     navigateAway();
-    expect(mockShowModal).toHaveBeenCalledWith('cancel-patient-edit-modal', expect.anything(), expect.anything());
+    expect(mockShowModal).not.toHaveBeenCalled();
     expect(mockSavePatientForm).not.toHaveBeenCalled();
   });
 
