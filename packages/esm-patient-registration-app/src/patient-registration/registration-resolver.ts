@@ -5,8 +5,8 @@ import { type FormValues } from './patient-registration.types';
 import { emptyStringsToUndefined } from './validation/empty-strings-to-undefined';
 
 /**
- * Validates the form values with the registration schema, after turning empty strings into `undefined`
- * (as Formik did). On success it returns the original values, so empty strings still reach `onSubmit`.
+ * Validates the form values with the registration schema, after turning empty strings into `undefined`. On success
+ * it returns the original values, so empty strings still reach `onSubmit`.
  */
 export function createRegistrationResolver(schema: z.ZodType<unknown>): Resolver<FormValues> {
   const resolve = zodResolver(schema, undefined, { raw: true });

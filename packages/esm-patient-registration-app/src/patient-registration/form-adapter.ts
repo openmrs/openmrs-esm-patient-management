@@ -1,50 +1,32 @@
-import React, { useCallback, useEffect, useMemo, useRef } from 'react';
-import { get, isPlainObject } from 'lodash-es';
-import { type Control, type FieldPath, useFormContext, useFormState, useWatch } from 'react-hook-form';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { type Control, type FieldPath, useFormContext, useWatch } from 'react-hook-form';
 import { type FormValues } from './patient-registration.types';
 import { keepUnchangedObjects } from './form-values-utils';
 
 /**
- * A Formik-shaped API over React Hook Form, for the fields that do not use React Hook Form directly. These fields are
- * not registered with React Hook Form: values are read with `useWatch`, written with `setValue`, and
- * `useRevalidateOnChange` validates the whole form after every such write.
+ * Form helpers over React Hook Form for the registration fields.
+ *
+ * Some fields are not registered with React Hook Form: they read values with `useWatch` and write with
+ * `useFormHelpers` or `useFieldHandlers`. `useFormHelpers` validates the whole form after each write, unless
+ * `shouldValidate` is `false`. `useFieldHandlers` gives change and blur handlers: the change handler stores the value
+ * from `getChangeValue`, and the blur handler touches the name from `getBlurName`. `useRevalidateOnChange` validates
+ * the whole form after each direct `setValue` or field array write.
  *
  * The fields that use React Hook Form directly register with `useController` and write with the controller's
- * `onChange` and `onBlur`. React Hook Form validates them (`mode: 'all'`), with `validationDeps` for the fields whose
- * errors depend on each other. They use `getChangeValue` to store numbers from number inputs, and
- * `setFieldTouched(name, true, false)` from `useFormHelpers` to mark a field touched without a validation.
+ * `onChange` and `onBlur` (the death date takes its blur handler from `useFieldHandlers`). React Hook Form validates
+ * them (`mode: 'all'`), with `validationDeps` for the fields whose errors depend on each other. They use
+ * `getChangeValue` to store numbers from number inputs, and `setFieldTouched(name, true, false)` from
+ * `useFormHelpers` to mark a field touched without a validation.
  */
 
-export interface FieldInputProps<V = any> {
-  name: string;
-  value: V;
+export interface FieldHandlers {
   onChange(eventOrValue: unknown): void;
   onBlur(event?: unknown): void;
-}
-
-export interface FieldMetaProps<V = any> {
-  value: V;
-  error?: string;
-  touched: boolean;
-  initialValue?: V;
-}
-
-export interface FieldHelperProps<V = any> {
-  setValue(value: V, shouldValidate?: boolean): void;
-  setTouched(touched: boolean, shouldValidate?: boolean): void;
 }
 
 export interface FormHelpers {
   setFieldValue(name: string, value: unknown, shouldValidate?: boolean): void;
   setFieldTouched(name: string, touched?: boolean, shouldValidate?: boolean): void;
-}
-
-export interface FieldFormProps extends FormHelpers {
-  values: FormValues;
-  /** Nested like the form values, with the error message at each leaf (as Formik's `errors`). */
-  errors: Record<string, any>;
-  /** Nested like the form values, with `true` at each touched leaf (as Formik's `touched`). */
-  touched: Record<string, any>;
 }
 
 /**
@@ -94,8 +76,8 @@ export function useFormHelpers(): FormHelpers {
   const { setValue, getValues, trigger, control } = useFormContext<FormValues>();
 
   return useMemo(() => {
-    // As in Formik, `shouldValidate === false` skips validation and keeps the current errors. Any other value
-    // validates the whole form once. A write to an object also reports each field in it that is registered with
+    // `shouldValidate === false` skips validation and keeps the current errors. Any other value validates the whole
+    // form once. A write to an object also reports each field in it that is registered with
     // `useController`, so useRevalidateOnChange skips the write's own events.
     const write = (shouldValidate: boolean | undefined, update: () => void) => {
       skipRevalidation.add(control);
@@ -125,7 +107,7 @@ export function useFormHelpers(): FormHelpers {
 
 /**
  * The whole form values. `useWatch` gives new copies of every object on each change, and sometimes React Hook Form's
- * own objects. As Formik, this gives the same object for each part of the values that did not change.
+ * own objects. This gives the same object for each part of the values that did not change.
  */
 export function useStableFormValues(): FormValues {
   const { control } = useFormContext<FormValues>();
@@ -135,14 +117,11 @@ export function useStableFormValues(): FormValues {
   return sharedValues.current;
 }
 
-export function useFormikContext(): { values: FormValues } & FormHelpers {
-  const values = useStableFormValues();
-  const helpers = useFormHelpers();
-  return { values, ...helpers };
-}
-
-/** Formik's change and blur handlers for the field `name`: `handleChange` stores the event's value, `handleBlur` touches the blurred element. */
-export function useFieldHandlers(name: string): Pick<FieldInputProps, 'onChange' | 'onBlur'> {
+/**
+ * Change and blur handlers for the field `name`: `onChange` stores the value from `getChangeValue`, `onBlur` touches
+ * the name from `getBlurName`.
+ */
+export function useFieldHandlers(name: string): FieldHandlers {
   const { setFieldValue, setFieldTouched } = useFormHelpers();
   const onChange = useCallback(
     (eventOrValue: unknown) => setFieldValue(name, getChangeValue(eventOrValue)),
@@ -161,55 +140,10 @@ export function useFieldHandlers(name: string): Pick<FieldInputProps, 'onChange'
   return useMemo(() => ({ onChange, onBlur }), [onChange, onBlur]);
 }
 
-export function useField<V = any>(name: string): [FieldInputProps<V>, FieldMetaProps<V>, FieldHelperProps<V>] {
-  const { control } = useFormContext<FormValues>();
-  const path = name as FieldPath<FormValues>;
-  const value = useWatch({ control, name: path }) as V;
-  const { errors, touchedFields, defaultValues } = useFormState({ control, name: path });
-  const { setFieldValue, setFieldTouched } = useFormHelpers();
-  const { onChange, onBlur } = useFieldHandlers(name);
-  const helpers = useMemo<FieldHelperProps<V>>(
-    () => ({
-      setValue: (newValue, shouldValidate) => setFieldValue(name, newValue, shouldValidate),
-      setTouched: (touched, shouldValidate) => setFieldTouched(name, touched, shouldValidate),
-    }),
-    [name, setFieldValue, setFieldTouched],
-  );
-
-  return [
-    { name, value, onChange, onBlur },
-    {
-      value,
-      error: getMessage(get(errors, name)),
-      touched: !!get(touchedFields, name),
-      initialValue: get(defaultValues, name),
-    },
-    helpers,
-  ];
-}
-
-export const Field: React.FC<{
-  name: string;
-  children?: (props: { field: FieldInputProps; form: FieldFormProps; meta: FieldMetaProps }) => React.ReactNode;
-}> = ({ name, children }) => {
-  const [field, meta] = useField(name);
-  const { control } = useFormContext<FormValues>();
-  const values = useStableFormValues();
-  const { errors, touchedFields } = useFormState({ control });
-  const { setFieldValue, setFieldTouched } = useFormHelpers();
-
-  const form: FieldFormProps = {
-    values,
-    errors: toMessages(errors) ?? {},
-    touched: touchedFields,
-    setFieldValue,
-    setFieldTouched,
-  };
-
-  return <>{children?.({ field, form, meta })}</>;
-};
-
-/** The value Formik's `handleChange` takes from an event, or the value itself when it is not an event. */
+/**
+ * The value of a change event: a number for number and range inputs (or an empty string when the input has no number),
+ * the checked state for checkboxes, else the input value. A value that is not an event is returned as it is.
+ */
 export function getChangeValue(eventOrValue: unknown): unknown {
   const target = (eventOrValue as { target?: HTMLInputElement })?.target;
   if (!target || typeof eventOrValue !== 'object') {
@@ -227,7 +161,7 @@ export function getChangeValue(eventOrValue: unknown): unknown {
   return value;
 }
 
-/** The name Formik's `handleBlur` touches: the blurred element's name, else its id. Without an event, the field itself. */
+/** The name to touch on blur: the blurred element's name, else its id. Without an event, the field itself. */
 export function getBlurName(event: unknown, fieldName: string): string | undefined {
   const target = (event as { target?: { name?: string; id?: string } } | undefined)?.target;
   return target ? target.name || target.id : fieldName;
@@ -237,19 +171,4 @@ export function getBlurName(event: unknown, fieldName: string): string | undefin
 export function getMessage(error: unknown): string | undefined {
   const message = (error as { message?: unknown })?.message;
   return typeof message === 'string' ? message : undefined;
-}
-
-/** Turns React Hook Form errors into Formik errors: the same nesting, with the message at each leaf. */
-function toMessages(errors: unknown): any {
-  const message = getMessage(errors);
-  if (message !== undefined) {
-    return message;
-  }
-  if (Array.isArray(errors)) {
-    return errors.map(toMessages);
-  }
-  if (isPlainObject(errors)) {
-    return Object.fromEntries(Object.entries(errors as object).map(([key, value]) => [key, toMessages(value)]));
-  }
-  return undefined;
 }
