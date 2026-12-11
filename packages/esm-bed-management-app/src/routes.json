@@ -17,9 +17,9 @@
       "slot": "system-admin-page-card-link-slot"
     },
     {
-      "component": "adminLeftPanelLink",
-      "name": "bed-administration-left-panel-link",
-      "slot": "bed-management-left-panel-slot"
+      "component": "wardBedsAdministration",
+      "name": "ward-beds-administration",
+      "slot": "ward-beds-slot"
     },
     {
       "component": "bedTypeLeftPanelLink",

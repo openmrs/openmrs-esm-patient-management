@@ -69,7 +69,7 @@ describe('BedAdministrationTable', () => {
     expect(screen.getByRole('columnheader', { name: /bed id/i })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: /location/i })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: /occupancy status/i })).toBeInTheDocument();
-    expect(screen.getByRole('columnheader', { name: /allocated/i })).toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: /allocated/i })).not.toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: /actions/i })).toBeInTheDocument();
   });
 
@@ -219,10 +219,59 @@ describe('BedAdministrationTable', () => {
   });
 
   //though only 3 beds are there in mock data and Carbon's Pagination will be disabled,but it will still be present in the DOM and the test checks toBeInTheDocument() so test passes
+  it('orders beds by bed number, treating digits as numbers', () => {
+    const [firstBed] = mockBeds[0];
+    mockUseBedsGroupedByLocation.mockReturnValue({
+      ...defaultHookReturn,
+      bedsGroupedByLocation: [
+        [
+          { ...firstBed, id: 4, uuid: 'bed-uuid-4', bedNumber: 'B10' },
+          { ...firstBed, id: 5, uuid: 'bed-uuid-5', bedNumber: 'B9' },
+        ],
+        [{ ...firstBed, id: 6, uuid: 'bed-uuid-6', bedNumber: 'B2' }],
+      ],
+    });
+
+    renderWithSwr(<BedAdministrationTable />);
+
+    const bedNumbers = screen
+      .getAllByRole('row')
+      .slice(1)
+      .map((row) => within(row).getAllByRole('cell')[0].textContent);
+    expect(bedNumbers).toEqual(['B2', 'B9', 'B10']);
+  });
+
   it('renders pagination when beds are present', () => {
     renderWithSwr(<BedAdministrationTable />);
 
     expect(screen.getByRole('button', { name: /next page/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /previous page/i })).toBeInTheDocument();
+  });
+
+  it('shows only beds for the given ward location', () => {
+    mockUseBedsGroupedByLocation.mockReturnValue({
+      ...defaultHookReturn,
+      bedsGroupedByLocation: [mockBeds[0]],
+    });
+
+    renderWithSwr(<BedAdministrationTable locationUuid="location-uuid-1" locationName="Ward A" />);
+
+    expect(mockUseBedsGroupedByLocation).toHaveBeenCalledWith('location-uuid-1', 'Ward A');
+    expect(screen.getByRole('cell', { name: 'BED-001' })).toBeInTheDocument();
+    expect(screen.getByRole('cell', { name: 'BED-002' })).toBeInTheDocument();
+    expect(screen.queryByRole('cell', { name: 'BED-003' })).not.toBeInTheDocument();
+  });
+
+  it('defaults the add bed location to the given ward location', async () => {
+    const user = userEvent.setup();
+
+    renderWithSwr(<BedAdministrationTable locationUuid="location-uuid-1" locationName="Ward A" />);
+
+    await user.click(screen.getAllByRole('button', { name: /add bed/i })[0]);
+
+    expect(mockLaunchWorkspace2).toHaveBeenCalledWith('bed-form-workspace', {
+      mutateBeds: mockMutateBeds,
+      defaultLocation: { uuid: 'location-uuid-1', display: 'Ward A' },
+    });
   });
 });

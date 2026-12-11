@@ -25,9 +25,19 @@ import CardHeader from '../card-header/card-header.component';
 import Header from '../header/header.component';
 import styles from './bed-administration-table.scss';
 
-const BedAdministrationTable: React.FC = () => {
+interface BedAdministrationTableProps {
+  locationUuid?: string;
+  locationName?: string;
+  onBedsChanged?: () => void;
+}
+
+const BedAdministrationTable: React.FC<BedAdministrationTableProps> = ({
+  locationUuid,
+  locationName,
+  onBedsChanged,
+}) => {
   const { t } = useTranslation();
-  const headerTitle = t('bedAllocation', 'Bed allocation');
+  const headerTitle = locationUuid ? t('beds', 'Beds') : t('bedAllocation', 'Bed allocation');
   const layout = useLayoutType();
   const isTablet = layout === 'tablet';
   const responsiveSize = isTablet ? 'lg' : 'sm';
@@ -38,7 +48,13 @@ const BedAdministrationTable: React.FC = () => {
     isValidatingBedsGroupedByLocation,
     mutateBedsGroupedByLocation,
     errorFetchingBedsGroupedByLocation,
-  } = useBedsGroupedByLocation();
+  } = useBedsGroupedByLocation(locationUuid, locationName);
+
+  const mutateBeds = useCallback(() => {
+    mutateBedsGroupedByLocation();
+    onBedsChanged?.();
+  }, [mutateBedsGroupedByLocation, onBedsChanged]);
+  const mutateBedsForWorkspace = onBedsChanged ? mutateBeds : mutateBedsGroupedByLocation;
   const [filterOption, setFilterOption] = useState('ALL');
 
   function CustomTag({ condition }: { condition: boolean }) {
@@ -62,8 +78,12 @@ const BedAdministrationTable: React.FC = () => {
   const handleLaunchBedWorkspace = useCallback(
     (mode: WorkspaceMode, bed?: Bed) => {
       const config: BedFormWorkspaceConfig = {
-        mutateBeds: mutateBedsGroupedByLocation,
+        mutateBeds: mutateBedsForWorkspace,
       };
+
+      if (locationUuid) {
+        config.defaultLocation = { uuid: locationUuid, display: locationName };
+      }
 
       if (mode === 'edit' && bed) {
         config.bed = bed;
@@ -71,7 +91,7 @@ const BedAdministrationTable: React.FC = () => {
 
       launchWorkspace2('bed-form-workspace', config);
     },
-    [mutateBedsGroupedByLocation],
+    [mutateBedsForWorkspace, locationUuid, locationName],
   );
 
   const handleBedStatusChange = ({ selectedItem }: { selectedItem: string }) =>
@@ -81,16 +101,19 @@ const BedAdministrationTable: React.FC = () => {
     (bed: Bed) => {
       const dispose = showModal('delete-bed-modal', {
         bed,
-        mutateBeds: mutateBedsGroupedByLocation,
+        mutateBeds: mutateBedsForWorkspace,
         closeModal: () => dispose(),
       });
     },
-    [mutateBedsGroupedByLocation],
+    [mutateBedsForWorkspace],
   );
 
   const filteredData = useMemo(() => {
     const flattenedData = Array.isArray(bedsGroupedByLocation) ? bedsGroupedByLocation.flat() : [];
-    return filterOption === 'ALL' ? flattenedData : flattenedData.filter((bed) => bed.status === filterOption);
+    // Order beds by bed number, treating digits as numbers, to match the ward view
+    const collator = new Intl.Collator([], { numeric: true });
+    const sortedData = flattenedData.sort((bedA, bedB) => collator.compare(bedA.bedNumber, bedB.bedNumber));
+    return filterOption === 'ALL' ? sortedData : sortedData.filter((bed) => bed.status === filterOption);
   }, [bedsGroupedByLocation, filterOption]);
 
   const [pageSize, setPageSize] = useState(10);
@@ -110,10 +133,6 @@ const BedAdministrationTable: React.FC = () => {
       header: t('occupancyStatus', 'Occupancy status'),
     },
     {
-      key: 'allocationStatus',
-      header: t('allocationStatus', 'Allocated'),
-    },
-    {
       key: 'actions',
       header: t('actions', 'Actions'),
     },
@@ -125,7 +144,6 @@ const BedAdministrationTable: React.FC = () => {
       bedNumber: bed.bedNumber,
       location: bed.location.display,
       occupancyStatus: <CustomTag condition={bed?.status === 'OCCUPIED'} />,
-      allocationStatus: <CustomTag condition={Boolean(bed.location?.uuid)} />,
       actions: (
         <>
           <Button
@@ -156,10 +174,12 @@ const BedAdministrationTable: React.FC = () => {
     }));
   }, [handleLaunchBedWorkspace, handleDeleteBed, responsiveSize, paginatedData, t]);
 
+  const showHeader = !locationUuid;
+
   if (isLoadingBedsGroupedByLocation && !bedsGroupedByLocation.length) {
     return (
       <>
-        <Header title={t('bedAllocation', 'Bed allocation')} />
+        {showHeader && <Header title={headerTitle} />}
         <div className={styles.widgetCard}>
           <DataTableSkeleton role="progressbar" zebra />
         </div>
@@ -170,7 +190,7 @@ const BedAdministrationTable: React.FC = () => {
   if (errorFetchingBedsGroupedByLocation) {
     return (
       <>
-        <Header title={t('bedAllocation', 'Bed allocation')} />
+        {showHeader && <Header title={headerTitle} />}
         <div className={styles.widgetCard}>
           <ErrorState error={errorFetchingBedsGroupedByLocation} headerTitle={headerTitle} />
         </div>
@@ -180,7 +200,7 @@ const BedAdministrationTable: React.FC = () => {
 
   return (
     <>
-      <Header title={t('bedAllocation', 'Bed allocation')} />
+      {showHeader && <Header title={headerTitle} />}
       <div className={styles.widgetCard}>
         <CardHeader title={headerTitle}>
           <span className={styles.backgroundDataFetchingIndicator}>

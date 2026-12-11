@@ -32,9 +32,6 @@ import { useBedTags, useLocationsWithAdmissionTag } from '../../summary/summary.
 import { editBed, saveBed, useBedType, useBedTagMappings } from './bed-form.resource';
 import styles from './bed-form.workspace.scss';
 
-const OCCUPANCY_STATUSES = ['AVAILABLE', 'OCCUPIED'] as const;
-type OccupancyStatus = (typeof OCCUPANCY_STATUSES)[number];
-
 const BedFormWorkspace: React.FC<Workspace2DefinitionProps<BedFormWorkspaceConfig>> = ({
   workspaceProps: { bed, mutateBeds, defaultLocation },
   closeWorkspace,
@@ -71,7 +68,6 @@ const BedFormWorkspace: React.FC<Workspace2DefinitionProps<BedFormWorkspaceConfi
     location: z
       .object({ display: z.string(), uuid: z.string() })
       .refine((value) => value.display !== '', t('selectValidLocation', 'Please select a valid location')),
-    occupancyStatus: z.enum(['AVAILABLE', 'OCCUPIED']),
     bedType: z.string().refine((value) => value !== '', t('selectValidBedType', 'Please select a valid bed type')),
     bedTags: z
       .array(
@@ -89,7 +85,6 @@ const BedFormWorkspace: React.FC<Workspace2DefinitionProps<BedFormWorkspaceConfi
 
   type BedFormType = z.infer<typeof bedFormSchema>;
 
-  const occupancyStatuses = ['Available', 'Occupied'];
   const availableBedTypes = bedTypes ? bedTypes : [];
   const availableBedTags = bedTags ? bedTags : [];
   const allLocations = admissionLocations || [];
@@ -103,7 +98,6 @@ const BedFormWorkspace: React.FC<Workspace2DefinitionProps<BedFormWorkspaceConfi
         bedRow: bed.row?.toString() || '1',
         bedColumn: bed.column?.toString() || '1',
         location: bed.location || { display: '', uuid: '' },
-        occupancyStatus: (bed.status?.toUpperCase() as OccupancyStatus) || OCCUPANCY_STATUSES[0],
         bedType: bed.bedType?.name || '',
         bedTags: bedTagMappings.length > 0 ? bedTagMappings : bed.bedTags || [],
       };
@@ -113,7 +107,6 @@ const BedFormWorkspace: React.FC<Workspace2DefinitionProps<BedFormWorkspaceConfi
       bedRow: '1',
       bedColumn: '1',
       location: defaultLocation || sessionLocation || { display: '', uuid: '' },
-      occupancyStatus: 'AVAILABLE' as OccupancyStatus,
       bedType: '',
       bedTags: [],
     };
@@ -123,7 +116,6 @@ const BedFormWorkspace: React.FC<Workspace2DefinitionProps<BedFormWorkspaceConfi
     bed?.row,
     bed?.column,
     bed?.location,
-    bed?.status,
     bed?.bedType?.name,
     bed?.bedTags,
     bedTagMappings,
@@ -154,7 +146,6 @@ const BedFormWorkspace: React.FC<Workspace2DefinitionProps<BedFormWorkspaceConfi
     ...(isEditing && { uuid: bed.uuid }),
     bedNumber: data.bedNumber,
     bedType: data.bedType,
-    status: data.occupancyStatus.toUpperCase(),
     row: parseInt(data.bedRow.toString()),
     column: parseInt(data.bedColumn.toString()),
     locationUuid: data.location.uuid,
@@ -291,31 +282,6 @@ const BedFormWorkspace: React.FC<Workspace2DefinitionProps<BedFormWorkspaceConfi
                 />
               </div>
             </ResponsiveWrapper>
-            <ResponsiveWrapper>
-              <Controller
-                control={control}
-                name="occupancyStatus"
-                render={({ field }) => (
-                  <Select
-                    id="occupancyStatus"
-                    invalid={!!errors.occupancyStatus?.message}
-                    invalidText={errors.occupancyStatus?.message}
-                    labelText={t('occupancyStatus', 'Occupancy status')}
-                    onChange={field.onChange}
-                    value={field.value}>
-                    <SelectItem text={t('selectOccupancyStatus', 'Select occupancy status')} value="" />
-                    {occupancyStatuses.map((status, index) => (
-                      <SelectItem
-                        key={`occupancy-${index}`}
-                        text={t(status.toLowerCase(), status)}
-                        value={status.toUpperCase()}
-                      />
-                    ))}
-                  </Select>
-                )}
-              />
-            </ResponsiveWrapper>
-
             <ResponsiveWrapper>
               <Controller
                 control={control}

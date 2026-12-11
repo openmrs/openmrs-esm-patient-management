@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import useSWR from 'swr';
-import { type FetchResponse, openmrsFetch, restBaseUrl, useConfig } from '@openmrs/esm-framework';
+import { type FetchResponse, openmrsFetch, restBaseUrl, useConfig, useOpenmrsFetchAll } from '@openmrs/esm-framework';
 import type {
   AdmissionLocation,
   Bed,
@@ -9,6 +9,7 @@ import type {
   BedTagPayload,
   BedType,
   BedTypePayload,
+  Location as BedLocation,
   LocationFetchResponse,
   MappedBedData,
 } from '../types';
@@ -40,12 +41,9 @@ export const useLocationsWithAdmissionTag = () => {
 export const useBedsForLocation = (locationUuid: string) => {
   const apiUrl = `${restBaseUrl}/bed?locationUuid=${locationUuid}&v=full`;
 
-  const { data, isLoading, error, mutate, isValidating } = useSWR<{ data: { results: Array<Bed> } }, Error>(
-    locationUuid ? apiUrl : null,
-    openmrsFetch,
-  );
+  const { data, isLoading, error, mutate, isValidating } = useOpenmrsFetchAll<Bed>(locationUuid ? apiUrl : null);
 
-  const mappedBedData: MappedBedData = (data?.data?.results ?? []).map((bed) => ({
+  const mappedBedData: MappedBedData = (data ?? []).map((bed) => ({
     id: bed.id,
     type: bed.bedType?.displayName,
     number: bed.bedNumber,
@@ -82,7 +80,7 @@ export const useLocationName = (locationUuid: string) => {
   return results;
 };
 
-export function useBedsGroupedByLocation() {
+export function useBedsGroupedByLocation(locationUuid?: string, locationName?: string) {
   const { admissionLocations, isLoadingAdmissionLocations } = useLocationsWithAdmissionTag();
 
   const [error, setError] = useState<Error | null>(null);
@@ -91,16 +89,49 @@ export function useBedsGroupedByLocation() {
   const [result, setResult] = useState([]);
 
   useEffect(() => {
+    setIsLoading(true);
+    setIsValidating(true);
+  }, [locationUuid]);
+
+  useEffect(() => {
     let isSubscribed = true;
     if (!isLoadingAdmissionLocations && admissionLocations && isValidating) {
       const fetchData = async () => {
-        const promises = admissionLocations.map(async (location) => {
-          const bedsUrl = `${restBaseUrl}/bed?locationUuid=${location.uuid}`;
-          const bedsFetchResult = await openmrsFetch<BedFetchResponse>(bedsUrl, {
-            method: 'GET',
-          });
-          if (bedsFetchResult.data.results.length) {
-            return bedsFetchResult.data.results.map((bed) => ({
+        let locations = admissionLocations;
+        if (locationUuid) {
+          const taggedLocation = admissionLocations.find((location) => location.uuid === locationUuid);
+          let scopedLocation = taggedLocation;
+          if (!scopedLocation?.childLocations?.length) {
+            try {
+              const locationResponse = await openmrsFetch<BedLocation>(
+                `${restBaseUrl}/location/${locationUuid}?v=full`,
+              );
+              scopedLocation = locationResponse?.data ?? taggedLocation;
+            } catch {
+              scopedLocation = taggedLocation;
+            }
+          }
+          scopedLocation =
+            scopedLocation ?? ({ uuid: locationUuid, display: locationName ?? locationUuid } as BedLocation);
+          locations = [scopedLocation, ...(scopedLocation.childLocations ?? [])];
+        }
+        const uniqueLocations = Array.from(new Map(locations.map((location) => [location.uuid, location])).values());
+
+        const promises = uniqueLocations.map(async (location) => {
+          const bedsUrl = `${restBaseUrl}/bed?locationUuid=${location.uuid}&v=full`;
+          const beds: Array<Bed> = [];
+          let hasNextPage = true;
+
+          // The backend pages this endpoint, so keep fetching until there is no next page.
+          while (hasNextPage) {
+            const pageUrl = beds.length ? `${bedsUrl}&startIndex=${beds.length}` : bedsUrl;
+            const { data } = await openmrsFetch<BedFetchResponse>(pageUrl, { method: 'GET' });
+            beds.push(...data.results);
+            hasNextPage = data.results.length > 0 && Boolean(data.links?.some((link) => link.rel === 'next'));
+          }
+
+          if (beds.length) {
+            return beds.map((bed) => ({
               ...bed,
               location: location,
             }));
@@ -129,7 +160,7 @@ export function useBedsGroupedByLocation() {
     return () => {
       isSubscribed = false;
     };
-  }, [admissionLocations, isLoadingAdmissionLocations, isValidating]);
+  }, [admissionLocations, isLoadingAdmissionLocations, isValidating, locationName, locationUuid]);
 
   const mutate = useCallback(() => {
     setIsValidating(true);

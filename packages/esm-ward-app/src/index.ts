@@ -20,7 +20,12 @@ const options = {
 };
 const swrRefreshIntervalInMs = 60000;
 
-export const root = getAsyncLifecycle(() => import('./root.component'), options);
+export const root = getAsyncLifecycle(() => import('./root.component'), {
+  ...options,
+  swrConfig: {
+    refreshInterval: swrRefreshIntervalInMs,
+  },
+});
 
 // t('wards', 'Wards')
 export const wardDashboardLink = getSyncLifecycle(createDashboardLink(dashboardMeta), options);
