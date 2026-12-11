@@ -1,17 +1,38 @@
 import React, { useMemo } from 'react';
 import classNames from 'classnames';
-import { Field, useField } from 'formik';
+import { useController } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { InlineNotification, Layer, Select, SelectItem, SelectSkeleton, TextInput } from '@carbon/react';
 import { useConfig } from '@openmrs/esm-framework';
-import { type RegistrationConfig } from '../../../config-schema';
 import { useConceptAnswers } from '../field.resource';
+import type { FormValues } from '../../patient-registration.types';
+import type { RegistrationConfig } from '../../../config-schema';
+import { validationDeps } from '../../validation/validation-deps';
 import styles from '../field.scss';
 
 export const CauseOfDeathField: React.FC = () => {
   const { t } = useTranslation();
   const { fieldConfigurations, freeTextFieldConceptUuid } = useConfig<RegistrationConfig>();
-  const [deathCause, deathCauseMeta] = useField('deathCause');
+  const {
+    field: { value: deathCause, onChange: onDeathCauseChange, onBlur: onDeathCauseBlur },
+    fieldState: { error: deathCauseError, isTouched: deathCauseTouched },
+  } = useController<FormValues, 'deathCause'>({ name: 'deathCause', rules: { deps: validationDeps.deathCause } });
+  const {
+    field: { value: nonCodedCauseOfDeath, onChange: onNonCodedCauseOfDeathChange, onBlur: onNonCodedCauseOfDeathBlur },
+    fieldState: { error: nonCodedCauseOfDeathError, isTouched: nonCodedCauseOfDeathTouched },
+  } = useController<FormValues, 'nonCodedCauseOfDeath'>({ name: 'nonCodedCauseOfDeath' });
+  const deathCauseField = {
+    name: 'deathCause',
+    value: deathCause,
+    onChange: onDeathCauseChange,
+    onBlur: onDeathCauseBlur,
+  };
+  const nonCodedCauseOfDeathField = {
+    name: 'nonCodedCauseOfDeath',
+    value: nonCodedCauseOfDeath,
+    onChange: onNonCodedCauseOfDeathChange,
+    onBlur: onNonCodedCauseOfDeathBlur,
+  };
 
   const conceptUuid = fieldConfigurations?.causeOfDeath?.conceptUuid;
   const required = fieldConfigurations?.causeOfDeath?.required;
@@ -50,45 +71,33 @@ export const CauseOfDeathField: React.FC = () => {
         />
       ) : (
         <>
-          <Field name="deathCause">
-            {({ field, form: { touched, errors }, meta }) => {
-              return (
-                <Layer>
-                  <Select
-                    {...field}
-                    id="deathCause"
-                    invalid={errors.deathCause && touched.deathCause}
-                    invalidText={errors.deathCause?.message}
-                    labelText={t('causeOfDeathInputLabel', 'Cause of death')}
-                    name="deathCause"
-                    required={required}>
-                    <SelectItem id="empty-default-option" value={null} text={t('selectAnOption', 'Select an option')} />
-                    {answers.map((answer) => (
-                      <SelectItem id={answer.uuid} key={answer.uuid} text={answer.label} value={answer.uuid} />
-                    ))}
-                  </Select>
-                </Layer>
-              );
-            }}
-          </Field>
-          {deathCause.value === freeTextFieldConceptUuid && (
+          <Layer>
+            <Select
+              {...deathCauseField}
+              id="deathCause"
+              invalid={!!(deathCauseError && deathCauseTouched)}
+              invalidText={deathCauseError?.message}
+              labelText={t('causeOfDeathInputLabel', 'Cause of death')}
+              name="deathCause"
+              required={required}>
+              <SelectItem id="empty-default-option" value={null} text={t('selectAnOption', 'Select an option')} />
+              {answers.map((answer) => (
+                <SelectItem id={answer.uuid} key={answer.uuid} text={answer.label} value={answer.uuid} />
+              ))}
+            </Select>
+          </Layer>
+          {deathCause === freeTextFieldConceptUuid && (
             <div className={styles.nonCodedCauseOfDeath}>
-              <Field name="nonCodedCauseOfDeath">
-                {({ field, form: { touched, errors }, meta }) => {
-                  return (
-                    <Layer>
-                      <TextInput
-                        {...field}
-                        id="nonCodedCauseOfDeath"
-                        invalid={errors?.nonCodedCauseOfDeath && touched.nonCodedCauseOfDeath}
-                        invalidText={errors?.nonCodedCauseOfDeath?.message}
-                        labelText={t('nonCodedCauseOfDeath', 'Non-coded cause of death')}
-                        placeholder={t('enterNonCodedCauseOfDeath', 'Enter non-coded cause of death')}
-                      />
-                    </Layer>
-                  );
-                }}
-              </Field>
+              <Layer>
+                <TextInput
+                  {...nonCodedCauseOfDeathField}
+                  id="nonCodedCauseOfDeath"
+                  invalid={!!(nonCodedCauseOfDeathError && nonCodedCauseOfDeathTouched)}
+                  invalidText={nonCodedCauseOfDeathError?.message}
+                  labelText={t('nonCodedCauseOfDeath', 'Non-coded cause of death')}
+                  placeholder={t('enterNonCodedCauseOfDeath', 'Enter non-coded cause of death')}
+                />
+              </Layer>
             </div>
           )}
         </>

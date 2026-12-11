@@ -1,7 +1,7 @@
 import React from 'react';
 import { DataTableSkeleton } from '@carbon/react';
 import { useParams } from 'react-router-dom';
-import { usePatient, useLayoutType, isDesktop, launchWorkspace2 } from '@openmrs/esm-framework';
+import { usePatient, launchWorkspace2 } from '@openmrs/esm-framework';
 import PatientAppointmentsDetailedSummary from './patient-appointments-detailed-summary.extension';
 import PatientAppointmentsHeader from './patient-appointments-header.component';
 import styles from './patient-appointments-overview.scss';
@@ -16,10 +16,9 @@ import styles from './patient-appointments-overview.scss';
 const PatientAppointmentsOverview: React.FC = () => {
   const params = useParams();
   const response = usePatient(params.patientUuid);
-  const layout = useLayoutType();
 
   return response.isLoading ? (
-    <DataTableSkeleton role="progressbar" compact={isDesktop(layout)} zebra />
+    <DataTableSkeleton role="progressbar" zebra />
   ) : (
     <div className={styles.patientAppointmentsOverview}>
       <PatientAppointmentsHeader patient={response.patient} />

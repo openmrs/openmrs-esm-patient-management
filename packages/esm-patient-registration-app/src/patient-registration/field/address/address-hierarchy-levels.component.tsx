@@ -1,8 +1,10 @@
 import React, { useCallback } from 'react';
+import { type FieldPath, useFormContext, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { useAddressEntries, useAddressEntryFetchConfig } from './address-hierarchy.resource';
-import { useField } from 'formik';
+import { useFieldHandlers, useFormHelpers } from '../../form-adapter';
 import ComboInput from '../../input/combo-input/combo-input.component';
+import { useAddressEntries, useAddressEntryFetchConfig } from './address-hierarchy.resource';
+import type { FormValues } from '../../patient-registration.types';
 
 interface AddressComboBoxProps {
   attribute: {
@@ -20,7 +22,13 @@ interface AddressHierarchyLevelsProps {
 
 const AddressComboBox: React.FC<AddressComboBoxProps> = ({ attribute }) => {
   const { t } = useTranslation();
-  const [field, meta, { setValue }] = useField(`address.${attribute.name}`);
+  const fieldName = `address.${attribute.name}`;
+  // Not `useController`: it registers the field, and after a reset removes the value of a level (an edit-mode load can
+  // remove an address template default), the registered field writes its value from mount back into the form.
+  const value = useWatch<FormValues>({ name: fieldName as FieldPath<FormValues> }) as string;
+  const handlers = useFieldHandlers(fieldName);
+  const { setFieldValue } = useFormHelpers();
+  const { trigger } = useFormContext<FormValues>();
   const { fetchEntriesForField, searchString, updateChildElements } = useAddressEntryFetchConfig(attribute.name);
   const { entries, isLoadingAddressEntries, errorFetchingAddressEntries } = useAddressEntries(
     fetchEntriesForField,
@@ -30,19 +38,26 @@ const AddressComboBox: React.FC<AddressComboBoxProps> = ({ attribute }) => {
 
   const handleInputChange = useCallback(
     (newValue) => {
-      setValue(newValue);
+      if (value !== newValue) {
+        // One validation for the level and the dependent levels it clears.
+        setFieldValue(fieldName, newValue, false);
+        updateChildElements();
+        trigger();
+      }
     },
-    [setValue],
+    [value, fieldName, setFieldValue, updateChildElements, trigger],
   );
 
   const handleSelection = useCallback(
     (selectedItem) => {
-      if (meta.value !== selectedItem) {
-        setValue(selectedItem);
+      if (value !== selectedItem) {
+        // One validation for the level and the dependent levels it clears.
+        setFieldValue(fieldName, selectedItem, false);
         updateChildElements();
+        trigger();
       }
     },
-    [updateChildElements, meta.value, setValue],
+    [updateChildElements, value, fieldName, setFieldValue, trigger],
   );
 
   return (
@@ -51,9 +66,11 @@ const AddressComboBox: React.FC<AddressComboBoxProps> = ({ attribute }) => {
       error={errorFetchingAddressEntries}
       isLoading={isLoadingAddressEntries}
       handleSelection={handleSelection}
-      name={`address.${attribute.name}`}
+      name={fieldName}
       fieldProps={{
-        ...field,
+        name: fieldName,
+        value,
+        ...handlers,
         id: attribute.name,
         labelText: label,
         required: attribute?.required,

@@ -96,7 +96,7 @@ describe('AppointmentsTable', () => {
   it('renders a tabular overview of the scheduled appointments', async () => {
     renderAppointmentsTable({ appointments: mockAppointments });
 
-    expect(screen.getByRole('search', { name: /filter table/i })).toBeInTheDocument();
+    expect(screen.getByRole('searchbox', { name: /filter appointments/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /download/i })).toBeInTheDocument();
     expect(screen.getByRole('row', { name: /john wilson 100gej hiv clinic outpatient/i })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /john wilson/i })).toBeInTheDocument();
