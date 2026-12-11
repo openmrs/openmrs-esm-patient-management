@@ -197,6 +197,24 @@ export async function getPatientListMembers(cohortUuid: string, ac = new AbortCo
   return validPatients;
 }
 
+/** Only what the patient list page shows; `v=full` is many times larger. */
+const listMemberRepresentation =
+  'custom:(uuid,startDate,patient:(uuid,identifiers:(identifier),person:(display,gender,attributes:(value,attributeType:(display)))))';
+
+/**
+ * The URL of a list's members. It leaves out `limit`, so each page has the server's default size: the
+ * REST API rejects a limit above the server's configured maximum instead of returning a smaller page.
+ */
+export function getAllPatientListMembersUrl(patientListUuid: string) {
+  return `${cohortUrl}/cohortmember?cohort=${patientListUuid}&v=${listMemberRepresentation}`;
+}
+
+export async function getAllPatientListMembers(url: string) {
+  const response = await openmrsFetchAll<OpenmrsCohortMember>(url, cohortFetcher(new AbortController()));
+
+  return response.data.results;
+}
+
 export async function getPatientListIdsForPatient(patientUuid: string, ac = new AbortController()) {
   const {
     data: { results },
