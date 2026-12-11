@@ -73,12 +73,12 @@ describe('useBedsGroupedByLocation', () => {
       if (url.includes('/location?tag=')) {
         return { data: { results: [{ ...wardLocation, childLocations: [] }] } } as FetchResponse;
       }
-      if (url.endsWith(`${restBaseUrl}/bed?locationUuid=ward-uuid`)) {
+      if (url.endsWith(`${restBaseUrl}/bed?locationUuid=ward-uuid&v=full`)) {
         return {
           data: { results: [parentBed], links: [{ rel: 'next', uri: `${url}&startIndex=1` }] },
         } as FetchResponse;
       }
-      if (url.endsWith(`${restBaseUrl}/bed?locationUuid=ward-uuid&startIndex=1`)) {
+      if (url.endsWith(`${restBaseUrl}/bed?locationUuid=ward-uuid&v=full&startIndex=1`)) {
         return { data: { results: [secondPageBed], links: [{ rel: 'prev', uri: url }] } } as FetchResponse;
       }
       if (url.includes(`${restBaseUrl}/location/ward-uuid`)) {

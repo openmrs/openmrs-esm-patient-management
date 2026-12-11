@@ -118,7 +118,7 @@ export function useBedsGroupedByLocation(locationUuid?: string, locationName?: s
         const uniqueLocations = Array.from(new Map(locations.map((location) => [location.uuid, location])).values());
 
         const promises = uniqueLocations.map(async (location) => {
-          const bedsUrl = `${restBaseUrl}/bed?locationUuid=${location.uuid}`;
+          const bedsUrl = `${restBaseUrl}/bed?locationUuid=${location.uuid}&v=full`;
           const beds: Array<Bed> = [];
           let hasNextPage = true;
 
