@@ -92,6 +92,7 @@
   "nonsensicalYears": "Estimated years cannot be more than 140",
   "numberInNameDubious": "Number in name is dubious",
   "obsFieldUnknownDatatype": "Concept for obs field '{{fieldDefinitionId}}' has unknown datatype '{{datatypeName}}'",
+  "obsInvalidNumber": "{{fieldName}} must be a number",
   "obsWholeNumber": "{{fieldName}} must be a whole number",
   "optional": "optional",
   "optionalIdentifierLabel": "{{identifierName}} (optional)",

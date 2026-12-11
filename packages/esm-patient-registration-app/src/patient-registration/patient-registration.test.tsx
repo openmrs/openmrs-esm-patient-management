@@ -909,6 +909,60 @@ describe('Registering a new patient', () => {
     );
   });
 
+  it('shows and saves a numeric obs of 0', async () => {
+    const user = userEvent.setup();
+
+    mockSaveEncounter.mockResolvedValue({} as unknown as FetchResponse);
+    mockUseConfig.mockReturnValue(configWithObs);
+
+    renderWithContext(
+      <PatientRegistration savePatientForm={FormManager.savePatientFormOnline} />,
+      ResourcesContextProvider,
+      mockResourcesContextValue,
+    );
+
+    await fillRequiredFields();
+    const weight = within(screen.getByLabelText('Custom Section')).getByLabelText('Weight (kg) (optional)');
+    await user.type(weight, '0');
+    expect(weight).toHaveValue(0);
+
+    await user.click(await screen.findByRole('button', { name: /register patient/i }));
+
+    expect(mockSaveEncounter).toHaveBeenCalledWith(
+      expect.objectContaining<Partial<Encounter>>({ obs: [{ concept: 'weight-uuid', value: 0 }] }),
+    );
+  });
+
+  it.each([false, true])(
+    'blocks the save and shows an inline error for an invalid number in a numeric obs (required: %s)',
+    async (required) => {
+      const user = userEvent.setup();
+      const mockSavePatientForm = vi.fn();
+      const config = JSON.parse(JSON.stringify(configWithObs));
+      config.fieldDefinitions[0].validation.required = required;
+      mockUseConfig.mockReturnValue(config);
+
+      renderWithContext(
+        <PatientRegistration savePatientForm={mockSavePatientForm} />,
+        ResourcesContextProvider,
+        mockResourcesContextValue,
+      );
+
+      await fillRequiredFields();
+      const weight = within(screen.getByLabelText('Custom Section')).getByRole('spinbutton', { name: /^weight/i });
+      // jsdom does not set `badInput`, so the test sets it as a browser does for `1e`
+      Object.defineProperty(weight, 'validity', { get: () => ({ badInput: true }) });
+      await user.type(weight, '1e');
+
+      await user.click(await screen.findByRole('button', { name: /register patient/i }));
+
+      expect(mockSavePatientForm).not.toHaveBeenCalled();
+      expect(weight).toHaveAttribute('aria-invalid', 'true');
+      expect(await screen.findByText('Weight (kg) must be a number')).toBeInTheDocument();
+      expect(screen.queryByText('Weight (kg) is required')).not.toBeInTheDocument();
+    },
+  );
+
   it('retries saving registration obs after a failed attempt', async () => {
     const user = userEvent.setup();
 

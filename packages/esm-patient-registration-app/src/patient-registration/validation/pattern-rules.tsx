@@ -18,8 +18,8 @@ export interface ValueRule {
 
 export type FormRule = PatternRule | ValueRule;
 
-/** As the native `required` attribute: an empty string, `null` and `undefined` are empty. `0` and spaces are not. */
-export const hasValue = (value: unknown) => value != null && value !== '';
+/** Whitespace-only strings are empty. `0` is not. */
+export const hasValue = (value: unknown) => value != null && (typeof value !== 'string' || value.trim() !== '');
 
 /** The rule for a required field. Returns `null` for an optional field, so nothing is registered. */
 export function requiredRule(path: string, required: boolean, message: string): ValueRule | null {

@@ -79,10 +79,10 @@ describe('findPatternViolations', () => {
     expect(() => findPatternViolations({ obs: { x: 'ab' } }, [rule('(', 'throw')])).toThrow(SyntaxError);
   });
 
-  it('reports an empty value for a required rule, as the native required attribute does', () => {
+  it('reports an empty or whitespace-only value for a required rule', () => {
     const required = requiredRule('attributes.x', true, 'X is required');
 
-    for (const empty of [undefined, null, '']) {
+    for (const empty of [undefined, null, '', ' \t ']) {
       expect(findPatternViolations({ attributes: { x: empty } }, [required])).toEqual([
         { path: 'attributes.x', message: 'X is required' },
       ]);
@@ -90,7 +90,7 @@ describe('findPatternViolations', () => {
     expect(findPatternViolations({ attributes: {} }, [required])).toEqual([
       { path: 'attributes.x', message: 'X is required' },
     ]);
-    for (const present of ['a', ' ', 0, { uuid: 'location-uuid' }, new Date(2020, 1, 1)]) {
+    for (const present of ['a', ' a ', 0, { uuid: 'location-uuid' }, new Date(2020, 1, 1)]) {
       expect(findPatternViolations({ attributes: { x: present } }, [required])).toEqual([]);
     }
   });
