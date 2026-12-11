@@ -139,8 +139,7 @@ const PatientRegistrationFormContent: React.FC<PatientRegistrationFormContentPro
   const { search } = useLocation();
   const config = useConfig<RegistrationConfig>();
   const { control, getValues, setValue, getFieldState, trigger, handleSubmit, reset } = useFormContext<FormValues>();
-  const values = useStableFormValues();
-  const { isSubmitting, errors } = useFormState({ control });
+  const { isSubmitting } = useFormState({ control });
   const revalidation = useRevalidateOnChange();
   const { setFieldValue, setFieldTouched } = useFormHelpers();
 
@@ -150,9 +149,6 @@ const PatientRegistrationFormContent: React.FC<PatientRegistrationFormContentPro
   const [capturePhotoProps, setCapturePhotoProps] = useState<CapturePhotoProps | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const [submitAttempted, setSubmitAttempted] = useState(false);
-  // Some fields are required only through their native `required` attribute, not through the schema. The browser
-  // blocks the submit for them, so the form reads their state from the DOM.
-  const [hasNativeErrors, setHasNativeErrors] = useState(false);
 
   // Adds a default that a field applies on mount to the baseline, so it does not count as a change by the user.
   const recordInitialFieldValue = useCallback(
@@ -256,21 +252,6 @@ const PatientRegistrationFormContent: React.FC<PatientRegistrationFormContentPro
     }
   };
 
-  useEffect(() => {
-    if (submitAttempted) {
-      // Not `checkValidity()`: it fires `invalid` events, and the date picker takes the focus on them. A custom error is
-      // left out: the date picker sets one to show a schema error, which `errors` already has.
-      setHasNativeErrors(
-        Array.from(formRef.current.elements).some((element) => {
-          const { validity } = element as HTMLInputElement;
-          return validity?.valid === false && !validity.customError;
-        }),
-      );
-    }
-  }, [submitAttempted, values]);
-
-  const showErrorNotification = submitAttempted && (!isEmpty(errors) || hasNativeErrors);
-
   const touchAllFields = () => {
     revalidation.pause();
     try {
@@ -341,20 +322,7 @@ const PatientRegistrationFormContent: React.FC<PatientRegistrationFormContentPro
             </div>
           ))}
           <hr className={styles.divider} />
-          {showErrorNotification && (
-            <InlineNotification
-              className={styles.errorNotification}
-              kind="error"
-              lowContrast
-              hideCloseButton
-              role="alert"
-              title={
-                inEditMode
-                  ? t('reviewFieldsBeforeUpdating', 'Review the highlighted fields before updating the patient')
-                  : t('reviewFieldsBeforeRegistering', 'Review the highlighted fields before registering the patient')
-              }
-            />
-          )}
+          {submitAttempted && <FormErrorNotification formRef={formRef} inEditMode={inEditMode} />}
           <Button
             className={styles.submitButton}
             type="submit"
@@ -399,6 +367,55 @@ const PatientRegistrationFormContent: React.FC<PatientRegistrationFormContentPro
         </div>
       </div>
     </form>
+  );
+};
+
+interface FormErrorNotificationProps {
+  formRef: React.RefObject<HTMLFormElement>;
+  inEditMode: boolean | undefined;
+}
+
+/**
+ * Shows the error notification while the form has an error. It watches the values and errors itself, so only this
+ * component re-renders when a value changes, not the whole form.
+ */
+const FormErrorNotification: React.FC<FormErrorNotificationProps> = ({ formRef, inEditMode }) => {
+  const { t } = useTranslation();
+  const { control } = useFormContext<FormValues>();
+  const { errors } = useFormState({ control });
+  const values = useStableFormValues();
+  // Some fields are required only through their native `required` attribute, not through the schema. The browser
+  // blocks the submit for them, so the form reads their state from the DOM.
+  const [hasNativeErrors, setHasNativeErrors] = useState(false);
+
+  useEffect(() => {
+    // Not `checkValidity()`: it fires `invalid` events, and the date picker takes the focus on them. A custom error is
+    // left out: the date picker sets one to show a schema error, which `errors` already has.
+    setHasNativeErrors(
+      Array.from(formRef.current.elements).some((element) => {
+        const { validity } = element as HTMLInputElement;
+        return validity?.valid === false && !validity.customError;
+      }),
+    );
+  }, [formRef, values]);
+
+  if (isEmpty(errors) && !hasNativeErrors) {
+    return null;
+  }
+
+  return (
+    <InlineNotification
+      className={styles.errorNotification}
+      kind="error"
+      lowContrast
+      hideCloseButton
+      role="alert"
+      title={
+        inEditMode
+          ? t('reviewFieldsBeforeUpdating', 'Review the highlighted fields before updating the patient')
+          : t('reviewFieldsBeforeRegistering', 'Review the highlighted fields before registering the patient')
+      }
+    />
   );
 };
 
