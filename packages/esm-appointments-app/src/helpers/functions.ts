@@ -46,7 +46,13 @@ export const monthDays = (currentDate: Dayjs) => {
   return days;
 };
 
-export const getGender = (gender: string | undefined, t: TFunction<'translation', undefined>): string => {
+/**
+ * Translates a key, with a default for when there is no translation. This is what `t` from `useTranslation` does, and
+ * what `translateFrom` does (with the module name) for code that runs outside a component.
+ */
+export type TranslateWithDefault = (key: string, defaultValue: string) => string;
+
+export const getGender = (gender: string | undefined, t: TranslateWithDefault): string => {
   switch (gender) {
     case 'M':
       return t('male', 'Male');
