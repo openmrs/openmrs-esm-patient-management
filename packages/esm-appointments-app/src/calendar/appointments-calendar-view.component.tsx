@@ -1,7 +1,8 @@
 import React, { useState, useCallback, useMemo } from 'react';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useTranslation } from 'react-i18next';
-import { navigate } from '@openmrs/esm-framework';
+import { InlineLoading } from '@carbon/react';
+import { ErrorState, navigate } from '@openmrs/esm-framework';
 import { spaHomePage } from '../constants';
 import { useAppointmentsByDate } from '../hooks/useAppointmentsByDate';
 import { useAppointmentsCalendar } from '../hooks/useAppointmentsCalendar';
@@ -100,7 +101,18 @@ const AppointmentsCalendarView: React.FC = () => {
           onNext={handleNext}
           onBack={handleBack}
         />
-        {viewMode === 'monthly' && (
+        {/* Without these two states, a failed or pending request looks like a month with no appointments */}
+        {viewMode === 'monthly' && error && (
+          <div className={styles.calendarViewContainer}>
+            <ErrorState error={error} headerTitle={t('appointments', 'Appointments')} />
+          </div>
+        )}
+        {viewMode === 'monthly' && !error && isLoading && (
+          <div className={styles.calendarViewContainer}>
+            <InlineLoading description={t('loadingAppointments', 'Loading appointments…')} />
+          </div>
+        )}
+        {viewMode === 'monthly' && !error && !isLoading && (
           <MonthlyCalendarView
             events={calendarEvents}
             calendarSelectedDate={calendarSelectedDate}
