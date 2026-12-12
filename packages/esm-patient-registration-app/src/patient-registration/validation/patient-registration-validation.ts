@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { toPath } from 'lodash-es';
 import { type RegistrationConfig } from '../../config-schema';
 import { getDatetime } from '../patient-registration.resource';
-import { findPatternViolations, type PatternRule } from './pattern-rules';
+import { findMissingRequired, findPatternViolations, type FieldRule } from './pattern-rules';
 
 const deathTimePattern = /^(1[0-2]|0?[1-9]):([0-5]?[0-9])$/;
 
@@ -32,7 +32,7 @@ const dateFromString = <T extends z.ZodTypeAny>(schema: T) =>
 export function getValidationSchema(
   config: RegistrationConfig,
   t: (key: string, defaultValue: string) => string,
-  getPatternRules: () => Array<PatternRule> = () => [],
+  getPatternRules: () => Array<FieldRule> = () => [],
 ): z.ZodType<unknown> {
   const genderValues = config.fieldConfigurations.gender.map((g) => g.value);
   const givenNameRequired = t('givenNameRequired', 'Given name is required');
@@ -169,7 +169,11 @@ export function getValidationSchema(
         }
       }
 
-      for (const { path, message } of findPatternViolations(values, getPatternRules())) {
+      const rules = getPatternRules();
+      for (const { path, message } of [
+        ...findMissingRequired(values, rules),
+        ...findPatternViolations(values, rules),
+      ]) {
         ctx.addIssue({ code: z.ZodIssueCode.custom, path: toPath(path), message });
       }
     });
