@@ -36,6 +36,11 @@ vi.mock('./clinic-administrator/clinic-overview.component', () => ({
   default: vi.fn(() => <div data-testid="clinic-overview">Clinic Overview</div>),
 }));
 
+vi.mock('./admin/admin-page/manage-queues.component', () => ({
+  __esModule: true,
+  default: vi.fn(() => <div data-testid="manage-queues">Manage Queues</div>),
+}));
+
 vi.mocked(useQueueEntries).mockReturnValue({
   queueEntries: [],
   isLoading: false,
@@ -69,7 +74,7 @@ describe('Home Component', () => {
     render(<Home />);
 
     expect(screen.getByRole('heading', { name: /waiting list/i })).toBeInTheDocument();
-    expect(screen.getByRole('search', { name: /search this list/i })).toBeInTheDocument();
+    expect(screen.getByRole('searchbox', { name: /filter table/i })).toBeInTheDocument();
     expect(screen.getByRole('table', { name: /queue table/i })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /clear queue entries/i })).not.toBeInTheDocument();
 
@@ -162,6 +167,25 @@ describe('Home Component', () => {
       await user.click(screen.getByRole('tab', { name: /waiting list/i }));
 
       expect(screen.getByTestId('header-metrics')).toBeInTheDocument();
+
+      await user.click(screen.getByRole('tab', { name: /manage queues/i }));
+
+      expect(screen.queryByTestId('header-metrics')).not.toBeInTheDocument();
+    });
+
+    it('renders the Manage queues tab and mounts its content only when selected', async () => {
+      const user = userEvent.setup();
+      render(<Home />);
+
+      expect(screen.getByRole('tab', { name: /manage queues/i })).toBeInTheDocument();
+      expect(screen.queryByTestId('manage-queues')).not.toBeInTheDocument();
+
+      await user.click(screen.getByRole('tab', { name: /manage queues/i }));
+
+      expect(screen.getByRole('tab', { name: /manage queues/i })).toHaveAttribute('aria-selected', 'true');
+      expect(screen.getByTestId('manage-queues')).toBeInTheDocument();
+      expect(screen.queryByTestId('clinic-overview')).not.toBeInTheDocument();
+      expect(screen.queryByRole('table', { name: /queue table/i })).not.toBeInTheDocument();
     });
   });
 });

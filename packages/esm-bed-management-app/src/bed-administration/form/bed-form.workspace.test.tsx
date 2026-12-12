@@ -173,6 +173,22 @@ describe('BedFormWorkspace', () => {
     expect(bedNumberInput).toHaveValue('BED-01');
   });
 
+  it('leaves bed row and column empty, not 0, when they are cleared', async () => {
+    const user = userEvent.setup();
+    renderBedFormWorkspace();
+
+    for (const label of [/bed row/i, /bed column/i]) {
+      const input = screen.getByLabelText(label);
+      expect(input).toHaveValue(1);
+
+      await user.clear(input);
+      expect(input).toHaveValue(null);
+
+      await user.type(input, '3');
+      expect(input).toHaveValue(3);
+    }
+  });
+
   it('submits a new bed successfully', async () => {
     const user = userEvent.setup();
     mockSaveBed.mockResolvedValue({ data: { uuid: 'new-bed-uuid' } } as any);

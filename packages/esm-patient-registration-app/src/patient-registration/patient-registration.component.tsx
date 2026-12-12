@@ -1,11 +1,11 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import classNames from 'classnames';
 import { Button, InlineLoading, Link } from '@carbon/react';
 import { XAxis } from '@carbon/react/icons';
 import { useLocation, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { FormProvider, type FieldPath, useForm, useFormContext, useFormState } from 'react-hook-form';
-import { isEqual } from 'lodash-es';
+import { cloneDeep, has, isEmpty, isEqual, isPlainObject, set, uniq } from 'lodash-es';
 import {
   createErrorHandler,
   interpolateUrl,
@@ -61,18 +61,25 @@ const PatientRegistrationForm: React.FC<PatientRegistrationProps> = ({ savePatie
   const form = useForm<FormValues>({
     defaultValues: initialFormValues,
     resolver: createRegistrationResolver(validationSchema),
-    mode: 'onSubmit',
-    reValidateMode: 'onSubmit',
-    // Formik does not move the focus on a failed submit.
+    mode: 'all',
+    // Do not move the focus to the first invalid field on a failed submit.
     shouldFocusError: false,
   });
   const { reset } = form;
 
-  // As Formik's `enableReinitialize`: new initial values reset the values, touched state and errors.
+  // The values the unsaved-changes prompt compares the form against: the initial values, plus the defaults that
+  // fields apply on mount. It changes together with the form's reset below, so the two always describe the same state.
+  const baselineValuesRef = useRef<FormValues | null>(null);
+  if (baselineValuesRef.current === null) {
+    baselineValuesRef.current = cloneDeep(initialFormValues);
+  }
+
+  // New initial values reset the values, touched state and errors.
   const previousInitialFormValues = useRef(initialFormValues);
   useEffect(() => {
     if (!isEqual(previousInitialFormValues.current, initialFormValues)) {
       previousInitialFormValues.current = initialFormValues;
+      baselineValuesRef.current = cloneDeep(initialFormValues);
       // `keepIsValid` keeps React Hook Form's mounted flag on if a later change reads `formState.isValid`; with the
       // flag off, `getValues` returns the default values and `setValue` events carry no field name. The cost: such a
       // reader sees a stale `isValid` after this reset until the next validation.
@@ -93,6 +100,7 @@ const PatientRegistrationForm: React.FC<PatientRegistrationProps> = ({ savePatie
         patientToEdit={patientToEdit}
         initialFormValues={initialFormValues}
         setInitialFormValues={setInitialFormValues}
+        baselineValuesRef={baselineValuesRef}
         patternRules={patternRules}
         validationSchema={validationSchema}
       />
@@ -106,6 +114,7 @@ interface PatientRegistrationFormContentProps extends PatientRegistrationProps {
   patientToEdit: ReturnType<typeof usePatient>['patient'];
   initialFormValues: FormValues;
   setInitialFormValues: ReturnType<typeof useInitialFormValues>[1];
+  baselineValuesRef: React.RefObject<FormValues | null>;
   patternRules: ReturnType<typeof createPatternRuleRegistry>;
   validationSchema: ReturnType<typeof getValidationSchema>;
 }
@@ -117,6 +126,7 @@ const PatientRegistrationFormContent: React.FC<PatientRegistrationFormContentPro
   patientToEdit,
   initialFormValues,
   setInitialFormValues,
+  baselineValuesRef,
   patternRules,
   validationSchema,
 }) => {
@@ -125,8 +135,7 @@ const PatientRegistrationFormContent: React.FC<PatientRegistrationFormContentPro
   const { search } = useLocation();
   const config = useConfig<RegistrationConfig>();
   const { control, getValues, setValue, trigger, handleSubmit, reset } = useFormContext<FormValues>();
-  const values = useStableFormValues();
-  const { touchedFields, isSubmitting } = useFormState({ control });
+  const { isSubmitting } = useFormState({ control });
   const revalidation = useRevalidateOnChange();
   const { setFieldValue, setFieldTouched } = useFormHelpers();
 
@@ -134,6 +143,16 @@ const PatientRegistrationFormContent: React.FC<PatientRegistrationFormContentPro
 
   const [target, setTarget] = useState<undefined | string>();
   const [capturePhotoProps, setCapturePhotoProps] = useState<CapturePhotoProps | null>(null);
+
+  // Adds a default that a field applies on mount to the baseline, so it does not count as a change by the user.
+  const recordInitialFieldValue = useCallback(
+    (field: string, value: unknown) => {
+      if (baselineValuesRef.current && !has(baselineValuesRef.current, field)) {
+        set(baselineValuesRef.current, field, cloneDeep(value));
+      }
+    },
+    [baselineValuesRef],
+  );
 
   const location = currentSession?.sessionLocation?.uuid;
   const inEditMode = isLoadingPatientToEdit ? undefined : !!(uuidOfPatientToEdit && patientToEdit);
@@ -155,10 +174,10 @@ const PatientRegistrationFormContent: React.FC<PatientRegistrationFormContentPro
   }, [config.sections, config.sectionDefinitions]);
 
   const onFormSubmit = async (submittedValues: FormValues) => {
-    // React Hook Form keeps an `undefined` value for each field that was touched without a value. Formik left those
-    // keys out, and the save treats every `obs` key as an obs to post.
+    // React Hook Form keeps an `undefined` value for each field that was touched without a value. Remove those keys,
+    // because the save treats every `obs` key as an obs to post.
     // Person attributes stay as they are: a saved attribute that loads without a value (for example a concept
-    // attribute whose concept is gone) keeps its key, as with Formik, so the save deletes it.
+    // attribute whose concept is gone) keeps its key, so the save deletes it.
     const values = {
       ...removeUndefinedLeaves(submittedValues),
       ...(submittedValues.attributes && { attributes: submittedValues.attributes }),
@@ -196,13 +215,20 @@ const PatientRegistrationFormContent: React.FC<PatientRegistrationFormContentPro
 
       setTarget(redirectUrl);
     } catch (error) {
-      if (error.responseBody?.error?.globalErrors) {
-        error.responseBody.error.globalErrors.forEach((error) => {
+      // A validation failure can come back with only field errors and an empty `globalErrors` list.
+      const validationMessages = uniq(
+        [
+          ...(error.responseBody?.error?.globalErrors ?? []),
+          ...Object.values<Array<{ message: string }>>(error.responseBody?.error?.fieldErrors ?? {}).flat(),
+        ].map(({ message }) => message),
+      );
+      if (validationMessages.length) {
+        validationMessages.forEach((message) => {
           showSnackbar({
             title: inEditMode
               ? t('updatePatientErrorSnackbarTitle', 'Patient Details Update Failed')
               : t('registrationErrorSnackbarTitle', 'Patient Registration Failed'),
-            subtitle: error.message,
+            subtitle: message,
             kind: 'error',
           });
         });
@@ -241,7 +267,7 @@ const PatientRegistrationFormContent: React.FC<PatientRegistrationFormContentPro
     }
   };
 
-  // As Formik's submit handler: mark every field touched, then validate and save. Native validation can block the
+  // Mark every field touched, then validate and save. Native validation can block the
   // submit event; the button's click handler still validates and lists the errors.
   const onSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     revalidation.pause();
@@ -253,14 +279,14 @@ const PatientRegistrationFormContent: React.FC<PatientRegistrationFormContentPro
     } finally {
       revalidation.resume();
     }
-    // React Hook Form rethrows errors from the submit handler; Formik logged them.
+    // React Hook Form rethrows errors from the submit handler. Log them instead.
     return handleSubmit(onFormSubmit)(event).catch((reason) => {
       console.warn('Warning: An unhandled error was caught from submitForm()', reason);
     });
   };
 
   const setValues = (newValues: FormValues) => {
-    // Replaces all values and keeps the rest of the form state, as Formik's `setValues`.
+    // Replaces all values and keeps the rest of the form state.
     reset(newValues, {
       keepDefaultValues: true,
       keepTouched: true,
@@ -274,7 +300,6 @@ const PatientRegistrationFormContent: React.FC<PatientRegistrationFormContentPro
 
   const contextValue = {
     identifierTypes,
-    values,
     inEditMode,
     setFieldValue,
     setFieldTouched,
@@ -282,11 +307,16 @@ const PatientRegistrationFormContent: React.FC<PatientRegistrationFormContentPro
     currentPhoto: photo?.imageSrc,
     initialFormValues,
     setInitialFormValues,
+    recordInitialFieldValue,
   };
 
   return (
     <form className={styles.form} onSubmit={onSubmit}>
-      <BeforeSavePrompt when={Object.keys(touchedFields).length > 0} redirect={target} />
+      <UnsavedChangesPrompt
+        baselineValues={baselineValuesRef}
+        hasNewPhoto={Boolean(capturePhotoProps)}
+        redirect={target}
+      />
       <div className={styles.formContainer}>
         {/* Navigation Sidebar */}
         <div className={styles.stickyColumn}>
@@ -343,6 +373,48 @@ const PatientRegistrationFormContent: React.FC<PatientRegistrationFormContentPro
       </div>
     </form>
   );
+};
+
+/**
+ * The values without the blank ones: `undefined`, which React Hook Form stores for a field touched without a value,
+ * `''`, which a field that started without a value holds once it is cleared, `null`, which the birthdate starts as
+ * before a cleared date leaves `''`, and the empty groups such fields leave behind, for example `attributes: {}`.
+ * List items are cleaned but kept, so adding or removing one still counts as a change; restoring a deleted
+ * relationship, for example, leaves `action: undefined` on its item.
+ */
+function withoutEmptyValues<T>(values: T): T {
+  if (Array.isArray(values)) {
+    return values.map(withoutEmptyValues) as T;
+  }
+  if (!isPlainObject(values)) {
+    return values;
+  }
+
+  const result = {};
+  for (const [key, value] of Object.entries(values as object)) {
+    const cleaned = withoutEmptyValues(value);
+    if (cleaned !== undefined && cleaned !== null && cleaned !== '' && !(isPlainObject(cleaned) && isEmpty(cleaned))) {
+      result[key] = cleaned;
+    }
+  }
+  return result as T;
+}
+
+interface UnsavedChangesPromptProps {
+  baselineValues: React.RefObject<FormValues | null>;
+  hasNewPhoto: boolean;
+  redirect: string | undefined;
+}
+
+/**
+ * Arms the unsaved-changes prompt when the form values differ from the baseline. It watches the values itself, so
+ * only this component re-renders when a value changes, not the whole form.
+ */
+const UnsavedChangesPrompt: React.FC<UnsavedChangesPromptProps> = ({ baselineValues, hasNewPhoto, redirect }) => {
+  const values = useStableFormValues();
+  const hasChanges = !isEqual(withoutEmptyValues(baselineValues.current), withoutEmptyValues(values));
+
+  return <BeforeSavePrompt when={hasChanges || hasNewPhoto} redirect={redirect} />;
 };
 
 /**

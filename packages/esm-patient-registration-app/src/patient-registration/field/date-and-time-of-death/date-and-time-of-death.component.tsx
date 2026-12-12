@@ -1,12 +1,13 @@
 import React, { useCallback } from 'react';
 import classNames from 'classnames';
 import dayjs from 'dayjs';
-import { Layer, SelectItem, TimePicker, TimePickerSelect } from '@carbon/react';
+import { useController, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { useField } from '../../form-adapter';
+import { Layer, SelectItem, TimePicker, TimePickerSelect } from '@carbon/react';
 import { OpenmrsDatePicker } from '@openmrs/esm-framework';
-import { usePatientRegistrationContext } from '../../patient-registration-context';
+import { useFieldHandlers } from '../../form-adapter';
 import type { FormValues } from '../../patient-registration.types';
+import { validationDeps } from '../../validation/validation-deps';
 import styles from '../field.scss';
 
 export const DateAndTimeOfDeathField: React.FC = () => {
@@ -24,28 +25,35 @@ export const DateAndTimeOfDeathField: React.FC = () => {
 };
 
 function DeathDateField() {
-  const { values, setFieldValue } = usePatientRegistrationContext();
-  const [deathDate, deathDateMeta] = useField<keyof FormValues>('deathDate');
+  const isDead = useWatch<FormValues, 'isDead'>({ name: 'isDead' });
+  const {
+    field: { value: deathDateValue, onChange },
+    fieldState: { error, isTouched },
+  } = useController<FormValues, 'deathDate'>({ name: 'deathDate' });
+  // The picker passes this to its date segments, which have no name, so a segment blur touches the segment's id
+  // rather than `deathDate`, and the death date error shows only after a submit.
+  const { onBlur } = useFieldHandlers('deathDate');
   const { t } = useTranslation();
   const today = dayjs().hour(23).minute(59).second(59).toDate();
+  // A cleared date picker gives `undefined`, and `useController` keeps showing the previous date for `undefined`. So
+  // an empty death date is stored as an empty string, as the date of birth does.
   const onDateChange = useCallback(
-    (selectedDate: Date) => {
-      setFieldValue(
-        'deathDate',
-        selectedDate ? dayjs(selectedDate).hour(0).minute(0).second(0).millisecond(0).toDate() : undefined,
-      );
+    (selectedDate: Date | undefined) => {
+      onChange(selectedDate ? dayjs(selectedDate).hour(0).minute(0).second(0).millisecond(0).toDate() : '');
     },
-    [setFieldValue],
+    [onChange],
   );
 
   return (
     <Layer>
       <OpenmrsDatePicker
-        {...deathDate}
+        name="deathDate"
+        value={deathDateValue}
+        onBlur={onBlur}
         id="deathDate"
-        invalidText={t(deathDateMeta.error)}
-        invalid={!!(deathDateMeta.touched && deathDateMeta.error)}
-        isRequired={values.isDead}
+        invalidText={t(error?.message)}
+        invalid={!!(isTouched && error)}
+        isRequired={isDead}
         labelText={t('deathDateInputLabel', 'Date of death')}
         maxDate={today}
         onChange={onDateChange}
@@ -56,8 +64,28 @@ function DeathDateField() {
 
 function DeathTimeField() {
   const { t } = useTranslation();
-  const [deathTimeField, deathTimeMeta] = useField<keyof FormValues>('deathTime');
-  const [deathTimeFormatField, deathTimeFormatMeta] = useField<keyof FormValues>('deathTimeFormat');
+  const {
+    field: { value: deathTimeValue, onChange: onDeathTimeChange, onBlur: onDeathTimeBlur },
+    fieldState: { error: deathTimeError, isTouched: deathTimeTouched },
+  } = useController<FormValues, 'deathTime'>({ name: 'deathTime', rules: { deps: validationDeps.deathTime } });
+  const {
+    field: { value: deathTimeFormatValue, onChange: onDeathTimeFormatChange, onBlur: onDeathTimeFormatBlur },
+  } = useController<FormValues, 'deathTimeFormat'>({
+    name: 'deathTimeFormat',
+    rules: { deps: validationDeps.deathTimeFormat },
+  });
+  const deathTimeField = {
+    name: 'deathTime',
+    value: deathTimeValue,
+    onChange: onDeathTimeChange,
+    onBlur: onDeathTimeBlur,
+  };
+  const deathTimeFormatField = {
+    name: 'deathTimeFormat',
+    value: deathTimeFormatValue,
+    onChange: onDeathTimeFormatChange,
+    onBlur: onDeathTimeFormatBlur,
+  };
 
   return (
     <Layer>
@@ -67,8 +95,8 @@ function DeathTimeField() {
         labelText={t('timeOfDeathInputLabel', 'Time of death (hh:mm)')}
         className={styles.timeOfDeathField}
         pattern="^(1[0-2]|0?[1-9]):([0-5]?[0-9])$"
-        invalid={!!(deathTimeMeta.touched && deathTimeMeta.error)}
-        invalidText={t(deathTimeMeta.error)}>
+        invalid={!!(deathTimeTouched && deathTimeError)}
+        invalidText={t(deathTimeError?.message)}>
         <TimePickerSelect {...deathTimeFormatField} id="time-format-picker" aria-label={t('timeFormat', 'Time Format')}>
           <SelectItem value="AM" text="AM" />
           <SelectItem value="PM" text="PM" />

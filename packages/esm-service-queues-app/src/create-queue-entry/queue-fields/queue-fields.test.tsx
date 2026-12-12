@@ -227,7 +227,7 @@ describe('QueueFields', () => {
 
     render(<QueueFields patientUuid={mockVisitAlice.patient.uuid} setOnSubmit={vi.fn()} />);
 
-    expect(screen.getByTitle(/select a queue location/i)).toHaveValue('1');
+    expect(screen.getByDisplayValue('Location 1')).toHaveValue('1');
   });
 
   it('falls back to the session location if the store has no selected location', () => {
@@ -236,6 +236,6 @@ describe('QueueFields', () => {
 
     render(<QueueFields patientUuid={mockVisitAlice.patient.uuid} setOnSubmit={vi.fn()} />);
 
-    expect(screen.getByTitle(/select a queue location/i)).toHaveValue('1');
+    expect(screen.getByDisplayValue('Location 1')).toHaveValue('1');
   });
 });
