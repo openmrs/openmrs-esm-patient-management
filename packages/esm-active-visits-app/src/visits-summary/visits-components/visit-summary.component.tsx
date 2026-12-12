@@ -92,7 +92,7 @@ const VisitSummary: React.FC<VisitSummaryProps> = ({ encounters, patientUuid }) 
       </div>
       <div className={styles.verticalTabs}>
         <Tabs>
-          <TabList aria-label="Visit summary tabs" className={styles.tablist}>
+          <TabList aria-label={t('visitSummaryTabs', 'Visit summary tabs')} className={styles.tablist}>
             <Tab className={classNames(styles.tab, styles.bodyLong01)} onClick={() => setSelectedTab(0)} id="notes-tab">
               {t('notes', 'Notes')}
             </Tab>

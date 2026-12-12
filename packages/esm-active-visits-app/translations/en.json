@@ -29,5 +29,6 @@
   "time": "Time",
   "totalVisits": "Total Visits Today",
   "viewPatientChartFor": "View patient chart for {{patientName}}",
-  "visitSummary": "Visit Summary"
+  "visitSummary": "Visit Summary",
+  "visitSummaryTabs": "Visit summary tabs"
 }
