@@ -448,24 +448,19 @@ describe('PersonAttributeField', () => {
       await waitFor(() => expect(screen.getByLabelText('Date of first visit')).toHaveValue('21/09/2026'));
     });
 
-    it('passes an empty invalidText and no isInvalid, also when the form has an error for the field', async () => {
-      let setError: ReturnType<typeof useFormContext<FormValues>>['setError'];
-      const ErrorSetter = () => {
-        setError = useFormContext<FormValues>().setError;
-        return null;
-      };
+    it('shows the required error once the empty field is touched, not before', async () => {
       renderWithRegistrationForm(
-        <>
-          <ErrorSetter />
-          <PersonAttributeField fieldDefinition={dateFieldDefinition} />
-        </>,
-        { initialValues: { attributes: {} } },
+        <PersonAttributeField
+          fieldDefinition={{ ...dateFieldDefinition, validation: { required: true, matches: null } }}
+        />,
+        { initialValues: { attributes: {} }, withValidation: true, config: validationConfig },
       );
+      expect(vi.mocked(OpenmrsDatePicker).mock.calls.at(-1)[0].invalidText).toBe('');
 
-      act(() => setError(`attributes.${uuid}` as never, { type: 'custom', message: 'Invalid date' }));
+      await act(async () => vi.mocked(OpenmrsDatePicker).mock.calls.at(-1)[0].onBlur(undefined));
 
-      await waitFor(() => expect(vi.mocked(OpenmrsDatePicker).mock.calls.at(-1)[0].invalidText).toBe(''));
-      expect(vi.mocked(OpenmrsDatePicker).mock.calls.at(-1)[0].isInvalid).toBeUndefined();
+      await waitFor(() => expect(vi.mocked(OpenmrsDatePicker).mock.calls.at(-1)[0].invalid).toBe(true));
+      expect(vi.mocked(OpenmrsDatePicker).mock.calls.at(-1)[0].invalidText).toBe('Date of first visit is required');
     });
 
     it('does not allow future dates when allowFutureDates is false', () => {

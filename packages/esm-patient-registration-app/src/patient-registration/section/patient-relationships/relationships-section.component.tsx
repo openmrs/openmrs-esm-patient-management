@@ -1,13 +1,15 @@
 import React, { useCallback, useEffect, useId, useState } from 'react';
-import { useFieldArray, useWatch } from 'react-hook-form';
+import { get } from 'lodash-es';
+import { useFieldArray, useFormState, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { v4 } from 'uuid';
 import { ActionableNotification, Button, Layer, Select, SelectItem, SkeletonText } from '@carbon/react';
 import { TrashCan } from '@carbon/react/icons';
 import { Autosuggest } from '../../input/custom-input/autosuggest/autosuggest.component';
-import { useFormHelpers } from '../../form-adapter';
+import { getMessage, useFormHelpers } from '../../form-adapter';
 import { fetchPerson } from '../../patient-registration.resource';
 import { useResourcesContext } from '../../../resources-context';
+import type { FieldPath } from 'react-hook-form';
 import type { FormValues, RelationshipValue } from '../../patient-registration.types';
 import sectionStyles from '../section.scss';
 import styles from './relationships.scss';
@@ -36,6 +38,13 @@ const RelationshipView: React.FC<RelationshipViewProps> = ({
   const [isInvalid, setIsInvalid] = useState(false);
   const newRelationship = !relationship.uuid;
   const selectId = useId();
+  const relatedPersonField = `relationships[${index}].relatedPersonUuid`;
+  const relationshipTypeField = `relationships[${index}].relationshipType`;
+  const { errors, touchedFields } = useFormState<FormValues>({
+    name: [relatedPersonField, relationshipTypeField] as Array<FieldPath<FormValues>>,
+  });
+  const relatedPersonError = get(touchedFields, relatedPersonField) && getMessage(get(errors, relatedPersonField));
+  const relationshipTypeError = getMessage(get(errors, relationshipTypeField));
 
   const handleRelationshipTypeChange = useCallback(
     (event) => {
@@ -101,8 +110,12 @@ const RelationshipView: React.FC<RelationshipViewProps> = ({
               placeholder={t('relativeNamePlaceholder', 'Firstname Familyname')}
               defaultValue={relationship.relatedPersonName}
               onSuggestionSelected={handleSuggestionSelected}
-              invalid={isInvalid}
-              invalidText={t('relationshipPersonMustExist', 'Related person must be an existing person')}
+              invalid={isInvalid || !!relatedPersonError}
+              invalidText={
+                isInvalid
+                  ? t('relationshipPersonMustExist', 'Related person must be an existing person')
+                  : relatedPersonError
+              }
               getSearchResults={searchPerson}
               getDisplayValue={(item) => item.display}
               getFieldValue={(item) => item.uuid}
@@ -121,7 +134,9 @@ const RelationshipView: React.FC<RelationshipViewProps> = ({
             id={selectId}
             labelText={t('relationship', 'Relationship')}
             onChange={handleRelationshipTypeChange}
-            name={`relationships[${index}].relationshipType`}
+            name={relationshipTypeField}
+            invalid={!!(get(touchedFields, relationshipTypeField) && relationshipTypeError)}
+            invalidText={relationshipTypeError}
             value={relationship.relationshipType || 'placeholder-item'}>
             <SelectItem
               disabled
@@ -220,6 +235,8 @@ export const RelationshipsSection = () => {
                 {
                   clientId: v4(),
                   relatedPersonUuid: '',
+                  // An empty value, so a submit touches the select and shows its error
+                  relationshipType: '',
                   action: 'ADD',
                 } as RelationshipValue,
                 { shouldFocus: false },

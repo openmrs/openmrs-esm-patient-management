@@ -1,8 +1,10 @@
 import React, { useCallback } from 'react';
-import { type FieldPath, useFormContext, useWatch } from 'react-hook-form';
+import { get } from 'lodash-es';
+import { type FieldPath, useFormContext, useFormState, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { useFieldHandlers, useFormHelpers } from '../../form-adapter';
+import { getMessage, useFieldHandlers, useFormHelpers } from '../../form-adapter';
 import ComboInput from '../../input/combo-input/combo-input.component';
+import { requiredRule, usePatternRule } from '../../validation/pattern-rules';
 import { useAddressEntries, useAddressEntryFetchConfig } from './address-hierarchy.resource';
 import type { FormValues } from '../../patient-registration.types';
 
@@ -35,6 +37,15 @@ const AddressComboBox: React.FC<AddressComboBoxProps> = ({ attribute }) => {
     searchString,
   );
   const label = t(attribute.label) + (attribute?.required ? '' : ` (${t('optional', 'optional')})`);
+  const { errors, touchedFields } = useFormState<FormValues>({ name: fieldName as FieldPath<FormValues> });
+  const error = getMessage(get(errors, fieldName));
+  usePatternRule(
+    requiredRule(
+      fieldName,
+      !!attribute?.required,
+      t('fieldRequired', '{{fieldName}} is required', { fieldName: t(attribute.label) }),
+    ),
+  );
 
   const handleInputChange = useCallback(
     (newValue) => {
@@ -74,6 +85,8 @@ const AddressComboBox: React.FC<AddressComboBoxProps> = ({ attribute }) => {
         id: attribute.name,
         labelText: label,
         required: attribute?.required,
+        invalid: !!(get(touchedFields, fieldName) && error),
+        invalidText: error,
       }}
       handleInputChange={handleInputChange}
     />

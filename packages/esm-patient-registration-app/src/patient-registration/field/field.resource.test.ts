@@ -24,6 +24,15 @@ describe('field.resource', () => {
   });
 
   describe('useConcept', () => {
+    it('requests only the fields the obs field uses, with allowDecimal', () => {
+      renderHook(() => useConcept('concept-uuid'));
+
+      expect(useSWRImmutableMock).toHaveBeenCalledWith(
+        `${restBaseUrl}/concept/concept-uuid?v=custom:(uuid,display,datatype:(uuid,display),allowDecimal)`,
+        expect.any(Function),
+      );
+    });
+
     it('shows the error snackbar only once across rerenders for the same error', () => {
       const error = new Error('Concept not found');
       useSWRImmutableMock.mockReturnValue({

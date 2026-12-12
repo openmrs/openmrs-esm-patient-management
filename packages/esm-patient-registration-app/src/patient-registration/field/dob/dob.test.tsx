@@ -577,11 +577,11 @@ describe('Dob', () => {
       await user.click(screen.getByRole('tab', { name: /no/i }));
       await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
 
-      // Four written fields, plus the deps of birthdate: one validation each.
-      expect(resolver).toHaveBeenCalledTimes(5);
+      // Four written fields, plus the deps of birthdate and of the estimated years: one validation each.
+      expect(resolver).toHaveBeenCalledTimes(6);
     });
 
-    it('validates the form once for a key press in the estimated years', async () => {
+    it('validates the estimated years and their deps once for a key press in the estimated years', async () => {
       const user = userEvent.setup();
       const resolver = vi.fn(async (values: FormValues) => ({ values, errors: {} }));
       renderWithRegistrationForm(<DobField />, {
@@ -595,7 +595,8 @@ describe('Dob', () => {
       await user.keyboard('4');
       await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
 
-      expect(resolver).toHaveBeenCalledTimes(1);
+      // The years, plus their deps (the estimated months).
+      expect(resolver).toHaveBeenCalledTimes(2);
     });
 
     it('validates the estimated years once and each calculated field once on blur', async () => {
@@ -612,8 +613,9 @@ describe('Dob', () => {
       await user.tab();
       await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
 
-      // The blur of the years, then the years, months and birthdate writes, plus the deps of birthdate.
-      expect(resolver).toHaveBeenCalledTimes(5);
+      // The blur of the years, then the years, months and birthdate writes, plus the deps of the years (on the blur and
+      // the write) and of birthdate.
+      expect(resolver).toHaveBeenCalledTimes(7);
     });
 
     it('shows the birthday error when the empty date picker is blurred before any change', async () => {

@@ -227,6 +227,8 @@ export interface ConceptResponse {
     uuid: string;
     display: string;
   };
+  /** Set for numeric concepts only. `false` means the value must be a whole number. */
+  allowDecimal?: boolean | null;
   answers: Array<ConceptAnswers>;
   setMembers: Array<ConceptAnswers>;
 }
