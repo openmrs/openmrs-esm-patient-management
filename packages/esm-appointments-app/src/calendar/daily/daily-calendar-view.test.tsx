@@ -3,8 +3,9 @@ import { vi, describe, it, expect, beforeEach } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import dayjs from 'dayjs';
-import { type FetchResponse, openmrsFetch } from '@openmrs/esm-framework';
+import { type FetchResponse, launchWorkspace2, openmrsFetch } from '@openmrs/esm-framework';
 import { renderWithSwr } from 'tools';
+import { appointmentDetailsWorkspace } from '../../constants';
 import { type Appointment, AppointmentStatus, AppointmentKind } from '../../types';
 import DailyCalendarView from './daily-calendar-view.component';
 
@@ -23,6 +24,7 @@ vi.mock('react-i18next', () => ({
 }));
 
 const mockOpenmrsFetch = vi.mocked(openmrsFetch);
+const mockLaunchWorkspace2 = vi.mocked(launchWorkspace2);
 
 const defaultProps = {
   calendarSelectedDate: dayjs('2026-06-09'),
@@ -67,6 +69,7 @@ const mockAppointment = (overrides: Partial<Appointment> = {}): Appointment => (
 describe('DailyCalendarView', () => {
   beforeEach(() => {
     mockOpenmrsFetch.mockReset();
+    mockLaunchWorkspace2.mockClear();
   });
 
   it('shows loading spinner while fetching', () => {
@@ -254,9 +257,8 @@ describe('DailyCalendarView', () => {
     );
     cards.forEach((c, idx) => {
       expect(c).toHaveStyle({ width: 'calc(12.5% - 4px)' });
-      const group = within(c).getByRole('group');
-      expect(group).toHaveAttribute('tabIndex', '0');
-      expect(group).toHaveAttribute('aria-labelledby');
+      const cardButton = within(c).getByRole('button');
+      expect(cardButton).toHaveAttribute('aria-labelledby');
       expect(screen.getByText(`Patient ${idx + 1}, 10:00 AM – 11:00 AM, Dr. James Cook`)).toBeInTheDocument();
     });
   });
@@ -542,5 +544,77 @@ describe('DailyCalendarView', () => {
         process.env.TZ = originalTz;
       }
     });
+  });
+
+  it('opens appointment details workspace when an appointment card is clicked', async () => {
+    const user = userEvent.setup();
+    const firstAppointment = mockAppointment({
+      uuid: 'appt-1',
+      patient: { identifier: '100GEJ', name: 'John Wilson', uuid: '8673ee4f-e2ab-4077-ba55-4980f408773e' },
+      startDateTime: new Date('2026-06-09T09:00:00').getTime(),
+    });
+    const secondAppointment = mockAppointment({
+      uuid: 'appt-2',
+      patient: { identifier: '100732HE', name: 'Jane Smith', uuid: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890' },
+      startDateTime: new Date('2026-06-09T09:30:00').getTime(),
+    });
+
+    mockOpenmrsFetch.mockResolvedValue({
+      data: [firstAppointment, secondAppointment],
+    } as FetchResponse);
+
+    renderWithSwr(<DailyCalendarView {...defaultProps} />);
+
+    const janeCard = await screen.findByTestId('appointment-card-appt-2');
+    const janeButton = within(janeCard).getByRole('button');
+    expect(janeButton).toHaveAttribute('aria-labelledby');
+    expect(within(janeCard).getByText(/Jane Smith, 9:30 AM/)).toBeInTheDocument();
+    await user.click(janeButton);
+
+    expect(mockLaunchWorkspace2).toHaveBeenCalledTimes(1);
+    expect(mockLaunchWorkspace2).toHaveBeenCalledWith(appointmentDetailsWorkspace, {
+      appointment: secondAppointment,
+    });
+  });
+
+  it('supports keyboard activation with Enter to open appointment details', async () => {
+    const user = userEvent.setup();
+    const appointment = mockAppointment({
+      uuid: 'appt-keyboard',
+      patient: { identifier: '100GEJ', name: 'John Wilson', uuid: '8673ee4f-e2ab-4077-ba55-4980f408773e' },
+    });
+
+    mockOpenmrsFetch.mockResolvedValue({
+      data: [appointment],
+    } as FetchResponse);
+
+    renderWithSwr(<DailyCalendarView {...defaultProps} />);
+
+    const card = await screen.findByTestId('appointment-card-appt-keyboard');
+    const cardButton = within(card).getByRole('button');
+    cardButton.focus();
+    await user.keyboard('{Enter}');
+
+    expect(mockLaunchWorkspace2).toHaveBeenCalledWith(appointmentDetailsWorkspace, {
+      appointment,
+    });
+  });
+
+  it('handles appointments with missing optional service or status on day cards', async () => {
+    mockOpenmrsFetch.mockResolvedValue({
+      data: [
+        mockAppointment({
+          uuid: 'appt-missing-fields',
+          service: undefined as unknown as Appointment['service'],
+          status: undefined as unknown as AppointmentStatus,
+        }),
+      ],
+    } as FetchResponse);
+
+    renderWithSwr(<DailyCalendarView {...defaultProps} />);
+
+    await screen.findByText('John Wilson');
+    const card = screen.getByTestId('appointment-card-appt-missing-fields');
+    expect(within(card).getByRole('button')).toBeInTheDocument();
   });
 });

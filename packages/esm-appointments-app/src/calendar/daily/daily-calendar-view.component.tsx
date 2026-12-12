@@ -1,8 +1,10 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import classNames from 'classnames';
 import { Button, InlineLoading, InlineNotification, Tooltip } from '@carbon/react';
 import { type Dayjs } from 'dayjs';
 import { useTranslation } from 'react-i18next';
+import { launchWorkspace2 } from '@openmrs/esm-framework';
+import { appointmentDetailsWorkspace } from '../../constants';
 import { formatAMPM } from '../../helpers/functions';
 import { type Appointment } from '../../types';
 import { useAppointmentsByDate } from '../../hooks/useAppointmentsByDate';
@@ -179,6 +181,10 @@ const DailyCalendarView: React.FC<DailyCalendarViewProps> = ({ calendarSelectedD
   const { appointments, isLoading, error } = useAppointmentsByDate(isoDate);
   const [expandedHours, setExpandedHours] = useState<Set<number>>(() => new Set());
 
+  const handleSelectAppointment = useCallback((appointment: Appointment) => {
+    launchWorkspace2(appointmentDetailsWorkspace, { appointment });
+  }, []);
+
   useEffect(() => {
     setExpandedHours(new Set());
   }, [isoDate]);
@@ -294,6 +300,7 @@ const DailyCalendarView: React.FC<DailyCalendarViewProps> = ({ calendarSelectedD
                   item={item}
                   segmentStartMin={segmentStartMin}
                   serviceColorMap={serviceColorMap}
+                  onSelectAppointment={handleSelectAppointment}
                 />
               ))}
             </div>
@@ -304,11 +311,19 @@ const DailyCalendarView: React.FC<DailyCalendarViewProps> = ({ calendarSelectedD
   );
 };
 
-const AppointmentBox: React.FC<{
+interface AppointmentBoxProps {
   item: PlacedAppointment;
   segmentStartMin: number;
   serviceColorMap?: Map<string, string>;
-}> = ({ item, segmentStartMin, serviceColorMap }) => {
+  onSelectAppointment: (appointment: Appointment) => void;
+}
+
+const AppointmentBox: React.FC<AppointmentBoxProps> = ({
+  item,
+  segmentStartMin,
+  serviceColorMap,
+  onSelectAppointment,
+}) => {
   const { appointment, startMin, endMin, col, totalCols } = item;
   const color = serviceColorMap?.get(appointment.service?.uuid ?? '');
   const visibleMins = endMin - startMin;
@@ -338,8 +353,11 @@ const AppointmentBox: React.FC<{
           ...(color ? { '--service-color': color } : {}),
         } as React.CSSProperties
       }>
-      <Tooltip label={fullLabel} align="bottom" autoAlign className={styles.cardTooltip}>
-        <div role="group" tabIndex={0} className={classNames(styles.cardContent, isShort && styles.cardCompact)}>
+      <Tooltip label={fullLabel} align="bottom" autoAlign closeOnActivation className={styles.cardTooltip}>
+        <button
+          type="button"
+          className={classNames(styles.cardContent, isShort && styles.cardCompact)}
+          onClick={() => onSelectAppointment(appointment)}>
           {isShort ? (
             <span className={styles.compactText}>
               <span className={styles.cardName}>{patientName}</span>
@@ -350,13 +368,13 @@ const AppointmentBox: React.FC<{
             </span>
           ) : (
             <>
-              <div className={styles.cardName}>{patientName}</div>
-              <div className={styles.cardMeta}>
+              <span className={styles.cardName}>{patientName}</span>
+              <span className={styles.cardMeta}>
                 {timeRange} · {providerName}
-              </div>
+              </span>
             </>
           )}
-        </div>
+        </button>
       </Tooltip>
     </div>
   );
