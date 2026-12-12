@@ -834,6 +834,104 @@ describe('Registering a new patient', () => {
     expect(mockShowSnackbar).toHaveBeenCalledWith(expect.objectContaining({ kind: 'success' }));
   });
 
+  it('shows the field errors from a failed save', async () => {
+    const user = userEvent.setup();
+    const mockSavePatientForm = vi.fn().mockRejectedValue({
+      status: 400,
+      responseBody: {
+        error: {
+          message: 'Invalid Submission',
+          globalErrors: [],
+          fieldErrors: {
+            'names[0].givenName': [
+              { code: 'Patient.names.required.given.family', message: 'You must define the Given Name' },
+              { code: 'Patient.names.required.given.family', message: 'You must define the Given Name' },
+            ],
+            gender: [{ code: 'Person.gender.required', message: 'Gender is required' }],
+          },
+        },
+      },
+    });
+
+    renderWithContext(
+      <PatientRegistration savePatientForm={mockSavePatientForm} />,
+      ResourcesContextProvider,
+      mockResourcesContextValue,
+    );
+
+    await fillRequiredFields();
+    await user.click(screen.getByRole('button', { name: /register patient/i }));
+
+    await waitFor(() => expect(mockSavePatientForm).toHaveBeenCalled());
+    const errorSnackbars = mockShowSnackbar.mock.calls
+      .map(([snackbar]) => snackbar)
+      .filter(({ kind }) => kind === 'error');
+    expect(errorSnackbars).toEqual([
+      expect.objectContaining({ title: 'Patient Registration Failed', subtitle: 'You must define the Given Name' }),
+      expect.objectContaining({ title: 'Patient Registration Failed', subtitle: 'Gender is required' }),
+    ]);
+  });
+
+  it('shows the global errors from a failed save', async () => {
+    const user = userEvent.setup();
+    const mockSavePatientForm = vi.fn().mockRejectedValue({
+      status: 400,
+      responseBody: {
+        error: {
+          message: 'Invalid Submission',
+          globalErrors: [{ code: 'error.duplicate', message: 'This patient already exists' }],
+          fieldErrors: {},
+        },
+      },
+    });
+
+    renderWithContext(
+      <PatientRegistration savePatientForm={mockSavePatientForm} />,
+      ResourcesContextProvider,
+      mockResourcesContextValue,
+    );
+
+    await fillRequiredFields();
+    await user.click(screen.getByRole('button', { name: /register patient/i }));
+
+    await waitFor(() => expect(mockSavePatientForm).toHaveBeenCalled());
+    const errorSnackbars = mockShowSnackbar.mock.calls
+      .map(([snackbar]) => snackbar)
+      .filter(({ kind }) => kind === 'error');
+    expect(errorSnackbars).toEqual([expect.objectContaining({ subtitle: 'This patient already exists' })]);
+  });
+
+  it('shows the error message from a failed save without global or field errors', async () => {
+    const user = userEvent.setup();
+    const mockSavePatientForm = vi.fn().mockRejectedValue({
+      status: 400,
+      responseBody: {
+        error: {
+          message: 'Invalid Submission',
+          globalErrors: [],
+          fieldErrors: {},
+        },
+      },
+    });
+
+    renderWithContext(
+      <PatientRegistration savePatientForm={mockSavePatientForm} />,
+      ResourcesContextProvider,
+      mockResourcesContextValue,
+    );
+
+    await fillRequiredFields();
+    await user.click(screen.getByRole('button', { name: /register patient/i }));
+
+    await waitFor(() => expect(mockSavePatientForm).toHaveBeenCalled());
+    const errorSnackbars = mockShowSnackbar.mock.calls
+      .map(([snackbar]) => snackbar)
+      .filter(({ kind }) => kind === 'error');
+    expect(errorSnackbars).toEqual([
+      expect.objectContaining({ title: 'Patient Registration Failed', subtitle: 'Invalid Submission' }),
+    ]);
+  });
+
   it('does not send empty obs fields when saving', async () => {
     const user = userEvent.setup();
     const mockSavePatientForm = vi.fn();
@@ -1323,6 +1421,41 @@ describe('Updating an existing patient record', () => {
       expect.anything(),
       { patientSaved: false, generatedIdentifiers: {}, addedIdentifiers: {} },
     );
+  });
+
+  it('shows the field errors from a failed update', async () => {
+    const user = userEvent.setup();
+    const mockSavePatientForm = vi.fn().mockRejectedValue({
+      status: 400,
+      responseBody: {
+        error: {
+          message: 'Invalid Submission',
+          globalErrors: [],
+          fieldErrors: {
+            'names[0].givenName': [
+              { code: 'Patient.names.required.given.family', message: 'You must define the Given Name' },
+            ],
+          },
+        },
+      },
+    });
+
+    renderWithContext(
+      <PatientRegistration savePatientForm={mockSavePatientForm} />,
+      ResourcesContextProvider,
+      mockResourcesContextValue,
+    );
+
+    await screen.findByRole('heading', { name: /edit patient details/i });
+    await user.click(screen.getByRole('button', { name: /update patient/i }));
+
+    await waitFor(() => expect(mockSavePatientForm).toHaveBeenCalled());
+    const errorSnackbars = mockShowSnackbar.mock.calls
+      .map(([snackbar]) => snackbar)
+      .filter(({ kind }) => kind === 'error');
+    expect(errorSnackbars).toEqual([
+      expect.objectContaining({ title: 'Patient Details Update Failed', subtitle: 'You must define the Given Name' }),
+    ]);
   });
 
   it('keeps a loaded person attribute without a value, so the save deletes it', async () => {

@@ -368,7 +368,7 @@ describe('ObsField', () => {
       await user.type(numberInput, '75');
 
       await waitFor(() => {
-        // Numeric inputs can store values as numbers or strings depending on Formik behavior
+        // Numeric inputs can store values as numbers or strings.
         const value = getValues().obs['weight-uuid'];
         const stringValue = String(value);
         expect(stringValue === '75' || Number(value) === 75).toBe(true);
@@ -467,7 +467,7 @@ describe('ObsField', () => {
       );
       await waitFor(() => expect(getTouched().obs?.['vaccination-date-uuid']).toBe(true));
 
-      // A target with an id only touches that id, as Formik's handleBlur.
+      // A target with an id only touches that id.
       act(() =>
         vi
           .mocked(OpenmrsDatePicker)

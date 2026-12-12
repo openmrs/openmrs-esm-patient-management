@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { getLeafPaths, keepUnchangedObjects, removeUndefinedLeaves } from './form-values-utils';
 
 describe('getLeafPaths', () => {
-  it('lists every leaf, as Formik setNestedObjectValues marks them touched', () => {
+  it('lists the path of every leaf, including empty strings, null and Dates', () => {
     const values = {
       givenName: 'John',
       middleName: '',
