@@ -333,7 +333,7 @@ const AppointmentBox: React.FC<AppointmentBoxProps> = ({
   const leftPct = (col / totalCols) * 100;
   const widthPct = (1 / totalCols) * 100;
 
-  const patientName = appointment.patient?.name ?? '—';
+  const patientName = appointment.patient.name;
   const timeRange = getTimeRange(appointment);
   const providerName = getProviderName(appointment);
   const fullLabel = `${patientName}, ${timeRange}, ${providerName}`;

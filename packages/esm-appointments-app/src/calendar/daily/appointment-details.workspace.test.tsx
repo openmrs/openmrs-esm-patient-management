@@ -26,8 +26,8 @@ function createMockAppointment(overrides: Partial<Appointment> = {}): Appointmen
       gender: 'M',
       age: 35,
     },
-    provider: { uuid: 'f9badd80-ab76-11e2-9e96-0800200c9a66', display: 'Dr. James Cook' },
-    providers: [{ uuid: 'f9badd80-ab76-11e2-9e96-0800200c9a66', display: 'Dr. James Cook', response: 'ACCEPTED' }],
+    provider: null as unknown as Appointment['provider'],
+    providers: [{ uuid: 'f9badd80-ab76-11e2-9e96-0800200c9a66', name: 'Dr. James Cook', response: 'ACCEPTED' }],
     recurring: false,
     service: {
       appointmentServiceId: 1,
@@ -87,7 +87,6 @@ describe('AppointmentDetailsWorkspace', () => {
       patient: {
         ...mockPatient,
         birthDate: '1991-06-15',
-        gender: 'male',
       },
     });
   });
@@ -115,20 +114,19 @@ describe('AppointmentDetailsWorkspace', () => {
     expectDetailValue(/^Location$/i, 'Inpatient Ward');
     expectDetailValue(/^Service$/i, 'Outpatient');
     expectDetailValue(/^Appointment type$/i, 'Scheduled');
-    expectDetailValue(/^Recurring Appointment$/i, 'Does not repeat');
+    expectDetailValue(/^Recurring Appointment$/i, 'No');
     expectDetailValue(/^Status$/i, 'Scheduled');
     expectDetailValue(/^Note$/i, 'Patient requires follow-up lab review.');
   });
 
-  it('displays Yes for recurring appointments and handles WalkIn type and fallback provider object', () => {
+  it('displays Yes for recurring appointments, WalkIn type, and non-cancelled provider names', () => {
     const appointment = createMockAppointment({
       appointmentKind: AppointmentKind.WALKIN,
       recurring: true,
-      providers: [],
-      provider: {
-        uuid: 'prov-1',
-        person: { uuid: 'person-1', display: 'Dr. Jane Roe' },
-      },
+      providers: [
+        { uuid: 'prov-cancelled', name: 'Dr. Former One', response: 'CANCELLED' },
+        { uuid: 'prov-1', name: 'Dr. Jane Roe' },
+      ],
       status: AppointmentStatus.CHECKEDIN,
     });
 
@@ -144,9 +142,8 @@ describe('AppointmentDetailsWorkspace', () => {
     const appointment = createMockAppointment({
       providers: [
         { uuid: 'prov-cancelled-1', name: 'Dr. Former One', response: 'CANCELLED' },
-        { uuid: 'prov-cancelled-2', display: 'Dr. Former Two', response: 'CANCELLED' },
+        { uuid: 'prov-cancelled-2', name: 'Dr. Former Two', response: 'CANCELLED' },
       ],
-      provider: { uuid: 'prov-cancelled-1', display: 'Dr. Former One' },
     });
 
     renderAppointmentDetailsWorkspace({ appointment });

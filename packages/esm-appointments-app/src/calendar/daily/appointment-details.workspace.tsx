@@ -8,11 +8,8 @@ import {
   formatDatetime,
   formatPartialDate,
   formatTime,
-  getCoreTranslation,
-  getPatientName,
   isDesktop,
   launchWorkspace2,
-  type OpenmrsResource,
   PatientPhoto,
   useLayoutType,
   usePatient,
@@ -20,6 +17,7 @@ import {
   type Workspace2DefinitionProps,
 } from '@openmrs/esm-framework';
 import { appointmentsFormWorkspace } from '../../constants';
+import { getGender } from '../../helpers';
 import { type Appointment } from '../../types';
 import { DEFAULT_STATUS_TAG_TYPE, STATUS_TAG_TYPES } from '../utils/calendar-colors';
 import styles from './appointment-details.scss';
@@ -29,19 +27,6 @@ const FALLBACK_VALUE = '--';
 export interface AppointmentDetailsWorkspaceProps {
   appointment?: Appointment;
 }
-
-type AppointmentProviderResource = OpenmrsResource & {
-  name?: string;
-  response?: string;
-  person?: {
-    display?: string;
-  };
-};
-
-type AppointmentPatientWithBirthdate = Appointment['patient'] & {
-  birthDate?: string | null;
-  birthdate?: string | null;
-};
 
 interface DetailItemProps {
   label: string;
@@ -63,29 +48,6 @@ const DetailItem: React.FC<DetailItemProps> = ({ label, value, valueClassName = 
     </div>
   );
 };
-
-function formatGender(gender?: string | null): string {
-  if (!gender || !gender.trim()) {
-    return FALLBACK_VALUE;
-  }
-
-  switch (gender.trim().toLowerCase()) {
-    case 'm':
-    case 'male':
-      return getCoreTranslation('male', 'Male');
-    case 'f':
-    case 'female':
-      return getCoreTranslation('female', 'Female');
-    case 'o':
-    case 'other':
-      return getCoreTranslation('other', 'Other');
-    case 'u':
-    case 'unknown':
-      return getCoreTranslation('unknown', 'Unknown');
-    default:
-      return gender;
-  }
-}
 
 function formatAppointmentDateTime(
   startDateTime?: number | string | null,
@@ -117,26 +79,22 @@ function formatAppointmentDateTime(
 }
 
 function getProviderDisplay(appointment: Appointment): string {
-  const providers = appointment.providers as Array<AppointmentProviderResource> | undefined;
-  if (Array.isArray(providers) && providers.length > 0) {
-    const accepted = providers.filter((provider) => provider?.response === 'ACCEPTED');
-    const active = accepted.length > 0 ? accepted : providers.filter((provider) => provider?.response !== 'CANCELLED');
-    if (active.length === 0) {
-      return FALLBACK_VALUE;
-    }
-
-    const names = active
-      .map((provider) => provider?.person?.display || provider?.display || provider?.name)
-      .filter((name): name is string => Boolean(name && name.trim()));
-
-    if (names.length > 0) {
-      return names.join(', ');
-    }
+  const providers = appointment.providers;
+  if (!Array.isArray(providers) || providers.length === 0) {
+    return FALLBACK_VALUE;
   }
 
-  const primaryProvider = appointment.provider as AppointmentProviderResource | null | undefined;
-  const fallbackName = primaryProvider?.person?.display || primaryProvider?.display || primaryProvider?.name;
-  return fallbackName?.trim() || FALLBACK_VALUE;
+  const accepted = providers.filter((provider) => provider?.response === 'ACCEPTED');
+  const active = accepted.length > 0 ? accepted : providers.filter((provider) => provider?.response !== 'CANCELLED');
+  if (active.length === 0) {
+    return FALLBACK_VALUE;
+  }
+
+  const names = active
+    .map((provider) => (typeof provider?.name === 'string' ? provider.name.trim() : ''))
+    .filter(Boolean);
+
+  return names.length > 0 ? names.join(', ') : FALLBACK_VALUE;
 }
 
 interface AppointmentDetailsContentProps {
@@ -150,21 +108,18 @@ const AppointmentDetailsContent: React.FC<AppointmentDetailsContentProps> = ({ a
   const patientUuid = appointment.patient?.uuid;
   const { patient } = usePatient(patientUuid);
 
-  const appointmentPatient = appointment.patient as AppointmentPatientWithBirthdate | undefined;
-  const patientName =
-    appointmentPatient?.name?.trim() || (patient ? getPatientName(patient)?.trim() : '') || FALLBACK_VALUE;
-  const genderLabel = formatGender(appointmentPatient?.gender ?? patient?.gender);
-  const rawBirthDate = patient?.birthDate ?? appointmentPatient?.birthDate ?? appointmentPatient?.birthdate;
-  const hasBirthDate = typeof rawBirthDate === 'string' && rawBirthDate.trim().length > 0;
-  const formattedBirthDate = hasBirthDate
+  const patientName = appointment.patient?.name?.trim() || FALLBACK_VALUE;
+  const genderLabel = getGender(appointment.patient?.gender, t)?.trim() || FALLBACK_VALUE;
+  const rawBirthDate = patient?.birthDate?.trim();
+  const formattedBirthDate = rawBirthDate
     ? (formatPartialDate(rawBirthDate, { time: false, noToday: true }) ?? FALLBACK_VALUE)
     : FALLBACK_VALUE;
-  const rawAge = appointmentPatient?.age;
-  const computedAge = hasBirthDate ? age(rawBirthDate) : null;
+  const rawAge = appointment.patient?.age;
+  const computedAge = rawBirthDate ? age(rawBirthDate) : null;
   const formattedAge =
     rawAge != null && String(rawAge).trim() !== '' ? String(rawAge) : (computedAge ?? FALLBACK_VALUE);
   const fhirPrimaryId = patient?.identifier?.find((identifier) => identifier?.value)?.value;
-  const openmrsId = appointmentPatient?.identifier?.trim() || fhirPrimaryId?.trim() || FALLBACK_VALUE;
+  const openmrsId = appointment.patient?.identifier?.trim() || fhirPrimaryId?.trim() || FALLBACK_VALUE;
 
   const appointmentDateTime = formatAppointmentDateTime(appointment.startDateTime, appointment.endDateTime);
   const providerName = getProviderDisplay(appointment);
@@ -174,11 +129,7 @@ const AppointmentDetailsContent: React.FC<AppointmentDetailsContentProps> = ({ a
     ? t(appointment.appointmentKind, appointment.appointmentKind)
     : FALLBACK_VALUE;
   const recurringLabel =
-    appointment.recurring === true
-      ? t('yes', 'Yes')
-      : appointment.recurring === false
-        ? t('doesNotRepeat', 'Does not repeat')
-        : FALLBACK_VALUE;
+    appointment.recurring === true ? t('yes', 'Yes') : appointment.recurring === false ? t('no', 'No') : FALLBACK_VALUE;
   const note = appointment.comments?.trim() || FALLBACK_VALUE;
   const statusTagType = appointment.status
     ? (STATUS_TAG_TYPES[appointment.status] ?? DEFAULT_STATUS_TAG_TYPE)
