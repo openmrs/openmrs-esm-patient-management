@@ -1,3 +1,4 @@
+import { mutate } from 'swr';
 import {
   type FetchResponse,
   getConfig,
@@ -20,7 +21,11 @@ import {
   type RegistrationEncounterResponse,
   type RelationshipValue,
 } from './patient-registration.types';
-import { getRegistrationEncounterObs } from './patient-registration-utils';
+import {
+  getRegistrationEncounterObs,
+  getRegistrationEncountersKey,
+  isSameObsValue,
+} from './patient-registration-utils';
 import {
   addPatientIdentifier,
   deletePatientIdentifier,
@@ -183,7 +188,7 @@ export class FormManager {
           }
         } else if (isEmpty(value)) {
           obsUpdates.push({ uuid: existingObs.uuid, voided: true });
-        } else if (String(value) !== existingObs.value) {
+        } else if (!isSameObsValue(value, existingObs.value)) {
           obsUpdates.push({ uuid: existingObs.uuid, value });
         }
       });
@@ -192,6 +197,7 @@ export class FormManager {
         return registrationEncounter;
       }
       const response = await updateEncounterObs(registrationEncounter.uuid, obsUpdates);
+      FormManager.revalidateRegistrationEncounters(savePatientResponse.data.uuid, config);
       return FormManager.getSavedRegistrationEncounter(response);
     }
 
@@ -227,7 +233,12 @@ export class FormManager {
       obs: obsToSave,
     };
     const response = await saveEncounter(encounterToSave);
+    FormManager.revalidateRegistrationEncounters(savePatientResponse.data.uuid, config);
     return FormManager.getSavedRegistrationEncounter(response);
+  }
+
+  static revalidateRegistrationEncounters(patientUuid: string, config: RegistrationConfig) {
+    mutate(getRegistrationEncountersKey(patientUuid, config.registrationObs.encounterTypeUuid));
   }
 
   /** Reads the encounter from a save response, if it has one, so a retry compares against what was saved. */

@@ -1,5 +1,6 @@
 import camelCase from 'lodash-es/camelCase';
-import { parseDate } from '@openmrs/esm-framework';
+import dayjs from 'dayjs';
+import { parseDate, restBaseUrl } from '@openmrs/esm-framework';
 import {
   type FormValues,
   type PatientIdentifierValue,
@@ -121,6 +122,16 @@ export const latestFirstEncounter = (
 ) => new Date(b.encounterDatetime).getTime() - new Date(a.encounterDatetime).getTime();
 
 export const REGISTRATION_ENCOUNTER_REPRESENTATION = 'custom:(uuid,encounterDatetime,obs:(uuid,concept:ref,value:ref))';
+
+export const getRegistrationEncountersKey = (patientUuid: string, encounterTypeUuid: string) =>
+  `${restBaseUrl}/encounter?patient=${patientUuid}&v=${REGISTRATION_ENCOUNTER_REPRESENTATION}&encounterType=${encounterTypeUuid}`;
+
+export function isSameObsValue(value: unknown, savedValue: string): boolean {
+  if (value instanceof Date) {
+    return dayjs(value).isSame(dayjs(savedValue), 'day');
+  }
+  return String(value) === savedValue;
+}
 
 /** Reads a registration encounter into form obs values and the obs uuids needed to update it. */
 export function getRegistrationEncounterObs(encounter: RegistrationEncounterResponse): {

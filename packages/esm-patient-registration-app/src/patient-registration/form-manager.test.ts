@@ -3,6 +3,8 @@ import { vi, describe, it, expect, beforeEach } from 'vitest';
 import { type FetchResponse, getConfig, openmrsFetch, type Session } from '@openmrs/esm-framework';
 import { type RegistrationConfig } from '../config-schema';
 import { type FormValues, type PatientUuidMapType } from './patient-registration.types';
+import { mutate } from 'swr';
+import { getRegistrationEncountersKey } from './patient-registration-utils';
 import {
   addPatientIdentifier,
   deletePatientIdentifier,
@@ -12,6 +14,11 @@ import {
   savePatient,
   updateEncounterObs,
 } from './patient-registration.resource';
+
+vi.mock('swr', async () => ({
+  ...((await vi.importActual('swr')) as object),
+  mutate: vi.fn(),
+}));
 
 vi.mock('./patient-registration.resource', async () => ({
   ...((await vi.importActual('./patient-registration.resource')) as object),
@@ -1017,6 +1024,90 @@ describe('FormManager', () => {
 
         expect(mockSaveEncounter).toHaveBeenCalledOnce();
         expect(mockUpdateEncounterObs).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('a date obs', () => {
+      const savedDate = new Date(2026, 0, 15, 0, 0).toISOString();
+      const encounterWithDate = {
+        uuid: 'registration-encounter-uuid',
+        obs: { 'visit-date-uuid': { uuid: 'visit-date-obs-uuid', value: savedDate } },
+      };
+      const saveDate = (value: Date | string) =>
+        FormManager.saveObservations(
+          { 'visit-date-uuid': value as string },
+          savePatientResponse,
+          'location-uuid',
+          currentUser,
+          config,
+          encounterWithDate,
+        );
+
+      it('is not sent when it was left as loaded', async () => {
+        await saveDate(savedDate);
+
+        expect(mockUpdateEncounterObs).not.toHaveBeenCalled();
+      });
+
+      it('is not sent when the same day is picked again', async () => {
+        await saveDate(new Date(2026, 0, 15));
+
+        expect(mockUpdateEncounterObs).not.toHaveBeenCalled();
+      });
+
+      it('is sent when another day is picked', async () => {
+        const newDate = new Date(2026, 0, 16);
+        await saveDate(newDate);
+
+        expect(mockUpdateEncounterObs).toHaveBeenCalledWith('registration-encounter-uuid', [
+          { uuid: 'visit-date-obs-uuid', value: newDate },
+        ]);
+      });
+    });
+
+    describe('the cached registration encounters', () => {
+      const encountersKey = getRegistrationEncountersKey('patient-uuid', 'registration-encounter-type-uuid');
+
+      beforeEach(() => {
+        vi.mocked(mutate).mockClear();
+      });
+
+      it('are reloaded after the encounter is updated', async () => {
+        await FormManager.saveObservations(
+          { 'weight-uuid': '72' },
+          savePatientResponse,
+          'location-uuid',
+          currentUser,
+          config,
+          registrationEncounter,
+        );
+
+        expect(mutate).toHaveBeenCalledWith(encountersKey);
+      });
+
+      it('are reloaded after an encounter is created', async () => {
+        await FormManager.saveObservations(
+          { 'weight-uuid': '72' },
+          savePatientResponse,
+          'location-uuid',
+          currentUser,
+          config,
+        );
+
+        expect(mutate).toHaveBeenCalledWith(encountersKey);
+      });
+
+      it('are not reloaded when nothing was saved', async () => {
+        await FormManager.saveObservations(
+          { 'weight-uuid': '70' },
+          savePatientResponse,
+          'location-uuid',
+          currentUser,
+          config,
+          registrationEncounter,
+        );
+
+        expect(mutate).not.toHaveBeenCalled();
       });
     });
 

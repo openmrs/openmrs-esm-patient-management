@@ -20,8 +20,8 @@ import {
   getPatientUuidMapFromFhirPatient,
   getPhonePersonAttributeValueFromFhirPatient,
   getRegistrationEncounterObs,
+  getRegistrationEncountersKey,
   latestFirstEncounter,
-  REGISTRATION_ENCOUNTER_REPRESENTATION,
 } from './patient-registration-utils';
 
 interface DeathInfoResults {
@@ -246,7 +246,7 @@ function useInitialEncounters(patientUuid: string, patientToEdit: fhir.Patient) 
   const { registrationObs } = useConfig<RegistrationConfig>();
   const { data, error, isLoading } = useSWR<FetchResponse<{ results: Array<RegistrationEncounterResponse> }>>(
     patientToEdit && registrationObs.encounterTypeUuid
-      ? `${restBaseUrl}/encounter?patient=${patientUuid}&v=${REGISTRATION_ENCOUNTER_REPRESENTATION}&encounterType=${registrationObs.encounterTypeUuid}`
+      ? getRegistrationEncountersKey(patientUuid, registrationObs.encounterTypeUuid)
       : null,
     openmrsFetch,
   );
