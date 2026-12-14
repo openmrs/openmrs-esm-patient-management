@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import classNames from 'classnames';
 import { Button, InlineLoading, InlineNotification, Tooltip } from '@carbon/react';
 import { type Dayjs } from 'dayjs';
@@ -9,6 +9,9 @@ import { formatAMPM } from '../../helpers/functions';
 import { type Appointment } from '../../types';
 import { useAppointmentsByDate } from '../../hooks/useAppointmentsByDate';
 import { CALENDAR_HOURS, formatHourLabel } from '../utils/calendar-colors';
+import { type DailyHourSlot, groupAppointmentsByHour } from './daily-calendar-utils';
+import DailyBusyHourTable from './daily-busy-hour-table.component';
+import DailyHourSummaryCard from './daily-hour-summary-card.component';
 import styles from './daily-calendar-view.scss';
 
 const HOUR_HEIGHT = 60;
@@ -19,9 +22,10 @@ const MINUTES_PER_DAY = 24 * 60;
 interface DailyCalendarViewProps {
   calendarSelectedDate: Dayjs;
   serviceColorMap?: Map<string, string>;
+  onOpenInTable?: (hour: number, appointments: Array<Appointment>) => void;
 }
 
-interface PlacedAppointment {
+export interface PlacedAppointment {
   appointment: Appointment;
   startMin: number;
   endMin: number;
@@ -32,7 +36,63 @@ interface PlacedAppointment {
 
 type TimelineSegment =
   | { type: 'empty'; startHour: number; endHour: number }
-  | { type: 'occupied'; startHour: number; endHour: number; appointments: Array<PlacedAppointment> };
+  | { type: 'occupied'; startHour: number; endHour: number; appointments: Array<PlacedAppointment> }
+  | { type: 'summary'; slot: DailyHourSlot };
+
+function isVerticallyScrollable(element: HTMLElement): boolean {
+  const { overflowY } = window.getComputedStyle(element);
+  if (overflowY !== 'auto' && overflowY !== 'scroll' && overflowY !== 'overlay') {
+    return false;
+  }
+  return element.clientHeight > 0 ? element.scrollHeight > element.clientHeight : true;
+}
+
+function scrollElementTopIntoView(element: HTMLElement): void {
+  let current = element.parentElement;
+  while (current && current !== document.body && current !== document.documentElement) {
+    if (isVerticallyScrollable(current)) {
+      const containerTop = element.getBoundingClientRect().top;
+      const parentTop = current.getBoundingClientRect().top;
+      if (containerTop < parentTop) {
+        current.scrollTop = Math.max(0, current.scrollTop + (containerTop - parentTop));
+      }
+      break;
+    }
+    current = current.parentElement;
+  }
+
+  const containerTop = element.getBoundingClientRect().top;
+  if (containerTop < 0) {
+    const windowScrollY = window.scrollY ?? window.pageYOffset ?? 0;
+    window.scrollTo(window.scrollX ?? 0, Math.max(0, windowScrollY + containerTop));
+  }
+}
+
+function restoreElementViewportTop(element: HTMLElement, targetTop: number, boundaryParent: HTMLElement | null): void {
+  let delta = element.getBoundingClientRect().top - targetTop;
+  if (Math.abs(delta) < 0.5) {
+    return;
+  }
+
+  let current = boundaryParent?.parentElement ?? element.parentElement;
+  while (current && current !== document.body && current !== document.documentElement) {
+    if (isVerticallyScrollable(current)) {
+      const prevScrollTop = current.scrollTop;
+      current.scrollTop = Math.max(0, prevScrollTop + delta);
+      const applied = current.scrollTop - prevScrollTop;
+      delta -= applied;
+      if (Math.abs(delta) < 0.5) {
+        return;
+      }
+    }
+    current = current.parentElement;
+  }
+
+  if (Math.abs(delta) >= 0.5) {
+    const windowScrollY = window.scrollY ?? window.pageYOffset ?? 0;
+    window.scrollTo(window.scrollX ?? 0, Math.max(0, windowScrollY + delta));
+  }
+}
 
 function getProviderName(appointment: Appointment): string {
   return appointment.providers?.[0]?.name ?? '—';
@@ -60,7 +120,7 @@ function toMinuteOfDay(ms: number, dayStartMs: number, dayEndMs: number): number
   return d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60;
 }
 
-function layoutAppointments(
+export function layoutAppointments(
   appointments: Array<Appointment>,
   dayStartMs: number,
   dayEndMs: number,
@@ -134,13 +194,18 @@ function layoutAppointments(
   return normalized;
 }
 
-function buildSegments(placed: Array<PlacedAppointment>): Array<TimelineSegment> {
+function buildSegments(
+  placed: Array<PlacedAppointment>,
+  summarizedSlotByHour: Map<number, DailyHourSlot>,
+): Array<TimelineSegment> {
   const occupiedHours = new Set<number>();
   for (const item of placed) {
     const firstHour = Math.min(23, Math.floor(item.startMin / 60));
     const lastHour = Math.min(23, Math.floor(Math.max(item.startMin, item.endMin - 0.001) / 60));
     for (let h = firstHour; h <= lastHour; h++) {
-      occupiedHours.add(h);
+      if (!summarizedSlotByHour.has(h)) {
+        occupiedHours.add(h);
+      }
     }
   }
 
@@ -148,9 +213,20 @@ function buildSegments(placed: Array<PlacedAppointment>): Array<TimelineSegment>
   let i = 0;
   while (i < CALENDAR_HOURS.length) {
     const startHour = CALENDAR_HOURS[i];
+    const summarySlot = summarizedSlotByHour.get(startHour);
+    if (summarySlot) {
+      segments.push({ type: 'summary', slot: summarySlot });
+      i++;
+      continue;
+    }
+
     const isOccupied = occupiedHours.has(startHour);
     let endHour = startHour;
-    while (i + 1 < CALENDAR_HOURS.length && occupiedHours.has(CALENDAR_HOURS[i + 1]) === isOccupied) {
+    while (
+      i + 1 < CALENDAR_HOURS.length &&
+      !summarizedSlotByHour.has(CALENDAR_HOURS[i + 1]) &&
+      occupiedHours.has(CALENDAR_HOURS[i + 1]) === isOccupied
+    ) {
       i++;
       endHour = CALENDAR_HOURS[i];
     }
@@ -173,26 +249,54 @@ function buildSegments(placed: Array<PlacedAppointment>): Array<TimelineSegment>
   return segments;
 }
 
-const DailyCalendarView: React.FC<DailyCalendarViewProps> = ({ calendarSelectedDate, serviceColorMap }) => {
+const DailyCalendarView: React.FC<DailyCalendarViewProps> = ({
+  calendarSelectedDate,
+  serviceColorMap,
+  onOpenInTable,
+}) => {
   const { t } = useTranslation();
   const isoDate = calendarSelectedDate.format('YYYY-MM-DD');
   const dayStartMs = calendarSelectedDate.startOf('day').valueOf();
   const dayEndMs = calendarSelectedDate.add(1, 'day').startOf('day').valueOf();
   const { appointments, isLoading, error } = useAppointmentsByDate(isoDate);
   const [expandedHours, setExpandedHours] = useState<Set<number>>(() => new Set());
+  const [selectedBusyHour, setSelectedBusyHour] = useState<number | null>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const openInTableButtonRefs = useRef<Map<number, HTMLButtonElement>>(new Map());
+  const openInTableRefCallbacks = useRef<Map<number, (node: HTMLButtonElement | null) => void>>(new Map());
+  const savedOriginTopRef = useRef<number | null>(null);
+  const shouldScrollTableIntoViewRef = useRef(false);
+  const lastReturnedBusyHourRef = useRef<number | null>(null);
 
   const handleSelectAppointment = useCallback((appointment: Appointment) => {
     launchWorkspace2(appointmentDetailsWorkspace, { appointment });
   }, []);
 
-  useEffect(() => {
-    setExpandedHours(new Set());
-  }, [isoDate]);
+  const hourSlots = useMemo(
+    () => groupAppointmentsByHour(appointments, { dayStartMs, dayEndMs }),
+    [appointments, dayStartMs, dayEndMs],
+  );
 
   const segments = useMemo(() => {
-    const placed = layoutAppointments(appointments, dayStartMs, dayEndMs);
-    return buildSegments(placed);
-  }, [appointments, dayStartMs, dayEndMs]);
+    const summarizedSlotByHour = new Map<number, DailyHourSlot>();
+    const summarizedAppointments = new Set<Appointment>();
+    for (const slot of hourSlots) {
+      if (slot.shouldSummarize) {
+        summarizedSlotByHour.set(slot.hour, slot);
+        for (const appointment of slot.appointments) {
+          summarizedAppointments.add(appointment);
+        }
+      }
+    }
+
+    const timelineAppointments =
+      summarizedAppointments.size > 0
+        ? appointments.filter((appointment) => !summarizedAppointments.has(appointment))
+        : appointments;
+
+    const placed = layoutAppointments(timelineAppointments, dayStartMs, dayEndMs);
+    return buildSegments(placed, summarizedSlotByHour);
+  }, [appointments, dayStartMs, dayEndMs, hourSlots]);
 
   const toggleStretch = (startHour: number) => {
     setExpandedHours((prev) => {
@@ -205,6 +309,81 @@ const DailyCalendarView: React.FC<DailyCalendarViewProps> = ({ calendarSelectedD
       return next;
     });
   };
+
+  const selectedBusyHourAppointments = useMemo(() => {
+    if (selectedBusyHour === null) {
+      return [];
+    }
+    return hourSlots.find((slot) => slot.hour === selectedBusyHour)?.appointments ?? [];
+  }, [hourSlots, selectedBusyHour]);
+
+  const getOpenInTableRef = useCallback((hour: number) => {
+    let callback = openInTableRefCallbacks.current.get(hour);
+    if (!callback) {
+      callback = (node: HTMLButtonElement | null) => {
+        if (node) {
+          openInTableButtonRefs.current.set(hour, node);
+        } else {
+          openInTableButtonRefs.current.delete(hour);
+        }
+      };
+      openInTableRefCallbacks.current.set(hour, callback);
+    }
+    return callback;
+  }, []);
+
+  useEffect(() => {
+    setExpandedHours(new Set());
+    setSelectedBusyHour(null);
+    savedOriginTopRef.current = null;
+    shouldScrollTableIntoViewRef.current = false;
+    lastReturnedBusyHourRef.current = null;
+  }, [isoDate]);
+
+  const handleOpenInTable = useCallback(
+    (hour: number, hourAppointments: Array<Appointment>) => {
+      if (onOpenInTable) {
+        onOpenInTable(hour, hourAppointments);
+        return;
+      }
+
+      const originButton = openInTableButtonRefs.current.get(hour);
+      savedOriginTopRef.current = originButton ? originButton.getBoundingClientRect().top : null;
+      shouldScrollTableIntoViewRef.current = true;
+      lastReturnedBusyHourRef.current = null;
+      setSelectedBusyHour(hour);
+    },
+    [onOpenInTable],
+  );
+
+  const handleBackToDay = useCallback(() => {
+    lastReturnedBusyHourRef.current = selectedBusyHour;
+    setSelectedBusyHour(null);
+  }, [selectedBusyHour]);
+
+  useLayoutEffect(() => {
+    if (selectedBusyHour === null && lastReturnedBusyHourRef.current !== null) {
+      const returnedHour = lastReturnedBusyHourRef.current;
+      lastReturnedBusyHourRef.current = null;
+      const savedOriginTop = savedOriginTopRef.current;
+      savedOriginTopRef.current = null;
+
+      const originButton = openInTableButtonRefs.current.get(returnedHour);
+      if (originButton) {
+        if (savedOriginTop !== null) {
+          restoreElementViewportTop(originButton, savedOriginTop, containerRef.current);
+        }
+        originButton.focus({ preventScroll: true });
+      } else {
+        containerRef.current?.focus({ preventScroll: true });
+      }
+    } else if (selectedBusyHour !== null && shouldScrollTableIntoViewRef.current) {
+      shouldScrollTableIntoViewRef.current = false;
+      if (containerRef.current) {
+        scrollElementTopIntoView(containerRef.current);
+      }
+    }
+  }, [selectedBusyHour]);
 
   if (isLoading) {
     return (
@@ -229,84 +408,120 @@ const DailyCalendarView: React.FC<DailyCalendarViewProps> = ({ calendarSelectedD
   }
 
   return (
-    <div className={styles.container}>
-      {segments.map((segment) => {
-        if (segment.type === 'empty') {
-          const isExpanded = expandedHours.has(segment.startHour);
-          const rangeLabel = t('emptyHoursRange', '{{start}} – {{end}} · No appointments', {
-            start: formatHourLabel(segment.startHour),
-            end: formatHourLabel((segment.endHour + 1) % 24),
-          });
+    <div ref={containerRef} tabIndex={-1} className={styles.viewRoot} data-testid="daily-calendar-root">
+      {selectedBusyHour !== null ? (
+        <DailyBusyHourTable
+          calendarSelectedDate={calendarSelectedDate}
+          hour={selectedBusyHour}
+          appointments={selectedBusyHourAppointments}
+          serviceColorMap={serviceColorMap}
+          onBackToDay={handleBackToDay}
+        />
+      ) : (
+        <div className={styles.container}>
+          {segments.map((segment) => {
+            if (segment.type === 'empty') {
+              const isExpanded = expandedHours.has(segment.startHour);
+              const rangeLabel = t('emptyHoursRange', '{{start}} – {{end}} · No appointments', {
+                start: formatHourLabel(segment.startHour),
+                end: formatHourLabel((segment.endHour + 1) % 24),
+              });
 
-          if (!isExpanded) {
+              if (!isExpanded) {
+                return (
+                  <div key={`empty-${segment.startHour}`} className={styles.collapsedRow}>
+                    <span className={styles.collapsedLabel}>{rangeLabel}</span>
+                    <Button kind="ghost" size="sm" onClick={() => toggleStretch(segment.startHour)}>
+                      {t('expand', 'Expand')}
+                    </Button>
+                  </div>
+                );
+              }
+
+              const hours = CALENDAR_HOURS.slice(segment.startHour, segment.endHour + 1);
+              return (
+                <div key={`empty-${segment.startHour}`} className={styles.expandedGroup}>
+                  <div className={styles.collapsedRow}>
+                    <span className={styles.collapsedLabel}>{rangeLabel}</span>
+                    <Button kind="ghost" size="sm" onClick={() => toggleStretch(segment.startHour)}>
+                      {t('collapse', 'Collapse')}
+                    </Button>
+                  </div>
+                  {hours.map((hr) => (
+                    <div
+                      key={hr}
+                      className={styles.emptyHourRow}
+                      data-testid={`empty-hour-${hr}`}
+                      style={{ height: `${HOUR_HEIGHT}px` }}>
+                      <div className={styles.hourLabel}>{formatHourLabel(hr)}</div>
+                      <div className={styles.emptyHourSlot} />
+                    </div>
+                  ))}
+                </div>
+              );
+            }
+
+            if (segment.type === 'summary') {
+              const { slot } = segment;
+              return (
+                <div key={`summary-${slot.hour}`} className={styles.summaryHourRow}>
+                  <div className={styles.hourLabel}>{formatHourLabel(slot.hour)}</div>
+                  <div className={styles.summaryHourSlot}>
+                    <DailyHourSummaryCard
+                      hour={slot.hour}
+                      appointments={slot.appointments}
+                      peakOverlapCount={slot.peakOverlapCount}
+                      isoDate={isoDate}
+                      serviceColorMap={serviceColorMap}
+                      onOpenInTable={handleOpenInTable}
+                      openInTableRef={getOpenInTableRef(slot.hour)}
+                    />
+                  </div>
+                </div>
+              );
+            }
+
+            const hours = CALENDAR_HOURS.slice(segment.startHour, segment.endHour + 1);
+            const segmentStartMin = segment.startHour * 60;
+            const segmentEndMin = (segment.endHour + 1) * 60;
+            const totalHeight = hours.length * HOUR_HEIGHT;
+            const trackHeight = segment.appointments.reduce((max, item) => {
+              const clampedStart = Math.max(item.startMin, segmentStartMin);
+              const clampedEnd = Math.min(item.endMin, segmentEndMin);
+              const top = ((clampedStart - segmentStartMin) * HOUR_HEIGHT) / 60;
+              const height = Math.max(MIN_CARD_HEIGHT, ((clampedEnd - clampedStart) * HOUR_HEIGHT) / 60);
+              return Math.max(max, top + height);
+            }, totalHeight);
+
             return (
-              <div key={`empty-${segment.startHour}`} className={styles.collapsedRow}>
-                <span className={styles.collapsedLabel}>{rangeLabel}</span>
-                <Button kind="ghost" size="sm" onClick={() => toggleStretch(segment.startHour)}>
-                  {t('expand', 'Expand')}
-                </Button>
+              <div key={`occ-${segment.startHour}`} className={styles.timelineSection}>
+                <div className={styles.hourLabelsColumn}>
+                  {hours.map((hr) => (
+                    <div key={hr} className={styles.timelineHourLabel} style={{ height: `${HOUR_HEIGHT}px` }}>
+                      {formatHourLabel(hr)}
+                    </div>
+                  ))}
+                </div>
+                <div className={styles.timelineTrack} style={{ height: `${trackHeight}px` }}>
+                  {hours.map((hr) => (
+                    <div key={hr} className={styles.timelineGridRow} style={{ height: `${HOUR_HEIGHT}px` }} />
+                  ))}
+                  {segment.appointments.map((item) => (
+                    <AppointmentBox
+                      key={item.appointment.uuid}
+                      item={item}
+                      segmentStartMin={segmentStartMin}
+                      segmentEndMin={segmentEndMin}
+                      serviceColorMap={serviceColorMap}
+                      onSelectAppointment={handleSelectAppointment}
+                    />
+                  ))}
+                </div>
               </div>
             );
-          }
-
-          const hours = CALENDAR_HOURS.slice(segment.startHour, segment.endHour + 1);
-          return (
-            <div key={`empty-${segment.startHour}`} className={styles.expandedGroup}>
-              <div className={styles.collapsedRow}>
-                <span className={styles.collapsedLabel}>{rangeLabel}</span>
-                <Button kind="ghost" size="sm" onClick={() => toggleStretch(segment.startHour)}>
-                  {t('collapse', 'Collapse')}
-                </Button>
-              </div>
-              {hours.map((hr) => (
-                <div
-                  key={hr}
-                  className={styles.emptyHourRow}
-                  data-testid={`empty-hour-${hr}`}
-                  style={{ height: `${HOUR_HEIGHT}px` }}>
-                  <div className={styles.hourLabel}>{formatHourLabel(hr)}</div>
-                  <div className={styles.emptyHourSlot} />
-                </div>
-              ))}
-            </div>
-          );
-        }
-
-        const hours = CALENDAR_HOURS.slice(segment.startHour, segment.endHour + 1);
-        const segmentStartMin = segment.startHour * 60;
-        const totalHeight = hours.length * HOUR_HEIGHT;
-        const trackHeight = segment.appointments.reduce((max, item) => {
-          const top = ((item.startMin - segmentStartMin) * HOUR_HEIGHT) / 60;
-          const height = Math.max(MIN_CARD_HEIGHT, ((item.endMin - item.startMin) * HOUR_HEIGHT) / 60);
-          return Math.max(max, top + height);
-        }, totalHeight);
-
-        return (
-          <div key={`occ-${segment.startHour}`} className={styles.timelineSection}>
-            <div className={styles.hourLabelsColumn}>
-              {hours.map((hr) => (
-                <div key={hr} className={styles.timelineHourLabel} style={{ height: `${HOUR_HEIGHT}px` }}>
-                  {formatHourLabel(hr)}
-                </div>
-              ))}
-            </div>
-            <div className={styles.timelineTrack} style={{ height: `${trackHeight}px` }}>
-              {hours.map((hr) => (
-                <div key={hr} className={styles.timelineGridRow} style={{ height: `${HOUR_HEIGHT}px` }} />
-              ))}
-              {segment.appointments.map((item) => (
-                <AppointmentBox
-                  key={item.appointment.uuid}
-                  item={item}
-                  segmentStartMin={segmentStartMin}
-                  serviceColorMap={serviceColorMap}
-                  onSelectAppointment={handleSelectAppointment}
-                />
-              ))}
-            </div>
-          </div>
-        );
-      })}
+          })}
+        </div>
+      )}
     </div>
   );
 };
@@ -314,6 +529,7 @@ const DailyCalendarView: React.FC<DailyCalendarViewProps> = ({ calendarSelectedD
 interface AppointmentBoxProps {
   item: PlacedAppointment;
   segmentStartMin: number;
+  segmentEndMin: number;
   serviceColorMap?: Map<string, string>;
   onSelectAppointment: (appointment: Appointment) => void;
 }
@@ -321,14 +537,17 @@ interface AppointmentBoxProps {
 const AppointmentBox: React.FC<AppointmentBoxProps> = ({
   item,
   segmentStartMin,
+  segmentEndMin,
   serviceColorMap,
   onSelectAppointment,
 }) => {
   const { appointment, startMin, endMin, col, totalCols } = item;
   const color = serviceColorMap?.get(appointment.service?.uuid ?? '');
-  const visibleMins = endMin - startMin;
+  const clampedStartMin = Math.max(startMin, segmentStartMin);
+  const clampedEndMin = Math.min(endMin, segmentEndMin);
+  const visibleMins = clampedEndMin - clampedStartMin;
   const isShort = visibleMins <= SHORT_APPOINTMENT_MINS;
-  const top = ((startMin - segmentStartMin) * HOUR_HEIGHT) / 60;
+  const top = ((clampedStartMin - segmentStartMin) * HOUR_HEIGHT) / 60;
   const height = Math.max(MIN_CARD_HEIGHT, (visibleMins * HOUR_HEIGHT) / 60);
   const leftPct = (col / totalCols) * 100;
   const widthPct = (1 / totalCols) * 100;
