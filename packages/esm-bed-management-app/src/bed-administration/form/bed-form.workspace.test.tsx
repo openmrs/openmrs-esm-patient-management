@@ -357,4 +357,88 @@ describe('BedFormWorkspace', () => {
       );
     });
   });
+
+  it('shows the backend error message from responseBody in the error snackbar', async () => {
+    const user = userEvent.setup();
+    mockEditBed.mockRejectedValue({
+      message: 'Server responded with 400 (Bad Request) for url /openmrs/ws/rest/v1/bed/bed-uuid-123.',
+      responseBody: { error: { message: 'Invalid bed type name' } },
+    });
+
+    renderBedFormWorkspace({ bed: mockBedData });
+
+    const bedNumberInput = screen.getByLabelText(/bed number/i);
+    await user.clear(bedNumberInput);
+    await user.type(bedNumberInput, 'BED-400');
+    await submitForm(user);
+
+    await waitFor(() => {
+      expect(mockShowSnackbar).toHaveBeenCalledWith(
+        expect.objectContaining({
+          kind: 'error',
+          subtitle: 'Invalid bed type name',
+        }),
+      );
+    });
+  });
+
+  it('marks bed type invalid when current bed type is retired and requires picking an active one', async () => {
+    const user = userEvent.setup();
+    mockEditBed.mockResolvedValue({ data: { uuid: 'bed-uuid-123' } } as any);
+
+    renderBedFormWorkspace({
+      bed: {
+        ...mockBedData,
+        bedType: { name: 'Retired Type' },
+      },
+    });
+
+    const bedTypeSelect = screen.getByLabelText(/bed type/i);
+    expect(bedTypeSelect).toBeInvalid();
+    expect(
+      screen.getByText('The current bed type "Retired Type" is retired. Please select an active bed type.'),
+    ).toBeInTheDocument();
+
+    const bedNumberInput = screen.getByLabelText(/bed number/i);
+    await user.clear(bedNumberInput);
+    await user.type(bedNumberInput, 'BED-202');
+    await submitForm(user);
+
+    expect(mockEditBed).not.toHaveBeenCalled();
+
+    await user.selectOptions(bedTypeSelect, 'ICU');
+    expect(bedTypeSelect).not.toBeInvalid();
+
+    await submitForm(user);
+
+    await waitFor(() => {
+      expect(mockEditBed).toHaveBeenCalledWith(
+        expect.objectContaining({
+          bedUuid: 'bed-uuid-123',
+          bedPayload: expect.objectContaining({
+            bedNumber: 'BED-202',
+            bedType: 'ICU',
+          }),
+        }),
+      );
+    });
+  });
+
+  it('does not mark bed type invalid while bed types are loading', () => {
+    mockUseBedType.mockReturnValue({
+      bedTypes: [],
+      isLoading: true,
+      error: null,
+    });
+
+    renderBedFormWorkspace({
+      bed: {
+        ...mockBedData,
+        bedType: { name: 'Standard' },
+      },
+    });
+
+    const bedTypeSelect = screen.getByLabelText(/bed type/i);
+    expect(bedTypeSelect).not.toBeInvalid();
+  });
 });

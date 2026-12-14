@@ -35,6 +35,36 @@ import styles from './bed-form.workspace.scss';
 const OCCUPANCY_STATUSES = ['AVAILABLE', 'OCCUPIED'] as const;
 type OccupancyStatus = (typeof OCCUPANCY_STATUSES)[number];
 
+function getErrorMessage(error: unknown): string | undefined {
+  if (!error || typeof error !== 'object') {
+    return undefined;
+  }
+
+  const fetchError = error as {
+    message?: string;
+    responseBody?: string | { message?: string; error?: { message?: string } };
+  };
+
+  if (typeof fetchError.responseBody === 'string' && fetchError.responseBody) {
+    return fetchError.responseBody;
+  }
+
+  if (fetchError.responseBody && typeof fetchError.responseBody === 'object') {
+    if (fetchError.responseBody.error?.message) {
+      return fetchError.responseBody.error.message;
+    }
+    if (fetchError.responseBody.message) {
+      return fetchError.responseBody.message;
+    }
+  }
+
+  if (error instanceof Error && error.message) {
+    return error.message;
+  }
+
+  return fetchError.message;
+}
+
 const BedFormWorkspace: React.FC<Workspace2DefinitionProps<BedFormWorkspaceConfig>> = ({
   workspaceProps: { bed, mutateBeds, defaultLocation },
   closeWorkspace,
@@ -45,9 +75,15 @@ const BedFormWorkspace: React.FC<Workspace2DefinitionProps<BedFormWorkspaceConfi
   const locationUuid = session?.sessionLocation?.uuid;
   const isEditing = !!bed?.uuid;
   const { admissionLocations } = useLocationsWithAdmissionTag();
-  const { bedTypes } = useBedType();
+  const { bedTypes, isLoading: isLoadingBedTypes, error: bedTypesError } = useBedType();
   const { bedTags } = useBedTags();
   const { bedTagMappings, isLoading: isLoadingBedTags } = useBedTagMappings(isEditing ? bed?.uuid : undefined);
+  const availableBedTypes = (bedTypes ?? []).filter((type) => !type?.retired);
+
+  const getRetiredBedTypeError = (bedType: string) =>
+    t('retiredBedTypeInvalid', 'The current bed type "{{bedType}}" is retired. Please select an active bed type.', {
+      bedType,
+    });
 
   const numberInString = z.string().transform((val, ctx) => {
     const parsed = parseInt(val);
@@ -72,7 +108,22 @@ const BedFormWorkspace: React.FC<Workspace2DefinitionProps<BedFormWorkspaceConfi
       .object({ display: z.string(), uuid: z.string() })
       .refine((value) => value.display !== '', t('selectValidLocation', 'Please select a valid location')),
     occupancyStatus: z.enum(['AVAILABLE', 'OCCUPIED']),
-    bedType: z.string().refine((value) => value !== '', t('selectValidBedType', 'Please select a valid bed type')),
+    bedType: z.string().superRefine((value, ctx) => {
+      if (!value) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: t('selectValidBedType', 'Please select a valid bed type'),
+        });
+        return;
+      }
+
+      if (!isLoadingBedTypes && !bedTypesError && !availableBedTypes.some((type) => type.name === value)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: getRetiredBedTypeError(value),
+        });
+      }
+    }),
     bedTags: z
       .array(
         z.object({
@@ -90,7 +141,6 @@ const BedFormWorkspace: React.FC<Workspace2DefinitionProps<BedFormWorkspaceConfi
   type BedFormType = z.infer<typeof bedFormSchema>;
 
   const occupancyStatuses = ['Available', 'Occupied'];
-  const availableBedTypes = bedTypes ? bedTypes : [];
   const availableBedTags = bedTags ? bedTags : [];
   const allLocations = admissionLocations || [];
   const hasLocations = allLocations.length > 0;
@@ -183,11 +233,8 @@ const BedFormWorkspace: React.FC<Workspace2DefinitionProps<BedFormWorkspaceConfi
       closeWorkspace({ discardUnsavedChanges: true });
     } catch (error: unknown) {
       const subtitle =
-        error instanceof Error && error.message
-          ? error.message
-          : isEditing
-            ? t('bedUpdateError', 'Error updating bed')
-            : t('bedCreateError', 'Error creating bed');
+        getErrorMessage(error) ||
+        (isEditing ? t('bedUpdateError', 'Error updating bed') : t('bedCreateError', 'Error creating bed'));
 
       showSnackbar({
         title: t('error', 'Error'),
@@ -320,21 +367,33 @@ const BedFormWorkspace: React.FC<Workspace2DefinitionProps<BedFormWorkspaceConfi
               <Controller
                 control={control}
                 name="bedType"
-                render={({ field }) => (
-                  <Select
-                    disabled={!availableBedTypes.length}
-                    id="bedType"
-                    invalid={!!errors.bedType?.message}
-                    invalidText={errors.bedType?.message}
-                    labelText={t('bedType', 'Bed Type')}
-                    onChange={field.onChange}
-                    value={field.value}>
-                    <SelectItem text={t('selectBedType', 'Select bed type')} value="" />
-                    {availableBedTypes.map((bedType, index) => (
-                      <SelectItem key={`bedType-${index}`} text={bedType.name} value={bedType.name} />
-                    ))}
-                  </Select>
-                )}
+                render={({ field }) => {
+                  const hasActiveSelectedBedType = availableBedTypes.some((type) => type.name === field.value);
+                  const isRetiredBedType =
+                    isEditing &&
+                    !isLoadingBedTypes &&
+                    !bedTypesError &&
+                    Boolean(field.value) &&
+                    !hasActiveSelectedBedType;
+
+                  return (
+                    <Select
+                      disabled={!availableBedTypes.length}
+                      id="bedType"
+                      invalid={Boolean(errors.bedType?.message) || isRetiredBedType}
+                      invalidText={
+                        errors.bedType?.message || (isRetiredBedType ? getRetiredBedTypeError(field.value) : undefined)
+                      }
+                      labelText={t('bedType', 'Bed Type')}
+                      onChange={field.onChange}
+                      value={hasActiveSelectedBedType ? field.value : ''}>
+                      <SelectItem text={t('selectBedType', 'Select bed type')} value="" />
+                      {availableBedTypes.map((bedType, index) => (
+                        <SelectItem key={`bedType-${index}`} text={bedType.name} value={bedType.name} />
+                      ))}
+                    </Select>
+                  );
+                }}
               />
             </ResponsiveWrapper>
 

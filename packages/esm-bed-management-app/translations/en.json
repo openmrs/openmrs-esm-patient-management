@@ -92,6 +92,7 @@
   "reasonForDeletingBedTagPlaceholder": "Enter a reason for deletion",
   "reasonForDeletingBedType": "Reason for deleting the bed type",
   "reasonForDeletingBedTypePlaceholder": "Enter a reason for deleting this bed type",
+  "retiredBedTypeInvalid": "The current bed type \"{{bedType}}\" is retired. Please select an active bed type.",
   "returnToSummary": "Return to summary",
   "save": "Save",
   "saveAndClose": "Save & close",
