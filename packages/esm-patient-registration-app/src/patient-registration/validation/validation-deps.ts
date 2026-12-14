@@ -9,4 +9,8 @@ import { type FormValues } from '../patient-registration.types';
  */
 export const validationDeps: Partial<Record<FieldPath<FormValues>, Array<FieldPath<FormValues>>>> = {
   birthdate: ['deathDate'],
+  isDead: ['deathDate', 'deathTime', 'deathTimeFormat', 'deathCause', 'nonCodedCauseOfDeath'],
+  deathTime: ['deathDate'],
+  deathTimeFormat: ['deathDate'],
+  deathCause: ['nonCodedCauseOfDeath'],
 };

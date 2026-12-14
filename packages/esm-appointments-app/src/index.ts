@@ -100,6 +100,11 @@ export const cancelAppointmentModal = getAsyncLifecycle(
 
 export const appointmentsFormWorkspace = getAsyncLifecycle(() => import('./form/appointments-form.workspace'), options);
 
+export const appointmentDetailsWorkspace = getAsyncLifecycle(
+  () => import('./calendar/daily/appointment-details.workspace'),
+  options,
+);
+
 export const exportedAppointmentsFormWorkspace = getAsyncLifecycle(
   () => import('./form/exported-appointments-form.workspace'),
   options,

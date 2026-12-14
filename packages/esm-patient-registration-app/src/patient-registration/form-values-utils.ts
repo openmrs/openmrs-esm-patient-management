@@ -3,7 +3,6 @@ import { isEqual, isPlainObject } from 'lodash-es';
 /**
  * Returns the dot path of every leaf in the values. Arrays and plain objects are walked (arrays with numeric
  * indexes); everything else, such as strings, null and Dates, is a leaf, and so is an empty array or object.
- * These are the same leaves Formik marks as touched with `setNestedObjectValues(values, true)`.
  */
 export function getLeafPaths(values: object): Array<string> {
   const paths: Array<string> = [];
@@ -39,7 +38,7 @@ export function removeUndefinedLeaves<T>(values: T): T {
 
 /**
  * Returns a copy of `next` that reuses each object or array of `previous` whose content is equal, so identity changes
- * only along the changed paths (as Formik's values). New plain objects, arrays and Dates are copied, so a later
+ * only along the changed paths. New plain objects, arrays and Dates are copied, so a later
  * in-place change of `next` does not reach the result.
  */
 export function keepUnchangedObjects<T>(previous: unknown, next: T): T {
