@@ -77,6 +77,7 @@ interface ModalParams {
   isEdit: boolean; // editing existing queue entry?
   showQueuePicker: boolean;
   showStatusPicker: boolean;
+  undoAction?: (createdQueueEntry: QueueEntry) => Promise<FetchResponse<any>>;
 }
 
 // This file has suffix .component.tsx and not .modal.tsx because it is not itself a modal;
@@ -107,6 +108,7 @@ export const QueueEntryActionModal: React.FC<QueueEntryActionModalProps> = ({
     isEdit,
     showQueuePicker,
     showStatusPicker,
+    undoAction,
   } = modalParams;
 
   const initialTransitionDate = isEdit ? new Date(queueEntry.startedAt) : new Date();
@@ -192,13 +194,41 @@ export const QueueEntryActionModal: React.FC<QueueEntryActionModalProps> = ({
     setIsSubmitting(true);
 
     submitAction(queueEntry, formState)
-      .then(({ status }) => {
+      .then(({ status, data }) => {
         if (status === 200) {
+          const createdQueueEntry = data as QueueEntry;
+          const undoOptions =
+            undoAction && createdQueueEntry?.uuid
+              ? {
+                  actionButtonLabel: t('undo', 'Undo'),
+                  timeoutInMs: 6000,
+                  inline: true,
+                  onActionButtonClick: () => {
+                    undoAction(createdQueueEntry)
+                      .then(() => {
+                        mutateQueueEntries();
+
+                        showSnackbar({
+                          kind: 'success',
+                          title: t('undoQueueEntryTransitionSuccess', 'Undo transition success'),
+                          subtitle: t('queueEntryTransitionUndoSuccessful', 'Queue entry transition undo success'),
+                        });
+                      })
+                      .catch((error) => {
+                        showSnackbar({
+                          kind: 'error',
+                          title: t('queueEntryTransitionUndoFailed', 'Error undoing transition'),
+                        });
+                      });
+                  },
+                }
+              : {};
+
           showSnackbar({
             isLowContrast: true,
             title: submitSuccessTitle,
             kind: 'success',
-            subtitle: submitSuccessText,
+            ...undoOptions,
           });
           mutateQueueEntries();
           closeModal();
