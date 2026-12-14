@@ -7,7 +7,7 @@ import { findPatternViolations, type PatternRule } from './pattern-rules';
 
 const deathTimePattern = /^(1[0-2]|0?[1-9]):([0-5]?[0-9])$/;
 
-const isPresentString = (value: unknown) => typeof value === 'string' && value.length > 0;
+const isPresentString = (value: unknown) => typeof value === 'string' && value.trim().length > 0;
 
 const optionalString = z.string().nullish();
 

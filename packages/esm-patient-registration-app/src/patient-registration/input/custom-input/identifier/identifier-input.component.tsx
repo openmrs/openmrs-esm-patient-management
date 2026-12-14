@@ -1,17 +1,19 @@
 import React, { useState, useCallback, useMemo } from 'react';
 import classNames from 'classnames';
+import { type FieldPath, useController, useFormContext } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { useField, Field } from '../../../form-adapter';
 import { Button, RadioButton } from '@carbon/react';
 import { TrashCan, Edit, Reset } from '@carbon/react/icons';
-import { type RegistrationConfig } from '../../../../config-schema';
 import { showModal, useConfig, userHasAccess, UserHasAccess, useSession } from '@openmrs/esm-framework';
+import { useFormHelpers } from '../../../form-adapter';
 import { deleteIdentifierType, setIdentifierSource } from '../../../field/id/id-field.component';
 import { Input } from '../../basic-input/input/input.component';
 import { usePatientRegistrationContext } from '../../../patient-registration-context';
 import { useResourcesContext } from '../../../../resources-context';
+import { usePatternRule } from '../../../validation/pattern-rules';
+import type { RegistrationConfig } from '../../../../config-schema';
 import type { FormValues, PatientIdentifierType, PatientIdentifierValue } from '../../../patient-registration.types';
-import { usePatternRule, type PatternRule } from '../../../validation/pattern-rules';
+import type { PatternRule } from '../../../validation/pattern-rules';
 import styles from '../../input.scss';
 
 /**
@@ -59,7 +61,9 @@ const IdentifierInput: React.FC<IdentifierInputProps> = ({ patientIdentifier, fi
   const { defaultPatientIdentifierTypes, fieldConfigurations } = useConfig<RegistrationConfig>();
   const allowPreferredSelection = Boolean(fieldConfigurations?.identifier?.allowPreferredSelection);
   const { identifierTypes } = useResourcesContext();
-  const { values, setFieldValue, setFieldTouched, initialFormValues, inEditMode } = usePatientRegistrationContext();
+  const { initialFormValues, inEditMode } = usePatientRegistrationContext();
+  const { getValues } = useFormContext<FormValues>();
+  const { setFieldValue, setFieldTouched } = useFormHelpers();
   const session = useSession();
   const canEditIdentifiers = userHasAccess('Edit Patient Identifiers', session?.user);
   const identifierType = useMemo(
@@ -73,7 +77,13 @@ const IdentifierInput: React.FC<IdentifierInputProps> = ({ patientIdentifier, fi
     ?.manualEntryEnabled;
   const [hideInputField, setHideInputField] = useState(autoGeneration || initialValue === identifierValue);
   const name = `identifiers.${fieldName}.identifierValue`;
-  const [identifierField, identifierFieldMeta] = useField(name);
+  // The visible input gets this controller too, because a field must have only one controller.
+  const identifierController = useController<FormValues>({ name: name as FieldPath<FormValues> });
+  const {
+    field: { value: identifierFieldValue },
+    fieldState: { error: identifierError, isTouched: touched },
+  } = identifierController;
+  const error = identifierError?.message;
 
   const defaultPatientIdentifierTypesMap = useMemo(() => {
     const map = {};
@@ -120,7 +130,7 @@ const IdentifierInput: React.FC<IdentifierInputProps> = ({ patientIdentifier, fi
     setFieldValue(
       'identifiers',
       Object.fromEntries(
-        Object.entries(values.identifiers).map(([identifierFieldName, identifier]) => [
+        Object.entries(getValues('identifiers')).map(([identifierFieldName, identifier]) => [
           identifierFieldName,
           { ...identifier, preferred: identifierFieldName === fieldName },
         ]),
@@ -132,7 +142,7 @@ const IdentifierInput: React.FC<IdentifierInputProps> = ({ patientIdentifier, fi
   };
 
   const deleteIdentifier = () => {
-    const remainingIdentifiers = deleteIdentifierType(values.identifiers, fieldName);
+    const remainingIdentifiers = deleteIdentifierType(getValues('identifiers'), fieldName);
     // For an existing patient, saving the promoted fallback needs the edit privilege. Without it, leave the choice
     // to the backend, which picks a new preferred identifier when the deleted one is purged.
     const canPromoteFallback = !inEditMode || canEditIdentifiers;
@@ -191,21 +201,15 @@ const IdentifierInput: React.FC<IdentifierInputProps> = ({ patientIdentifier, fi
   return (
     <div className={styles.IDInput}>
       {!hideInputField ? (
-        <Field name={name}>
-          {({ field, form: { touched, errors } }) => (
-            <Input
-              id={name}
-              labelText={identifierName}
-              name={name}
-              // A new auto-generated identifier left empty is generated on save, so the browser must not block it
-              required={required && !(autoGeneration && !initialValue)}
-              hideOptionalLabel={valueRequired}
-              invalid={errors[name] && touched[name]}
-              invalidText={errors[name] && t(errors[name])}
-              {...field}
-            />
-          )}
-        </Field>
+        <Input
+          id={name}
+          labelText={identifierName}
+          name={name}
+          // A new auto-generated identifier left empty is generated on save, so the browser must not block it
+          required={required && !(autoGeneration && !initialValue)}
+          hideOptionalLabel={valueRequired}
+          controller={identifierController}
+        />
       ) : (
         <div className={styles.textID}>
           <p data-testid="identifier-label" className={styles.label}>
@@ -214,11 +218,15 @@ const IdentifierInput: React.FC<IdentifierInputProps> = ({ patientIdentifier, fi
           <p data-testid="identifier-placeholder" className={styles.bodyShort02}>
             {autoGeneration ? t('autoGeneratedPlaceholderText', 'Auto-generated') : identifierValue}
           </p>
-          <input data-testid="identifier-input" type="hidden" {...identifierField} disabled />
+          <input
+            data-testid="identifier-input"
+            type="hidden"
+            name={name}
+            value={identifierFieldValue as string}
+            disabled
+          />
           {/* This is added for any error descriptions */}
-          {!!(identifierFieldMeta.touched && identifierFieldMeta.error) && (
-            <span className={styles.dangerLabel01}>{identifierFieldMeta.error && t(identifierFieldMeta.error)}</span>
-          )}
+          {!!(touched && error) && <span className={styles.dangerLabel01}>{error && t(error)}</span>}
         </div>
       )}
       <div className={styles.actionButtonContainer}>

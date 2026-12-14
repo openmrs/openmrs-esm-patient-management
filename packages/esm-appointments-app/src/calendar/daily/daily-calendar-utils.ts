@@ -92,12 +92,20 @@ export function getMaxConcurrentOverlaps(appointments: ReadonlyArray<Appointment
  * Groups appointments by their start hour so each appointment belongs to exactly one hour slot,
  * and flags hours whose peak concurrent overlap exceeds the legible limit.
  */
-export function groupAppointmentsByHour(appointments: ReadonlyArray<Appointment>): Array<DailyHourSlot> {
+export function groupAppointmentsByHour(
+  appointments: ReadonlyArray<Appointment>,
+  options?: { dayStartMs?: number; dayEndMs?: number },
+): Array<DailyHourSlot> {
   const byHour = new Map<number, Array<Appointment>>();
+  const { dayStartMs, dayEndMs } = options ?? {};
 
   for (const appointment of appointments) {
     const startDate = toValidDate(appointment.startDateTime);
     if (!startDate) {
+      continue;
+    }
+    const startMs = startDate.getTime();
+    if ((dayStartMs != null && startMs < dayStartMs) || (dayEndMs != null && startMs >= dayEndMs)) {
       continue;
     }
     const hour = startDate.getHours();
