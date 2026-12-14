@@ -115,6 +115,12 @@ export function getValidationSchema(
       const { birthdate, yearsEstimated, deathDate, deathTime, deathTimeFormat } = values;
       const isDead = values.isDead === true;
 
+      // First, because the resolver shows the first issue of a field: an estimated age of `1e` reads as empty, and the
+      // field must show that it is not a number, not that it is required
+      for (const { path, message } of findPatternViolations(values, getPatternRules())) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: toPath(path), message });
+      }
+
       if (values.addNameInLocalLanguage === true) {
         if (!isPresentString(values.additionalGivenName)) {
           addIssue('additionalGivenName', givenNameRequired);
@@ -182,10 +188,6 @@ export function getValidationSchema(
             t('nonCodedCauseOfDeathRequiredWhenSelected', 'Non-coded cause of death is required'),
           );
         }
-      }
-
-      for (const { path, message } of findPatternViolations(values, getPatternRules())) {
-        ctx.addIssue({ code: z.ZodIssueCode.custom, path: toPath(path), message });
       }
     });
 }

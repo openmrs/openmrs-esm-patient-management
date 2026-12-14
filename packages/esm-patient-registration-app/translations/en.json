@@ -81,6 +81,7 @@
   "male": "Male",
   "markIdentifierAsPreferred": "Mark {{identifierName}} as preferred",
   "middleNameLabelText": "Middle Name",
+  "monthsEstimateNotANumber": "Estimated months must be a number",
   "monthsEstimateRequired": "Estimated months required",
   "monthsEstimateWholeNumber": "Estimated months must be a whole number",
   "negativeMonths": "Estimated months cannot be negative",
@@ -138,6 +139,7 @@
   "updatePatientErrorSnackbarTitle": "Patient Details Update Failed",
   "updatePatientSuccessSnackbarSubtitle": "The patient's information has been successfully updated",
   "updatePatientSuccessSnackbarTitle": "Patient Details Updated",
+  "yearsEstimateNotANumber": "Estimated years must be a number",
   "yearsEstimateRequired": "Estimated years required",
   "yearsEstimateWholeNumber": "Estimated years must be a whole number",
   "yes": "Yes"

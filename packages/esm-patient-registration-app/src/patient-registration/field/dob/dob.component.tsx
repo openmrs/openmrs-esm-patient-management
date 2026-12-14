@@ -8,6 +8,7 @@ import { usePatientRegistrationContext } from '../../patient-registration-contex
 import type { FormValues } from '../../patient-registration.types';
 import type { RegistrationConfig } from '../../../config-schema';
 import { validationDeps } from '../../validation/validation-deps';
+import { hasBadInput, usePatternRule } from '../../validation/pattern-rules';
 import styles from '../field.scss';
 
 const calcBirthdate = (yearDelta, monthDelta, dateOfBirth) => {
@@ -59,6 +60,16 @@ export const DobField: React.FC = () => {
   };
   const { setFieldTouched } = usePatientRegistrationContext();
   const today = new Date();
+  usePatternRule({
+    path: 'yearsEstimated',
+    message: t('yearsEstimateNotANumber', 'Estimated years must be a number'),
+    isValid: () => !hasBadInput('yearsEstimated'),
+  });
+  usePatternRule({
+    path: 'monthsEstimated',
+    message: t('monthsEstimateNotANumber', 'Estimated months must be a number'),
+    isValid: () => !hasBadInput('monthsEstimated'),
+  });
 
   const onToggle = useCallback(
     (e: { name?: string | number }) => {
@@ -91,6 +102,10 @@ export const DobField: React.FC = () => {
   }, [yearsEstimated.value, monthsEstimated.value]);
 
   const updateBirthdate = useCallback(() => {
+    // Text such as `1e` reads as empty, so the age would be calculated from the wrong numbers and replace the text
+    if (hasBadInput('yearsEstimated') || hasBadInput('monthsEstimated')) {
+      return;
+    }
     const isUnchanged =
       estimatedAgeOnFocus.current?.years === yearsEstimated.value &&
       estimatedAgeOnFocus.current?.months === monthsEstimated.value;

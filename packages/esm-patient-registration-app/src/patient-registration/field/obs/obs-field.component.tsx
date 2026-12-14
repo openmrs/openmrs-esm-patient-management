@@ -8,7 +8,7 @@ import { OpenmrsDatePicker, useConfig } from '@openmrs/esm-framework';
 import { getMessage, useFieldHandlers, useFormHelpers } from '../../form-adapter';
 import { Input } from '../../input/basic-input/input/input.component';
 import { useConcept, useConceptAnswers } from '../field.resource';
-import { hasValue, requiredRule, usePatternRule } from '../../validation/pattern-rules';
+import { hasBadInput, hasValue, requiredRule, usePatternRule } from '../../validation/pattern-rules';
 import { useDateFieldRules } from '../../validation/date-field-rules';
 import type { FieldPath } from 'react-hook-form';
 import type { ConceptResponse, FormValues } from '../../patient-registration.types';
@@ -128,12 +128,11 @@ function NumericObsField({ concept, label, required }: NumericObsFieldProps) {
   const { t } = useTranslation();
   const fieldName = `obs.${concept.uuid}`;
   const labelText = label ?? concept.display;
-  // The browser gives an empty value for text it cannot read as a number, such as `1e`, and the form has `noValidate`.
-  // This rule comes before the required rule, so a required field with `1e` shows this error.
+  // Before the required rule, so a required field with `1e` shows this error
   usePatternRule({
     path: fieldName,
     message: t('obsInvalidNumber', '{{fieldName}} must be a number', { fieldName: labelText }),
-    isValid: () => !(document.getElementById(fieldName) as HTMLInputElement | null)?.validity.badInput,
+    isValid: () => !hasBadInput(fieldName),
   });
   usePatternRule(
     requiredRule(fieldName, !!required, t('fieldRequired', '{{fieldName}} is required', { fieldName: labelText })),

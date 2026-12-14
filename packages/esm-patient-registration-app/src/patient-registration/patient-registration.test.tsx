@@ -1247,6 +1247,47 @@ describe('Registering a new patient', () => {
     await waitFor(() => expect(mockSavePatientForm).toHaveBeenCalled());
   });
 
+  it.each([
+    { field: 'years', years: '1e', months: '', message: 'Estimated years must be a number' },
+    { field: 'months', years: '30', months: '1e', message: 'Estimated months must be a number' },
+  ])(
+    'blocks the save, shows an inline error and keeps the typed text for an invalid number in the estimated $field',
+    async ({ field, years, months, message }) => {
+      const user = userEvent.setup();
+      const mockSavePatientForm = vi.fn();
+
+      renderWithContext(<PatientRegistration savePatientForm={mockSavePatientForm} />, ResourcesContextProvider, {
+        ...mockResourcesContextValue,
+      });
+
+      const demographicsSection = await screen.findByLabelText('Demographics Section');
+      await user.type(within(demographicsSection).getByLabelText(/first/i), 'Paul');
+      await user.type(within(demographicsSection).getByLabelText(/family/i), 'Gaihre');
+      await user.click(within(demographicsSection).getByRole('radio', { name: /^male$/i }));
+      const dobToggle = within(demographicsSection).getAllByRole('tablist')[1];
+      await user.click(within(dobToggle).getByRole('tab', { name: 'No' }));
+      const inputs = {
+        years: within(demographicsSection).getByLabelText(/estimated age in years/i),
+        months: within(demographicsSection).getByLabelText(/estimated age in months/i),
+      };
+      // jsdom does not set `badInput`, so the test sets it as a browser does for `1e`
+      Object.defineProperty(inputs[field], 'validity', { get: () => ({ badInput: true }) });
+      await user.clear(inputs.years);
+      await user.type(inputs.years, years);
+      if (months) {
+        await user.type(inputs.months, months);
+      }
+      await user.tab();
+      await user.click(screen.getByRole('button', { name: /register patient/i }));
+
+      expect(await screen.findByText(message)).toBeInTheDocument();
+      expect(screen.queryByText('Estimated years required')).not.toBeInTheDocument();
+      expect(mockSavePatientForm).not.toHaveBeenCalled();
+      // Leaving the field does not replace the typed text with a calculated age
+      expect(inputs.years).toHaveValue(field === 'years' ? null : 30);
+    },
+  );
+
   it('shows an inline error on the empty related person and relationship type after a failed submit', async () => {
     const user = userEvent.setup();
     mockUseConfig.mockReturnValue({

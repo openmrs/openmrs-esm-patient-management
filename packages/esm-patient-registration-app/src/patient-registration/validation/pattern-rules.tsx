@@ -21,6 +21,13 @@ export type FormRule = PatternRule | ValueRule;
 /** Whitespace-only strings are empty. `0` is not. */
 export const hasValue = (value: unknown) => value != null && (typeof value !== 'string' || value.trim() !== '');
 
+/**
+ * Whether the number input with this id holds text the browser cannot read as a number, such as `1e`. The browser
+ * gives an empty value for that text, and the form has `noValidate`, so only the input itself can tell.
+ */
+export const hasBadInput = (id: string) =>
+  !!(document.getElementById(id) as HTMLInputElement | null)?.validity.badInput;
+
 /** The rule for a required field. Returns `null` for an optional field, so nothing is registered. */
 export function requiredRule(path: string, required: boolean, message: string): ValueRule | null {
   return required ? { path, message, isValid: hasValue } : null;
