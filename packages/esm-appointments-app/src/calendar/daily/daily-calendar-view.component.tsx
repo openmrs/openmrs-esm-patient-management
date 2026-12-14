@@ -6,9 +6,12 @@ import { useTranslation } from 'react-i18next';
 import { launchWorkspace2 } from '@openmrs/esm-framework';
 import { appointmentDetailsWorkspace } from '../../constants';
 import { formatAMPM } from '../../helpers/functions';
-import { type Appointment } from '../../types';
 import { useAppointmentsByDate } from '../../hooks/useAppointmentsByDate';
+import { useAppointmentsStore } from '../../store';
+import { type Appointment } from '../../types';
 import { CALENDAR_HOURS, formatHourLabel } from '../utils/calendar-colors';
+import { type DailyHourSlot, filterAppointmentsByServices, groupAppointmentsByHour } from './daily-calendar-utils';
+import DailyHourSummaryCard from './daily-hour-summary-card.component';
 import styles from './daily-calendar-view.scss';
 
 const HOUR_HEIGHT = 60;
@@ -19,9 +22,12 @@ const MINUTES_PER_DAY = 24 * 60;
 interface DailyCalendarViewProps {
   calendarSelectedDate: Dayjs;
   serviceColorMap?: Map<string, string>;
+  selectedServiceUuids?: Array<string>;
+  onServiceFilterChange?: (selectedUuids: Array<string>) => void;
+  onOpenInTable?: (hour: number, appointments: Array<Appointment>) => void;
 }
 
-interface PlacedAppointment {
+export interface PlacedAppointment {
   appointment: Appointment;
   startMin: number;
   endMin: number;
@@ -32,7 +38,8 @@ interface PlacedAppointment {
 
 type TimelineSegment =
   | { type: 'empty'; startHour: number; endHour: number }
-  | { type: 'occupied'; startHour: number; endHour: number; appointments: Array<PlacedAppointment> };
+  | { type: 'occupied'; startHour: number; endHour: number; appointments: Array<PlacedAppointment> }
+  | { type: 'summary'; slot: DailyHourSlot };
 
 function getProviderName(appointment: Appointment): string {
   return appointment.providers?.[0]?.name ?? '—';
@@ -60,7 +67,7 @@ function toMinuteOfDay(ms: number, dayStartMs: number, dayEndMs: number): number
   return d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60;
 }
 
-function layoutAppointments(
+export function layoutAppointments(
   appointments: Array<Appointment>,
   dayStartMs: number,
   dayEndMs: number,
@@ -134,13 +141,18 @@ function layoutAppointments(
   return normalized;
 }
 
-function buildSegments(placed: Array<PlacedAppointment>): Array<TimelineSegment> {
+function buildSegments(
+  placed: Array<PlacedAppointment>,
+  summarizedSlotByHour: Map<number, DailyHourSlot>,
+): Array<TimelineSegment> {
   const occupiedHours = new Set<number>();
   for (const item of placed) {
     const firstHour = Math.min(23, Math.floor(item.startMin / 60));
     const lastHour = Math.min(23, Math.floor(Math.max(item.startMin, item.endMin - 0.001) / 60));
     for (let h = firstHour; h <= lastHour; h++) {
-      occupiedHours.add(h);
+      if (!summarizedSlotByHour.has(h)) {
+        occupiedHours.add(h);
+      }
     }
   }
 
@@ -148,9 +160,20 @@ function buildSegments(placed: Array<PlacedAppointment>): Array<TimelineSegment>
   let i = 0;
   while (i < CALENDAR_HOURS.length) {
     const startHour = CALENDAR_HOURS[i];
+    const summarySlot = summarizedSlotByHour.get(startHour);
+    if (summarySlot) {
+      segments.push({ type: 'summary', slot: summarySlot });
+      i++;
+      continue;
+    }
+
     const isOccupied = occupiedHours.has(startHour);
     let endHour = startHour;
-    while (i + 1 < CALENDAR_HOURS.length && occupiedHours.has(CALENDAR_HOURS[i + 1]) === isOccupied) {
+    while (
+      i + 1 < CALENDAR_HOURS.length &&
+      !summarizedSlotByHour.has(CALENDAR_HOURS[i + 1]) &&
+      occupiedHours.has(CALENDAR_HOURS[i + 1]) === isOccupied
+    ) {
       i++;
       endHour = CALENDAR_HOURS[i];
     }
@@ -173,26 +196,78 @@ function buildSegments(placed: Array<PlacedAppointment>): Array<TimelineSegment>
   return segments;
 }
 
-const DailyCalendarView: React.FC<DailyCalendarViewProps> = ({ calendarSelectedDate, serviceColorMap }) => {
+const DailyCalendarView: React.FC<DailyCalendarViewProps> = ({
+  calendarSelectedDate,
+  serviceColorMap,
+  selectedServiceUuids: controlledSelectedServiceUuids,
+  onServiceFilterChange,
+  onOpenInTable,
+}) => {
   const { t } = useTranslation();
   const isoDate = calendarSelectedDate.format('YYYY-MM-DD');
   const dayStartMs = calendarSelectedDate.startOf('day').valueOf();
   const dayEndMs = calendarSelectedDate.add(1, 'day').startOf('day').valueOf();
   const { appointments, isLoading, error } = useAppointmentsByDate(isoDate);
+  const { calendarServiceUuids: storeServiceUuids, setCalendarServiceUuids } = useAppointmentsStore();
   const [expandedHours, setExpandedHours] = useState<Set<number>>(() => new Set());
+
+  const activeServiceUuids = useMemo(
+    () => controlledSelectedServiceUuids ?? storeServiceUuids ?? [],
+    [controlledSelectedServiceUuids, storeServiceUuids],
+  );
+  const updateServiceFilter = onServiceFilterChange ?? setCalendarServiceUuids;
+
+  const filteredAppointments = useMemo(
+    () => filterAppointmentsByServices(appointments, activeServiceUuids),
+    [appointments, activeServiceUuids],
+  );
 
   const handleSelectAppointment = useCallback((appointment: Appointment) => {
     launchWorkspace2(appointmentDetailsWorkspace, { appointment });
   }, []);
 
+  const handleSelectService = useCallback(
+    (serviceUuid: string) => {
+      const normalizedUuid = serviceUuid.trim();
+      if (!normalizedUuid) {
+        return;
+      }
+      const nextUuids =
+        activeServiceUuids.length === 1 && activeServiceUuids[0] === normalizedUuid ? [] : [normalizedUuid];
+      updateServiceFilter(nextUuids);
+    },
+    [activeServiceUuids, updateServiceFilter],
+  );
+
   useEffect(() => {
     setExpandedHours(new Set());
   }, [isoDate]);
 
+  const hourSlots = useMemo(
+    () => groupAppointmentsByHour(filteredAppointments, { dayStartMs, dayEndMs }),
+    [filteredAppointments, dayStartMs, dayEndMs],
+  );
+
   const segments = useMemo(() => {
-    const placed = layoutAppointments(appointments, dayStartMs, dayEndMs);
-    return buildSegments(placed);
-  }, [appointments, dayStartMs, dayEndMs]);
+    const summarizedSlotByHour = new Map<number, DailyHourSlot>();
+    const summarizedAppointments = new Set<Appointment>();
+    for (const slot of hourSlots) {
+      if (slot.shouldSummarize) {
+        summarizedSlotByHour.set(slot.hour, slot);
+        for (const appointment of slot.appointments) {
+          summarizedAppointments.add(appointment);
+        }
+      }
+    }
+
+    const timelineAppointments =
+      summarizedAppointments.size > 0
+        ? filteredAppointments.filter((appointment) => !summarizedAppointments.has(appointment))
+        : filteredAppointments;
+
+    const placed = layoutAppointments(timelineAppointments, dayStartMs, dayEndMs);
+    return buildSegments(placed, summarizedSlotByHour);
+  }, [filteredAppointments, dayStartMs, dayEndMs, hourSlots]);
 
   const toggleStretch = (startHour: number) => {
     setExpandedHours((prev) => {
@@ -224,6 +299,18 @@ const DailyCalendarView: React.FC<DailyCalendarViewProps> = ({ calendarSelectedD
           title={t('errorLoadingAppointments', 'Error loading appointments')}
           subtitle={error.message}
         />
+      </div>
+    );
+  }
+
+  if (activeServiceUuids.length > 0 && appointments.length > 0 && filteredAppointments.length === 0) {
+    return (
+      <div className={styles.container}>
+        <div className={styles.emptyFilterNotice}>
+          <p className={styles.emptyFilterText}>
+            {t('noAppointmentsForSelectedService', 'No appointments scheduled for the selected service')}
+          </p>
+        </div>
       </div>
     );
   }
@@ -272,12 +359,36 @@ const DailyCalendarView: React.FC<DailyCalendarViewProps> = ({ calendarSelectedD
           );
         }
 
+        if (segment.type === 'summary') {
+          const { slot } = segment;
+          return (
+            <div key={`summary-${slot.hour}`} className={styles.summaryHourRow}>
+              <div className={styles.hourLabel}>{formatHourLabel(slot.hour)}</div>
+              <div className={styles.summaryHourSlot}>
+                <DailyHourSummaryCard
+                  hour={slot.hour}
+                  appointments={slot.appointments}
+                  peakOverlapCount={slot.peakOverlapCount}
+                  isoDate={isoDate}
+                  serviceColorMap={serviceColorMap}
+                  selectedServiceUuids={activeServiceUuids}
+                  onSelectService={handleSelectService}
+                  onOpenInTable={onOpenInTable}
+                />
+              </div>
+            </div>
+          );
+        }
+
         const hours = CALENDAR_HOURS.slice(segment.startHour, segment.endHour + 1);
         const segmentStartMin = segment.startHour * 60;
+        const segmentEndMin = (segment.endHour + 1) * 60;
         const totalHeight = hours.length * HOUR_HEIGHT;
         const trackHeight = segment.appointments.reduce((max, item) => {
-          const top = ((item.startMin - segmentStartMin) * HOUR_HEIGHT) / 60;
-          const height = Math.max(MIN_CARD_HEIGHT, ((item.endMin - item.startMin) * HOUR_HEIGHT) / 60);
+          const clampedStart = Math.max(item.startMin, segmentStartMin);
+          const clampedEnd = Math.min(item.endMin, segmentEndMin);
+          const top = ((clampedStart - segmentStartMin) * HOUR_HEIGHT) / 60;
+          const height = Math.max(MIN_CARD_HEIGHT, ((clampedEnd - clampedStart) * HOUR_HEIGHT) / 60);
           return Math.max(max, top + height);
         }, totalHeight);
 
@@ -299,6 +410,7 @@ const DailyCalendarView: React.FC<DailyCalendarViewProps> = ({ calendarSelectedD
                   key={item.appointment.uuid}
                   item={item}
                   segmentStartMin={segmentStartMin}
+                  segmentEndMin={segmentEndMin}
                   serviceColorMap={serviceColorMap}
                   onSelectAppointment={handleSelectAppointment}
                 />
@@ -314,6 +426,7 @@ const DailyCalendarView: React.FC<DailyCalendarViewProps> = ({ calendarSelectedD
 interface AppointmentBoxProps {
   item: PlacedAppointment;
   segmentStartMin: number;
+  segmentEndMin: number;
   serviceColorMap?: Map<string, string>;
   onSelectAppointment: (appointment: Appointment) => void;
 }
@@ -321,14 +434,17 @@ interface AppointmentBoxProps {
 const AppointmentBox: React.FC<AppointmentBoxProps> = ({
   item,
   segmentStartMin,
+  segmentEndMin,
   serviceColorMap,
   onSelectAppointment,
 }) => {
   const { appointment, startMin, endMin, col, totalCols } = item;
   const color = serviceColorMap?.get(appointment.service?.uuid ?? '');
-  const visibleMins = endMin - startMin;
+  const clampedStartMin = Math.max(startMin, segmentStartMin);
+  const clampedEndMin = Math.min(endMin, segmentEndMin);
+  const visibleMins = clampedEndMin - clampedStartMin;
   const isShort = visibleMins <= SHORT_APPOINTMENT_MINS;
-  const top = ((startMin - segmentStartMin) * HOUR_HEIGHT) / 60;
+  const top = ((clampedStartMin - segmentStartMin) * HOUR_HEIGHT) / 60;
   const height = Math.max(MIN_CARD_HEIGHT, (visibleMins * HOUR_HEIGHT) / 60);
   const leftPct = (col / totalCols) * 100;
   const widthPct = (1 / totalCols) * 100;

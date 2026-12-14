@@ -9,15 +9,28 @@ import { useAppointmentServices } from '../hooks/useAppointmentService';
 import { useSelectedDate } from '../hooks/useSelectedDate';
 import { useAppointmentsStore } from '../store';
 import { launchCreateAppointmentForm } from '../helpers/functions';
+import CalendarServiceFilter from '../calendar/filters/calendar-service-filter.component';
 import styles from './appointments-header.scss';
 
 interface AppointmentHeaderProps {
   title: string;
   showServiceTypeFilter?: boolean;
   isCalendarView?: boolean;
+  selectedServiceUuids?: Array<string>;
+  onServiceFilterChange?: (selectedUuids: Array<string>) => void;
+  serviceColorMap?: Map<string, string>;
+  fallbackServices?: Array<{ uuid: string; name: string; color?: string }>;
 }
 
-const AppointmentsHeader: React.FC<AppointmentHeaderProps> = ({ title, showServiceTypeFilter, isCalendarView }) => {
+const AppointmentsHeader: React.FC<AppointmentHeaderProps> = ({
+  title,
+  showServiceTypeFilter,
+  isCalendarView,
+  selectedServiceUuids,
+  onServiceFilterChange,
+  serviceColorMap,
+  fallbackServices,
+}) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
@@ -45,9 +58,19 @@ const AppointmentsHeader: React.FC<AppointmentHeaderProps> = ({ title, showServi
       <PageHeaderContent illustration={<AppointmentsPictogram />} title={title} />
       <div className={styles.rightJustifiedItems}>
         {isCalendarView ? (
-          <Button kind="primary" renderIcon={Add} size="sm" onClick={() => launchCreateAppointmentForm(t)}>
-            {t('newAppointment', 'New appointment')}
-          </Button>
+          <div className={styles.calendarControls}>
+            {onServiceFilterChange && (
+              <CalendarServiceFilter
+                selectedServiceUuids={selectedServiceUuids ?? []}
+                onChange={onServiceFilterChange}
+                serviceColorMap={serviceColorMap}
+                fallbackServices={fallbackServices}
+              />
+            )}
+            <Button kind="primary" renderIcon={Add} size="sm" onClick={() => launchCreateAppointmentForm(t)}>
+              {t('newAppointment', 'New appointment')}
+            </Button>
+          </div>
         ) : (
           <>
             <OpenmrsDatePicker
