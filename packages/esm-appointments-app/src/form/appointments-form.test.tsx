@@ -8,11 +8,12 @@ import React from 'react';
 import dayjs from 'dayjs';
 import { vi, describe, it, expect, test, beforeEach } from 'vitest';
 import userEvent from '@testing-library/user-event';
-import { fireEvent, screen } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import {
   type FetchResponse,
   getDefaultsFromConfigSchema,
   openmrsFetch,
+  OpenmrsDateRangePicker,
   showSnackbar,
   useConfig,
   useLocations,
@@ -21,7 +22,7 @@ import {
 import { configSchema, type ConfigObject } from '../config-schema';
 import { mockUseAppointmentServiceData, mockSession, mockLocations, mockProviders } from '__mocks__';
 import { mockPatient, renderWithSwr, waitForLoadingToFinish } from 'tools';
-import { saveAppointment, checkAppointmentConflict } from './appointments-form.resource';
+import { saveAppointment, saveRecurringAppointments, checkAppointmentConflict } from './appointments-form.resource';
 import { useProviders } from '../hooks/useProviders';
 import type { AppointmentKind, AppointmentStatus } from '../types';
 import AppointmentForm from './appointments-form.workspace';
@@ -71,6 +72,7 @@ const defaultProps = {
 
 const mockOpenmrsFetch = vi.mocked(openmrsFetch);
 const mockSaveAppointment = vi.mocked(saveAppointment);
+const mockSaveRecurringAppointments = vi.mocked(saveRecurringAppointments);
 const mockCheckAppointmentConflict = vi.mocked(checkAppointmentConflict);
 const mockShowSnackbar = vi.mocked(showSnackbar);
 const mockUseConfig = vi.mocked(useConfig<ConfigObject>);
@@ -81,6 +83,7 @@ const mockUseSession = vi.mocked(useSession);
 vi.mock('./appointments-form.resource', async () => ({
   ...((await vi.importActual('./appointments-form.resource')) as object),
   saveAppointment: vi.fn(),
+  saveRecurringAppointments: vi.fn(),
   checkAppointmentConflict: vi.fn(),
 }));
 
@@ -694,6 +697,66 @@ describe('AppointmentForm', () => {
 
       // Should prevent submission if recurring appointment is enabled without end date
       expect(mockSaveAppointment).not.toHaveBeenCalled();
+    });
+
+    it('leaves the repeat interval empty, not 0, when it is cleared', async () => {
+      const user = userEvent.setup();
+
+      mockOpenmrsFetch.mockResolvedValue({ data: mockUseAppointmentServiceData } as unknown as FetchResponse);
+      mockCheckAppointmentConflict.mockResolvedValue({ status: 204, data: {} } as FetchResponse);
+      mockSaveRecurringAppointments.mockResolvedValue({ status: 200, statusText: 'Ok' } as FetchResponse);
+
+      // The framework mock only defaults an undefined value to [], but the form passes null until an end date is set
+      const mockDateRangePicker = vi.mocked(OpenmrsDateRangePicker);
+      const dateRangePicker = mockDateRangePicker.getMockImplementation();
+      mockDateRangePicker.mockImplementation((props) => dateRangePicker({ ...props, value: props.value ?? [] }));
+
+      renderWithSwr(<AppointmentForm {...defaultProps} />);
+
+      await waitForLoadingToFinish();
+
+      await user.selectOptions(screen.getByRole('combobox', { name: /select a location/i }), ['Inpatient Ward']);
+      await user.selectOptions(screen.getByRole('combobox', { name: /select a service/i }), ['Outpatient']);
+
+      // Wait for service selection to update duration field
+      await new Promise((resolve) => setTimeout(resolve, 500));
+
+      await user.selectOptions(screen.getByRole('combobox', { name: /select the type of appointment/i }), [
+        'Scheduled',
+      ]);
+      await user.selectOptions(screen.getByRole('combobox', { name: /select a provider/i }), ['doctor - James Cook']);
+      fireEvent.change(screen.getByRole('textbox', { name: /time/i }), { target: { value: '09:30' } });
+      await user.selectOptions(screen.getByRole('combobox', { name: /time/i }), 'AM');
+      fireEvent.change(screen.getByRole('textbox', { name: /date appointment issued/i }), {
+        target: { value: '2024-01-04' },
+      });
+      await user.click(screen.getByRole('switch', { name: /is this a recurring appointment/i }));
+      fireEvent.change(screen.getByLabelText(/set date range/i), { target: { value: '04/01/2024–11/01/2024' } });
+
+      const repeatEvery = screen.getByRole('spinbutton', { name: /repeat every/i });
+      expect(repeatEvery).toHaveValue(1);
+
+      await user.clear(repeatEvery);
+      expect(repeatEvery).toHaveValue(null);
+
+      const saveButton = screen.getByRole('button', { name: /save and close/i });
+      await user.click(saveButton);
+
+      expect(screen.getByText('recurringPatternPeriodErrorMessage')).toBeInTheDocument();
+      expect(mockSaveRecurringAppointments).not.toHaveBeenCalled();
+
+      await user.type(repeatEvery, '3');
+      expect(repeatEvery).toHaveValue(3);
+
+      await user.click(saveButton);
+
+      await waitFor(() => expect(mockSaveRecurringAppointments).toHaveBeenCalledTimes(1));
+      expect(mockSaveRecurringAppointments).toHaveBeenCalledWith(
+        expect.objectContaining({ recurringPattern: expect.objectContaining({ period: 3 }) }),
+        expect.any(AbortController),
+      );
+
+      mockDateRangePicker.mockImplementation(dateRangePicker);
     });
   });
 

@@ -160,7 +160,6 @@ const ClinicOverview: React.FC = () => {
             <DataTableSkeleton
               className={styles.tableSkeleton}
               role="progressbar"
-              compact={isDesktop(layout)}
               columnCount={7}
               rowCount={4}
               showHeader={false}
