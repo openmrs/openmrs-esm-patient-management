@@ -26,9 +26,9 @@ export function getFormValuesFromFhirPatient(patient: fhir.Patient) {
 
   result.patientUuid = patient.id;
   result.givenName = patientName?.given[0];
-  result.middleName = patientName?.given[1];
+  result.middleName = patientName?.given[1] ?? '';
   result.familyName = patientName?.family;
-  result.addNameInLocalLanguage = !!additionalPatientName ? true : undefined;
+  result.addNameInLocalLanguage = !!additionalPatientName;
   result.additionalGivenName = additionalPatientName?.given[0];
   result.additionalMiddleName = additionalPatientName?.given[1];
   result.additionalFamilyName = additionalPatientName?.family;
