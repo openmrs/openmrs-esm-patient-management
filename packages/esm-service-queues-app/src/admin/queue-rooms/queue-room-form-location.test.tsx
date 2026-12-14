@@ -2,15 +2,14 @@
  * @vitest-environment jsdom
  */
 import React from 'react';
-import { vi, describe, it, expect, beforeEach, type Mock } from 'vitest';
+import { vi, describe, it, expect, beforeEach } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { render, screen } from '@testing-library/react';
 import { useLayoutType } from '@openmrs/esm-framework';
-import { useSWRConfig } from 'swr';
 import QueueRoomForm from './queue-room-form.workspace';
 import { saveQueueRoom } from './queue-room.resource';
 
-vi.mock('swr', () => ({ useSWRConfig: vi.fn() }));
+vi.mock('swr', () => ({ useSWRConfig: vi.fn(() => ({ mutate: vi.fn() })) }));
 
 vi.mock('../../create-queue-entry/hooks/useQueueLocations', () => ({
   useQueueLocations: vi.fn(() => ({
@@ -38,8 +37,6 @@ vi.mock('./queue-room.resource', () => ({
 describe('QueueRoomForm location change', () => {
   beforeEach(() => {
     vi.mocked(useLayoutType).mockReturnValue('tablet');
-    (useSWRConfig as Mock).mockReturnValue({ mutate: vi.fn() });
-    vi.mocked(saveQueueRoom).mockClear();
   });
 
   it('does not save a queue that belongs to the previously selected location', async () => {
