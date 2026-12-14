@@ -31,7 +31,7 @@ export function TextPersonAttributeField({
       ? { path: fieldName, pattern: validationRegex, message: invalidInputMessage, onInvalidPattern: 'throw' }
       : null;
   usePatternRule(regexRule);
-  const labelText = label ?? personAttributeType?.display;
+  const labelText = label || personAttributeType?.display;
   usePatternRule(
     requiredRule(fieldName, !!required, t('fieldRequired', '{{fieldName}} is required', { fieldName: labelText })),
   );

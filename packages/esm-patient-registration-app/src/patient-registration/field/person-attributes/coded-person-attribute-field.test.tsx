@@ -115,6 +115,29 @@ describe('CodedPersonAttributeField', () => {
       expect((screen.getByRole('combobox', { name: /Referred by/i }) as HTMLSelectElement).value).toBe('2');
     });
 
+    // For example, a saved answer after an implementation changes `customConceptAnswers`
+    it('clears a saved answer that is not in the answers', async () => {
+      const { getValues } = renderCodedPersonAttributeFieldInForm(
+        {},
+        { attributes: { [personAttributeType.uuid]: 'removed-answer' } },
+      );
+
+      await waitFor(() => expect(getValues().attributes[personAttributeType.uuid]).toBe(''));
+      expect(screen.getByRole('combobox', { name: /Referred by/i })).toHaveValue('');
+    });
+
+    it('keeps a saved answer while the answers fail to load', async () => {
+      vi.mocked(reportError).mockImplementation(() => {});
+      mockUseConceptAnswers.mockReturnValue({ data: undefined, isLoading: false, error: new Error('Not found') });
+      const { getValues } = renderCodedPersonAttributeFieldInForm(
+        {},
+        { attributes: { [personAttributeType.uuid]: '2' } },
+      );
+
+      await waitFor(() => expect(reportError).toHaveBeenCalled());
+      expect(getValues().attributes[personAttributeType.uuid]).toBe('2');
+    });
+
     it('stores an empty string when "Select an option" is chosen', async () => {
       const user = userEvent.setup();
       const { getValues } = renderCodedPersonAttributeFieldInForm(

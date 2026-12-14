@@ -36,7 +36,7 @@ export function DatePersonAttributeField({
   const { setFieldTouched } = useFormHelpers();
   const futureDatesAllowed = allowFutureDates ?? true;
   const pastDatesAllowed = allowPastDates ?? true;
-  const labelText = label ?? personAttributeType?.display;
+  const labelText = label || personAttributeType?.display;
   useDateFieldRules(
     fieldName,
     { required, allowPastDates, allowFutureDates },

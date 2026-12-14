@@ -229,6 +229,25 @@ describe('ObsField', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
+  // The config schema defaults `label` to an empty string
+  it.each([
+    { fieldDefinition: textFieldDef, conceptName: 'Chief Complaint' },
+    { fieldDefinition: numberFieldDef, conceptName: 'Weight (kg)' },
+    { fieldDefinition: dateFieldDef, conceptName: 'Vaccination Date' },
+    { fieldDefinition: codedFieldDef, conceptName: 'Nationality' },
+  ])('uses the concept name $conceptName when the label is empty', async ({ fieldDefinition, conceptName }) => {
+    const registry = createPatternRuleRegistry();
+    renderWithRegistrationForm(
+      <PatternRulesProvider registry={registry}>
+        <ObsField fieldDefinition={{ ...fieldDefinition, label: '', validation: { required: true, matches: null } }} />
+      </PatternRulesProvider>,
+      { initialValues: { obs: {} } },
+    );
+
+    expect(await screen.findByLabelText(conceptName, { exact: false })).toBeInTheDocument();
+    expect(registry.getRules().map((rule) => rule.message)).toContain(`${conceptName} is required`);
+  });
+
   describe('Text obs field', () => {
     it('registers the regex rule for a text obs field', async () => {
       const registry = createPatternRuleRegistry();
@@ -535,6 +554,16 @@ describe('ObsField', () => {
       renderObsFieldInForm(codedFieldDef, { obs: { 'nationality-uuid': 'mex' } as FormValues['obs'] });
 
       expect(screen.getByRole('combobox', { name: 'Nationality' })).toHaveValue('mex');
+    });
+
+    // For example, a saved answer after an implementation changes `customConceptAnswers`
+    it('clears a saved answer that is not in the answers', async () => {
+      const { getValues } = renderObsFieldInForm(codedFieldDef, {
+        obs: { 'nationality-uuid': 'removed-answer' } as FormValues['obs'],
+      });
+
+      await waitFor(() => expect(getValues().obs['nationality-uuid']).toBe(''));
+      expect(screen.getByRole('combobox', { name: 'Nationality' })).toHaveValue('');
     });
 
     it('uses answerConceptSetUuid for answers when provided', () => {

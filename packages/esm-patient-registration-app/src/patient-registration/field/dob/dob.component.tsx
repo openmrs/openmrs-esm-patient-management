@@ -101,17 +101,23 @@ export const DobField: React.FC = () => {
     estimatedAgeOnFocus.current = { years: yearsEstimated.value, months: monthsEstimated.value };
   }, [yearsEstimated.value, monthsEstimated.value]);
 
+  // Whether a calculation was skipped for text such as `1e`. That text and an empty input both read as empty, so the
+  // next blur can look unchanged although the age changed.
+  const skippedCalculation = useRef(false);
+
   const updateBirthdate = useCallback(() => {
     // Text such as `1e` reads as empty, so the age would be calculated from the wrong numbers and replace the text
     if (hasBadInput('yearsEstimated') || hasBadInput('monthsEstimated')) {
+      skippedCalculation.current = true;
       return;
     }
     const isUnchanged =
       estimatedAgeOnFocus.current?.years === yearsEstimated.value &&
       estimatedAgeOnFocus.current?.months === monthsEstimated.value;
-    if (isUnchanged && birthdateValue) {
+    if (isUnchanged && birthdateValue && !skippedCalculation.current) {
       return;
     }
+    skippedCalculation.current = false;
 
     const months = +monthsEstimated.value % 12;
     const years = +yearsEstimated.value + Math.floor(monthsEstimated.value / 12);

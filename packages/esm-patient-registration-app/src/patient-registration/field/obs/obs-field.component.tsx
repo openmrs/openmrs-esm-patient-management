@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import classNames from 'classnames';
 import { get } from 'lodash-es';
 import { useController, useFormState, useWatch } from 'react-hook-form';
@@ -106,7 +106,7 @@ function TextObsField({ concept, validationRegex, label, required }: TextObsFiel
       ? { path: fieldName, pattern: validationRegex, message: invalidInputMessage, onInvalidPattern: 'throw' }
       : null;
   usePatternRule(regexRule);
-  const labelText = label ?? concept.display;
+  const labelText = label || concept.display;
   usePatternRule(
     requiredRule(fieldName, !!required, t('fieldRequired', '{{fieldName}} is required', { fieldName: labelText })),
   );
@@ -127,7 +127,7 @@ interface NumericObsFieldProps {
 function NumericObsField({ concept, label, required }: NumericObsFieldProps) {
   const { t } = useTranslation();
   const fieldName = `obs.${concept.uuid}`;
-  const labelText = label ?? concept.display;
+  const labelText = label || concept.display;
   // Before the required rule, so a required field with `1e` shows this error
   usePatternRule({
     path: fieldName,
@@ -175,7 +175,7 @@ function DateObsField({ concept, label, required, allowPastDates, allowFutureDat
   const { setFieldValue } = useFormHelpers();
   const futureDatesAllowed = allowFutureDates ?? true;
   const pastDatesAllowed = allowPastDates ?? true;
-  const labelText = label ?? concept.display;
+  const labelText = label || concept.display;
   useDateFieldRules(
     fieldName,
     { required, allowPastDates, allowFutureDates },
@@ -233,7 +233,7 @@ function CodedObsField({ concept, answerConceptSetUuid, label, required, customC
   const { data: conceptAnswers, isLoading: isLoadingConceptAnswers } = useConceptAnswers(
     customConceptAnswers.length ? '' : (answerConceptSetUuid ?? concept.uuid),
   );
-  const labelText = label ?? concept?.display;
+  const labelText = label || concept?.display;
   // Registered only while the select is shown, so the save is never blocked by a field the user cannot see
   usePatternRule(
     requiredRule(
@@ -252,6 +252,13 @@ function CodedObsField({ concept, answerConceptSetUuid, label, required, customC
           : conceptAnswers.map((answer) => ({ ...answer, label: answer.display })),
     [customConceptAnswers, conceptAnswers, isLoadingConceptAnswers],
   );
+  // A saved answer can be missing from the answers, for example after `customConceptAnswers` changes. The select then
+  // shows "Select an option", so the value is cleared to match and is not saved.
+  useEffect(() => {
+    if (answers.length && hasValue(value) && !answers.some((answer) => answer.uuid === value)) {
+      onChange('');
+    }
+  }, [answers, value, onChange]);
 
   return (
     <div className={classNames(styles.customField, styles.halfWidthInDesktopView)}>

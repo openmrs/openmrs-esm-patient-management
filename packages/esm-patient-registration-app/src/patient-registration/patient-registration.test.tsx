@@ -530,6 +530,44 @@ describe('Registering a new patient', () => {
     expect(savedPerson.birthdate).toBe(`${today.getFullYear() - 30}-${today.getMonth() + 1}-${today.getDate()}`);
   });
 
+  it('saves the birthdate from the estimated years that changed while the months held an invalid number', async () => {
+    const user = userEvent.setup();
+
+    renderWithContext(
+      <PatientRegistration savePatientForm={FormManager.savePatientFormOnline} />,
+      ResourcesContextProvider,
+      mockResourcesContextValue,
+    );
+
+    await fillRequiredFields();
+    const demographicsSection = screen.getByLabelText('Demographics Section');
+    const dobToggle = within(demographicsSection).getAllByRole('tablist')[1];
+    await user.click(within(dobToggle).getByRole('tab', { name: 'No' }));
+    const years = within(demographicsSection).getByLabelText(/estimated age in years/i);
+    const months = within(demographicsSection).getByLabelText(/estimated age in months/i);
+    // jsdom does not set `badInput`, so the test sets it as a browser does for `1e`
+    let monthsBadInput = false;
+    Object.defineProperty(months, 'validity', { get: () => ({ badInput: monthsBadInput }) });
+
+    await user.clear(years);
+    await user.type(years, '25');
+    await user.click(months);
+    monthsBadInput = true;
+    await user.type(months, '1e');
+    await user.clear(years);
+    await user.type(years, '30');
+    await user.clear(months);
+    monthsBadInput = false;
+    await user.tab();
+    await user.click(screen.getByRole('button', { name: /register patient/i }));
+
+    await waitFor(() => expect(mockSavePatient).toHaveBeenCalled());
+    // The config estimates the birthdate on today's day and month, 30 years ago.
+    const today = new Date();
+    const savedPerson = mockSavePatient.mock.lastCall[0].person;
+    expect(savedPerson.birthdate).toBe(`${today.getFullYear() - 30}-${today.getMonth() + 1}-${today.getDate()}`);
+  });
+
   it('should not save the patient if validation fails', async () => {
     const user = userEvent.setup();
     const mockSavePatientForm = vi.fn();
@@ -2240,6 +2278,55 @@ describe('Updating an existing patient record', () => {
     await waitFor(() => expect(mockSavePatientForm).toHaveBeenCalled());
     const savedAttributes = mockSavePatientForm.mock.calls[0][1].attributes;
     expect(Object.keys(savedAttributes)).toEqual(['missing-concept-attribute-type-uuid']);
+  });
+
+  describe('a saved coded obs answer that is no longer in the answers', () => {
+    const renderWithSavedAnswer = (required: boolean, mockSavePatientForm: ReturnType<typeof vi.fn>) => {
+      const config = JSON.parse(JSON.stringify(configWithObs));
+      config.fieldDefinitions = config.fieldDefinitions.filter(({ id }) => id === 'nationality');
+      config.fieldDefinitions[0].validation.required = required;
+      config.sectionDefinitions = config.sectionDefinitions.map((section) =>
+        section.id === 'custom' ? { ...section, fields: ['nationality'] } : section,
+      );
+      mockUseConfig.mockReturnValue({ ...getDefaultsFromConfigSchema(esmPatientRegistrationSchema), ...config });
+      const [patientValues] = mockUseInitialFormValues(mockPatient, mockPatient.id);
+      mockUseInitialFormValues.mockReturnValue([
+        { ...patientValues, obs: { 'nationality-uuid': 'removed-answer' } } as FormValues,
+        vi.fn(),
+      ]);
+
+      renderWithContext(
+        <PatientRegistration savePatientForm={mockSavePatientForm} />,
+        ResourcesContextProvider,
+        mockResourcesContextValue,
+      );
+    };
+
+    it('blocks the save and shows an inline error when the field is required', async () => {
+      const user = userEvent.setup();
+      const mockSavePatientForm = vi.fn();
+      renderWithSavedAnswer(true, mockSavePatientForm);
+
+      const select = await screen.findByRole('combobox', { name: 'Nationality' });
+      expect(select).toHaveValue('');
+      await user.click(screen.getByRole('button', { name: /update patient/i }));
+
+      expect(await screen.findByText('Nationality is required')).toBeInTheDocument();
+      expect(mockSavePatientForm).not.toHaveBeenCalled();
+    });
+
+    it('saves the field as empty when the field is optional', async () => {
+      const user = userEvent.setup();
+      const mockSavePatientForm = vi.fn();
+      renderWithSavedAnswer(false, mockSavePatientForm);
+
+      const select = await screen.findByRole('combobox', { name: 'Nationality' });
+      expect(select).toHaveValue('');
+      await user.click(screen.getByRole('button', { name: /update patient/i }));
+
+      await waitFor(() => expect(mockSavePatientForm).toHaveBeenCalled());
+      expect(mockSavePatientForm.mock.calls[0][1].obs).toEqual({ 'nationality-uuid': '' });
+    });
   });
 
   it('opens the unsaved-changes prompt after a saved identifier is deleted', async () => {
