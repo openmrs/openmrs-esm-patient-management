@@ -3,7 +3,6 @@
   "addBed": "Add bed",
   "addBedTag": "Create bed tag",
   "addBedType": "Add bed type",
-  "bedAllocation": "Bed allocation",
   "bedColumn": "Bed column",
   "bedCreated": "Bed created successfully",
   "bedCreateError": "Error creating bed",

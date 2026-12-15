@@ -80,7 +80,7 @@ export const useLocationName = (locationUuid: string) => {
   return results;
 };
 
-export function useBedsGroupedByLocation(locationUuid?: string, locationName?: string) {
+export function useBedsGroupedByLocation(locationUuid: string, locationName: string) {
   const { admissionLocations, isLoadingAdmissionLocations } = useLocationsWithAdmissionTag();
 
   const [error, setError] = useState<Error | null>(null);
@@ -97,24 +97,19 @@ export function useBedsGroupedByLocation(locationUuid?: string, locationName?: s
     let isSubscribed = true;
     if (!isLoadingAdmissionLocations && admissionLocations && isValidating) {
       const fetchData = async () => {
-        let locations = admissionLocations;
-        if (locationUuid) {
-          const taggedLocation = admissionLocations.find((location) => location.uuid === locationUuid);
-          let scopedLocation = taggedLocation;
-          if (!scopedLocation?.childLocations?.length) {
-            try {
-              const locationResponse = await openmrsFetch<BedLocation>(
-                `${restBaseUrl}/location/${locationUuid}?v=full`,
-              );
-              scopedLocation = locationResponse?.data ?? taggedLocation;
-            } catch {
-              scopedLocation = taggedLocation;
-            }
+        const taggedLocation = admissionLocations.find((location) => location.uuid === locationUuid);
+        let scopedLocation = taggedLocation;
+        if (!scopedLocation?.childLocations?.length) {
+          try {
+            const locationResponse = await openmrsFetch<BedLocation>(`${restBaseUrl}/location/${locationUuid}?v=full`);
+            scopedLocation = locationResponse?.data ?? taggedLocation;
+          } catch {
+            scopedLocation = taggedLocation;
           }
-          scopedLocation =
-            scopedLocation ?? ({ uuid: locationUuid, display: locationName ?? locationUuid } as BedLocation);
-          locations = [scopedLocation, ...(scopedLocation.childLocations ?? [])];
         }
+        scopedLocation =
+          scopedLocation ?? ({ uuid: locationUuid, display: locationName ?? locationUuid } as BedLocation);
+        const locations = [scopedLocation, ...(scopedLocation.childLocations ?? [])];
         const uniqueLocations = Array.from(new Map(locations.map((location) => [location.uuid, location])).values());
 
         const promises = uniqueLocations.map(async (location) => {

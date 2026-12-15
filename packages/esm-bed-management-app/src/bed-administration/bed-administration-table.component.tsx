@@ -22,12 +22,11 @@ import { ErrorState, launchWorkspace2, showModal, useLayoutType, usePagination }
 import { type Bed, type BedFormWorkspaceConfig, type WorkspaceMode } from '../types';
 import { useBedsGroupedByLocation } from '../summary/summary.resource';
 import CardHeader from '../card-header/card-header.component';
-import Header from '../header/header.component';
 import styles from './bed-administration-table.scss';
 
 interface BedAdministrationTableProps {
-  locationUuid?: string;
-  locationName?: string;
+  locationUuid: string;
+  locationName: string;
   onBedsChanged?: () => void;
 }
 
@@ -37,7 +36,7 @@ const BedAdministrationTable: React.FC<BedAdministrationTableProps> = ({
   onBedsChanged,
 }) => {
   const { t } = useTranslation();
-  const headerTitle = locationUuid ? t('beds', 'Beds') : t('bedAllocation', 'Bed allocation');
+  const headerTitle = t('beds', 'Beds');
   const layout = useLayoutType();
   const isTablet = layout === 'tablet';
   const responsiveSize = isTablet ? 'lg' : 'sm';
@@ -79,11 +78,8 @@ const BedAdministrationTable: React.FC<BedAdministrationTableProps> = ({
     (mode: WorkspaceMode, bed?: Bed) => {
       const config: BedFormWorkspaceConfig = {
         mutateBeds: mutateBedsForWorkspace,
+        defaultLocation: { uuid: locationUuid, display: locationName },
       };
-
-      if (locationUuid) {
-        config.defaultLocation = { uuid: locationUuid, display: locationName };
-      }
 
       if (mode === 'edit' && bed) {
         config.bed = bed;
@@ -174,131 +170,120 @@ const BedAdministrationTable: React.FC<BedAdministrationTableProps> = ({
     }));
   }, [handleLaunchBedWorkspace, handleDeleteBed, responsiveSize, paginatedData, t]);
 
-  const showHeader = !locationUuid;
-
   if (isLoadingBedsGroupedByLocation && !bedsGroupedByLocation.length) {
     return (
-      <>
-        {showHeader && <Header title={headerTitle} />}
-        <div className={styles.widgetCard}>
-          <DataTableSkeleton role="progressbar" zebra />
-        </div>
-      </>
+      <div className={styles.widgetCard}>
+        <DataTableSkeleton role="progressbar" zebra />
+      </div>
     );
   }
 
   if (errorFetchingBedsGroupedByLocation) {
     return (
-      <>
-        {showHeader && <Header title={headerTitle} />}
-        <div className={styles.widgetCard}>
-          <ErrorState error={errorFetchingBedsGroupedByLocation} headerTitle={headerTitle} />
-        </div>
-      </>
+      <div className={styles.widgetCard}>
+        <ErrorState error={errorFetchingBedsGroupedByLocation} headerTitle={headerTitle} />
+      </div>
     );
   }
 
   return (
-    <>
-      {showHeader && <Header title={headerTitle} />}
-      <div className={styles.widgetCard}>
-        <CardHeader title={headerTitle}>
-          <span className={styles.backgroundDataFetchingIndicator}>
-            <span>{isValidatingBedsGroupedByLocation ? <InlineLoading /> : null}</span>
-          </span>
-          <div className={styles.headerActions}>
-            <div className={styles.filterContainer}>
-              <Dropdown
-                autoAlign
-                id="occupancyStatus"
-                initialSelectedItem={'All'}
-                items={['All', 'Available', 'Occupied']}
-                label=""
-                onChange={handleBedStatusChange}
-                titleText={t('filterByOccupancyStatus', 'Filter by occupancy status') + ':'}
-                type="inline"
-              />
-            </div>
-            <Button
-              kind="ghost"
-              renderIcon={(props) => <Add size={16} {...props} />}
-              onClick={() => handleLaunchBedWorkspace('add')}>
-              {t('addBed', 'Add bed')}
-            </Button>
+    <div className={styles.widgetCard}>
+      <CardHeader title={headerTitle}>
+        <span className={styles.backgroundDataFetchingIndicator}>
+          <span>{isValidatingBedsGroupedByLocation ? <InlineLoading /> : null}</span>
+        </span>
+        <div className={styles.headerActions}>
+          <div className={styles.filterContainer}>
+            <Dropdown
+              autoAlign
+              id="occupancyStatus"
+              initialSelectedItem={'All'}
+              items={['All', 'Available', 'Occupied']}
+              label=""
+              onChange={handleBedStatusChange}
+              titleText={t('filterByOccupancyStatus', 'Filter by occupancy status') + ':'}
+              type="inline"
+            />
           </div>
-        </CardHeader>
-        <DataTable rows={tableRows} headers={tableHeaders} isSortable size={isTablet ? 'lg' : 'sm'} useZebraStyles>
-          {({ rows, headers, getTableProps }) => (
-            <TableContainer>
-              <Table {...getTableProps()}>
-                <TableHead>
-                  <TableRow>
-                    {headers.map((header) => (
-                      <TableHeader key={header.key}>
-                        {typeof header.header === 'object' && header.header !== null && 'content' in header.header
-                          ? (header.header.content as React.ReactNode)
-                          : (header.header as React.ReactNode)}
-                      </TableHeader>
+          <Button
+            kind="ghost"
+            renderIcon={(props) => <Add size={16} {...props} />}
+            onClick={() => handleLaunchBedWorkspace('add')}>
+            {t('addBed', 'Add bed')}
+          </Button>
+        </div>
+      </CardHeader>
+      <DataTable rows={tableRows} headers={tableHeaders} isSortable size={isTablet ? 'lg' : 'sm'} useZebraStyles>
+        {({ rows, headers, getTableProps }) => (
+          <TableContainer>
+            <Table {...getTableProps()}>
+              <TableHead>
+                <TableRow>
+                  {headers.map((header) => (
+                    <TableHeader key={header.key}>
+                      {typeof header.header === 'object' && header.header !== null && 'content' in header.header
+                        ? (header.header.content as React.ReactNode)
+                        : (header.header as React.ReactNode)}
+                    </TableHeader>
+                  ))}
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {rows.map((row) => (
+                  <TableRow key={row.id}>
+                    {row.cells.map((cell) => (
+                      <TableCell key={cell.id}>
+                        {typeof cell.value === 'object' && cell.value !== null && 'content' in cell.value
+                          ? (cell.value.content as React.ReactNode)
+                          : (cell.value as React.ReactNode)}
+                      </TableCell>
                     ))}
                   </TableRow>
-                </TableHead>
-                <TableBody>
-                  {rows.map((row) => (
-                    <TableRow key={row.id}>
-                      {row.cells.map((cell) => (
-                        <TableCell key={cell.id}>
-                          {typeof cell.value === 'object' && cell.value !== null && 'content' in cell.value
-                            ? (cell.value.content as React.ReactNode)
-                            : (cell.value as React.ReactNode)}
-                        </TableCell>
-                      ))}
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-              {rows.length === 0 ? (
-                <div className={styles.tileContainer}>
-                  <Tile className={styles.tile}>
-                    <div className={styles.tileContent}>
-                      <p className={styles.content}>{t('No data', 'No data to display')}</p>
-                      <p className={styles.helper}>{t('checkFilters', 'Check the filters above')}</p>
-                    </div>
-                    <p className={styles.separator}>{t('or', 'or')}</p>
-                    <Button
-                      kind="ghost"
-                      size="sm"
-                      renderIcon={(props) => <Add size={16} {...props} />}
-                      onClick={() => handleLaunchBedWorkspace('add')}>
-                      {t('addBed', 'Add bed')}
-                    </Button>
-                  </Tile>
-                </div>
-              ) : null}
-              <div className={styles.paginationContainer}>
-                <Pagination
-                  backwardText="Previous page"
-                  forwardText="Next page"
-                  page={currentPage}
-                  pageNumberText="Page Number"
-                  pageSize={pageSize}
-                  pageSizes={[10, 20, 30, 40, 50]}
-                  totalItems={filteredData.length}
-                  onChange={({ pageSize: newPageSize, page }) => {
-                    if (newPageSize !== pageSize) {
-                      setPageSize(newPageSize);
-                      goTo(1);
-                    }
-                    if (page !== currentPage) {
-                      goTo(page);
-                    }
-                  }}
-                />
+                ))}
+              </TableBody>
+            </Table>
+            {rows.length === 0 ? (
+              <div className={styles.tileContainer}>
+                <Tile className={styles.tile}>
+                  <div className={styles.tileContent}>
+                    <p className={styles.content}>{t('No data', 'No data to display')}</p>
+                    <p className={styles.helper}>{t('checkFilters', 'Check the filters above')}</p>
+                  </div>
+                  <p className={styles.separator}>{t('or', 'or')}</p>
+                  <Button
+                    kind="ghost"
+                    size="sm"
+                    renderIcon={(props) => <Add size={16} {...props} />}
+                    onClick={() => handleLaunchBedWorkspace('add')}>
+                    {t('addBed', 'Add bed')}
+                  </Button>
+                </Tile>
               </div>
-            </TableContainer>
-          )}
-        </DataTable>
-      </div>
-    </>
+            ) : null}
+            <div className={styles.paginationContainer}>
+              <Pagination
+                backwardText="Previous page"
+                forwardText="Next page"
+                page={currentPage}
+                pageNumberText="Page Number"
+                pageSize={pageSize}
+                pageSizes={[10, 20, 30, 40, 50]}
+                totalItems={filteredData.length}
+                onChange={({ pageSize: newPageSize, page }) => {
+                  if (newPageSize !== pageSize) {
+                    setPageSize(newPageSize);
+                    goTo(1);
+                  }
+                  if (page !== currentPage) {
+                    goTo(page);
+                  }
+                }}
+              />
+            </div>
+          </TableContainer>
+        )}
+      </DataTable>
+    </div>
   );
 };
 
