@@ -1,4 +1,4 @@
-import React, { useMemo, useState, useCallback } from 'react';
+import React, { useEffect, useMemo, useState, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Button,
@@ -28,12 +28,15 @@ interface BedAdministrationTableProps {
   locationUuid: string;
   locationName: string;
   onBedsChanged?: () => void;
+  /** The ward's beds and their patients, as last fetched by the ward app */
+  admissionLocation?: object;
 }
 
 const BedAdministrationTable: React.FC<BedAdministrationTableProps> = ({
   locationUuid,
   locationName,
   onBedsChanged,
+  admissionLocation,
 }) => {
   const { t } = useTranslation();
   const headerTitle = t('beds', 'Beds');
@@ -54,6 +57,12 @@ const BedAdministrationTable: React.FC<BedAdministrationTableProps> = ({
     onBedsChanged?.();
   }, [mutateBedsGroupedByLocation, onBedsChanged]);
   const mutateBedsForWorkspace = onBedsChanged ? mutateBeds : mutateBedsGroupedByLocation;
+
+  // The ward app refetches the admission location when a patient is admitted, transferred or
+  // discharged, any of which can change a bed's occupancy
+  useEffect(() => {
+    mutateBedsGroupedByLocation();
+  }, [admissionLocation, mutateBedsGroupedByLocation]);
   const [filterOption, setFilterOption] = useState('ALL');
 
   function CustomTag({ condition }: { condition: boolean }) {

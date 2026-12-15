@@ -77,6 +77,8 @@ vi.mock('swr', async (importOriginal) => {
   };
 });
 
+const admissionLocation = { totalBeds: 2, occupiedBeds: 1 };
+
 const wardLocation = {
   location: { uuid: 'ward-location-uuid', display: 'Ward A' },
   isLoadingLocation: false,
@@ -90,6 +92,7 @@ beforeEach(() => {
   mockUseWardPatientGrouping.mockReturnValue({
     allWardPatientUuids: new Set<string>(),
     isLoading: false,
+    admissionLocationResponse: { admissionLocation },
   } as unknown as ReturnType<typeof useWardPatientGrouping>);
   mockUseWardConfig.mockReturnValue({ id: 'default-ward' });
   mockUseMotherChildrenRelationshipsByPatient.mockReturnValue({
@@ -144,7 +147,11 @@ describe('WardHome', () => {
     expect(mockExtensionSlot.mock.calls[0][0]).toEqual(
       expect.objectContaining({
         name: 'ward-beds-slot',
-        state: expect.objectContaining({ locationUuid: 'ward-location-uuid', locationName: 'Ward A' }),
+        state: expect.objectContaining({
+          locationUuid: 'ward-location-uuid',
+          locationName: 'Ward A',
+          admissionLocation,
+        }),
       }),
     );
   });

@@ -104,7 +104,12 @@ const WardHome: React.FC = () => {
               {selectedTabIndex !== wardViewTabIndex && location?.uuid && (
                 <ExtensionSlot
                   name={wardBedsSlotName}
-                  state={{ locationUuid: location.uuid, locationName: location.display, onBedsChanged: refreshWard }}
+                  state={{
+                    locationUuid: location.uuid,
+                    locationName: location.display,
+                    onBedsChanged: refreshWard,
+                    admissionLocation: wardPatientGroupDetails.admissionLocationResponse?.admissionLocation,
+                  }}
                 />
               )}
             </TabPanel>

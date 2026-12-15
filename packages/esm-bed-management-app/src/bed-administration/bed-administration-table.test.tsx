@@ -63,6 +63,7 @@ const wardProps = { locationUuid: 'location-uuid-1', locationName: 'Ward A' };
 describe('BedAdministrationTable', () => {
   beforeEach(() => {
     mockUseBedsGroupedByLocation.mockReturnValue(defaultHookReturn);
+    mockMutateBeds.mockClear();
   });
 
   it('renders table headers correctly', () => {
@@ -263,6 +264,17 @@ describe('BedAdministrationTable', () => {
     expect(screen.getByRole('cell', { name: 'BED-001' })).toBeInTheDocument();
     expect(screen.getByRole('cell', { name: 'BED-002' })).toBeInTheDocument();
     expect(screen.queryByRole('cell', { name: 'BED-003' })).not.toBeInTheDocument();
+  });
+
+  it('refetches beds when the ward app reports a change to the ward', () => {
+    const { rerender } = renderWithSwr(
+      <BedAdministrationTable {...wardProps} admissionLocation={{ occupiedBeds: 0 }} />,
+    );
+    mockMutateBeds.mockClear();
+
+    rerender(<BedAdministrationTable {...wardProps} admissionLocation={{ occupiedBeds: 1 }} />);
+
+    expect(mockMutateBeds).toHaveBeenCalledTimes(1);
   });
 
   it('defaults the add bed location to the given ward location', async () => {
