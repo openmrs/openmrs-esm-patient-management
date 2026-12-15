@@ -70,4 +70,25 @@ describe('CalendarLocationFilter', () => {
 
     expect(screen.getByText('All locations')).toBeInTheDocument();
   });
+
+  it('shows pre-selected locations as checked when the dropdown opens', async () => {
+    const user = userEvent.setup();
+    render(<CalendarLocationFilter selectedLocationUuids={[outpatientClinic.uuid]} onChange={vi.fn()} />);
+
+    await user.click(screen.getByRole('combobox', { name: /^location/i }));
+
+    expect(screen.getByRole('option', { name: /Outpatient Clinic/i })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('option', { name: /Mobile Clinic/i })).toHaveAttribute('aria-selected', 'false');
+  });
+
+  it('keeps the existing selection when a second location is added', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<CalendarLocationFilter selectedLocationUuids={[outpatientClinic.uuid]} onChange={onChange} />);
+
+    await user.click(screen.getByRole('combobox', { name: /^location/i }));
+    await user.click(screen.getByRole('option', { name: /Mobile Clinic/i }));
+
+    expect(onChange).toHaveBeenLastCalledWith([outpatientClinic.uuid, mobileClinic.uuid]);
+  });
 });
