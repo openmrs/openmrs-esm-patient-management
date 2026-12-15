@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useMemo } from 'react';
 import classNames from 'classnames';
 import { get } from 'lodash-es';
 import { useController, useFormState, useWatch } from 'react-hook-form';
@@ -108,7 +108,11 @@ function TextObsField({ concept, validationRegex, label, required }: TextObsFiel
   usePatternRule(regexRule);
   const labelText = label || concept.display;
   usePatternRule(
-    requiredRule(fieldName, !!required, t('fieldRequired', '{{fieldName}} is required', { fieldName: labelText })),
+    requiredRule(
+      fieldName,
+      !!required,
+      t('fieldRequired', '{{fieldName}} is required', { fieldName: labelText, interpolation: { escapeValue: false } }),
+    ),
   );
 
   return (
@@ -131,18 +135,28 @@ function NumericObsField({ concept, label, required }: NumericObsFieldProps) {
   // Before the required rule, so a required field with `1e` shows this error
   usePatternRule({
     path: fieldName,
-    message: t('obsInvalidNumber', '{{fieldName}} must be a number', { fieldName: labelText }),
+    message: t('obsInvalidNumber', '{{fieldName}} must be a number', {
+      fieldName: labelText,
+      interpolation: { escapeValue: false },
+    }),
     isValid: () => !hasBadInput(fieldName),
   });
   usePatternRule(
-    requiredRule(fieldName, !!required, t('fieldRequired', '{{fieldName}} is required', { fieldName: labelText })),
+    requiredRule(
+      fieldName,
+      !!required,
+      t('fieldRequired', '{{fieldName}} is required', { fieldName: labelText, interpolation: { escapeValue: false } }),
+    ),
   );
   // Only when the concept says no decimals; a missing `allowDecimal` blocks nothing
   const wholeNumberRule: ValueRule | null =
     concept.allowDecimal === false
       ? {
           path: fieldName,
-          message: t('obsWholeNumber', '{{fieldName}} must be a whole number', { fieldName: labelText }),
+          message: t('obsWholeNumber', '{{fieldName}} must be a whole number', {
+            fieldName: labelText,
+            interpolation: { escapeValue: false },
+          }),
           isValid: (value) => !hasValue(value) || Number.isInteger(Number(value)),
         }
       : null;
@@ -180,10 +194,22 @@ function DateObsField({ concept, label, required, allowPastDates, allowFutureDat
     fieldName,
     { required, allowPastDates, allowFutureDates },
     {
-      required: t('fieldRequired', '{{fieldName}} is required', { fieldName: labelText }),
-      inThePast: t('dateInThePast', '{{fieldName}} cannot be in the past', { fieldName: labelText }),
-      inTheFuture: t('dateInTheFuture', '{{fieldName}} cannot be in the future', { fieldName: labelText }),
-      beforeMinimum: t('dateBeforeMinimum', '{{fieldName}} cannot be before 1793', { fieldName: labelText }),
+      required: t('fieldRequired', '{{fieldName}} is required', {
+        fieldName: labelText,
+        interpolation: { escapeValue: false },
+      }),
+      inThePast: t('dateInThePast', '{{fieldName}} cannot be in the past', {
+        fieldName: labelText,
+        interpolation: { escapeValue: false },
+      }),
+      inTheFuture: t('dateInTheFuture', '{{fieldName}} cannot be in the future', {
+        fieldName: labelText,
+        interpolation: { escapeValue: false },
+      }),
+      beforeMinimum: t('dateBeforeMinimum', '{{fieldName}} cannot be before 1793', {
+        fieldName: labelText,
+        interpolation: { escapeValue: false },
+      }),
     },
   );
 
@@ -234,31 +260,30 @@ function CodedObsField({ concept, answerConceptSetUuid, label, required, customC
     customConceptAnswers.length ? '' : (answerConceptSetUuid ?? concept.uuid),
   );
   const labelText = label || concept?.display;
-  // Registered only while the select is shown, so the save is never blocked by a field the user cannot see
-  usePatternRule(
-    requiredRule(
-      fieldName,
-      !!required && !isLoadingConceptAnswers,
-      t('fieldRequired', '{{fieldName}} is required', { fieldName: labelText }),
-    ),
-  );
 
   const answers = useMemo(
     () =>
       customConceptAnswers.length
         ? customConceptAnswers
-        : isLoadingConceptAnswers
-          ? []
-          : conceptAnswers.map((answer) => ({ ...answer, label: answer.display })),
-    [customConceptAnswers, conceptAnswers, isLoadingConceptAnswers],
+        : // No answers while loading or after a failed request
+          (conceptAnswers?.map((answer) => ({ ...answer, label: answer.display })) ?? []),
+    [customConceptAnswers, conceptAnswers],
   );
-  // A saved answer can be missing from the answers, for example after `customConceptAnswers` changes. The select then
-  // shows "Select an option", so the value is cleared to match and is not saved.
-  useEffect(() => {
-    if (answers.length && hasValue(value) && !answers.some((answer) => answer.uuid === value)) {
-      onChange('');
-    }
-  }, [answers, value, onChange]);
+  // Registered only while the select is shown, so the save is never blocked by a field the user cannot see. A saved
+  // answer that is not in the answers, for example after `customConceptAnswers` changes, shows "Select an option", so
+  // it does not count as a value.
+  usePatternRule(
+    required && !isLoadingConceptAnswers
+      ? {
+          path: fieldName,
+          message: t('fieldRequired', '{{fieldName}} is required', {
+            fieldName: labelText,
+            interpolation: { escapeValue: false },
+          }),
+          isValid: (value) => hasValue(value) && (!answers.length || answers.some((answer) => answer.uuid === value)),
+        }
+      : null,
+  );
 
   return (
     <div className={classNames(styles.customField, styles.halfWidthInDesktopView)}>

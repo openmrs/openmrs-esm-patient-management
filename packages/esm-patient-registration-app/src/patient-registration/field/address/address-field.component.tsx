@@ -144,7 +144,11 @@ const AddressInput: React.FC<{
   const name = `address.${attributes.name}`;
   const labelText = t(attributes.label);
   usePatternRule(
-    requiredRule(name, attributes.required, t('fieldRequired', '{{fieldName}} is required', { fieldName: labelText })),
+    requiredRule(
+      name,
+      attributes.required,
+      t('fieldRequired', '{{fieldName}} is required', { fieldName: labelText, interpolation: { escapeValue: false } }),
+    ),
   );
 
   return <Input name={name} labelText={labelText} id={attributes.name} value={value} required={attributes.required} />;

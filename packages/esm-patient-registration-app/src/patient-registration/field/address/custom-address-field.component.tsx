@@ -18,7 +18,7 @@ export const AddressField: React.FC<AddressFieldProps> = ({ fieldDefinition }) =
     requiredRule(
       fieldDefinition.id,
       required,
-      t('fieldRequired', '{{fieldName}} is required', { fieldName: labelText }),
+      t('fieldRequired', '{{fieldName}} is required', { fieldName: labelText, interpolation: { escapeValue: false } }),
     ),
   );
 

@@ -1,7 +1,7 @@
 import React from 'react';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import userEvent from '@testing-library/user-event';
-import { act, render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { act, render, screen, waitFor, within, fireEvent } from '@testing-library/react';
 import { get } from 'lodash-es';
 import { useFormState } from 'react-hook-form';
 import { getDefaultsFromConfigSchema, OpenmrsDatePicker, useConfig } from '@openmrs/esm-framework';
@@ -557,13 +557,47 @@ describe('ObsField', () => {
     });
 
     // For example, a saved answer after an implementation changes `customConceptAnswers`
-    it('clears a saved answer that is not in the answers', async () => {
+    it('keeps a saved answer that is not in the answers', async () => {
       const { getValues } = renderObsFieldInForm(codedFieldDef, {
         obs: { 'nationality-uuid': 'removed-answer' } as FormValues['obs'],
       });
 
-      await waitFor(() => expect(getValues().obs['nationality-uuid']).toBe(''));
       expect(screen.getByRole('combobox', { name: 'Nationality' })).toHaveValue('');
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      });
+      expect(getValues().obs['nationality-uuid']).toBe('removed-answer');
+    });
+
+    it('does not accept a saved answer that is not in the answers when the field is required', () => {
+      const registry = createPatternRuleRegistry();
+      renderWithRegistrationForm(
+        <PatternRulesProvider registry={registry}>
+          <ObsField fieldDefinition={{ ...codedFieldDef, validation: { required: true, matches: null } }} />
+        </PatternRulesProvider>,
+        { initialValues: { obs: {} } },
+      );
+
+      const [rule] = registry.getRules();
+      expect(rule.message).toBe('Nationality is required');
+      expect('isValid' in rule && rule.isValid('removed-answer')).toBe(false);
+      expect('isValid' in rule && rule.isValid('')).toBe(false);
+      expect('isValid' in rule && rule.isValid('mex')).toBe(true);
+    });
+
+    it('renders the select without answers and keeps the saved answer when the answers fail to load', async () => {
+      mockUseConceptAnswers.mockReturnValue({ data: undefined, isLoading: false, error: new Error('Not found') });
+      const { getValues } = renderObsFieldInForm(codedFieldDef, {
+        obs: { 'nationality-uuid': 'mex' } as FormValues['obs'],
+      });
+
+      const select = screen.getByRole('combobox', { name: 'Nationality' });
+      expect(
+        within(select)
+          .getAllByRole('option')
+          .map((option) => option.textContent),
+      ).toEqual(['Select an option']);
+      expect(getValues().obs['nationality-uuid']).toBe('mex');
     });
 
     it('uses answerConceptSetUuid for answers when provided', () => {

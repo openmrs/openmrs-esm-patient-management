@@ -41,10 +41,22 @@ export function DatePersonAttributeField({
     fieldName,
     { required, allowPastDates, allowFutureDates },
     {
-      required: t('fieldRequired', '{{fieldName}} is required', { fieldName: labelText }),
-      inThePast: t('dateInThePast', '{{fieldName}} cannot be in the past', { fieldName: labelText }),
-      inTheFuture: t('dateInTheFuture', '{{fieldName}} cannot be in the future', { fieldName: labelText }),
-      beforeMinimum: t('dateBeforeMinimum', '{{fieldName}} cannot be before 1793', { fieldName: labelText }),
+      required: t('fieldRequired', '{{fieldName}} is required', {
+        fieldName: labelText,
+        interpolation: { escapeValue: false },
+      }),
+      inThePast: t('dateInThePast', '{{fieldName}} cannot be in the past', {
+        fieldName: labelText,
+        interpolation: { escapeValue: false },
+      }),
+      inTheFuture: t('dateInTheFuture', '{{fieldName}} cannot be in the future', {
+        fieldName: labelText,
+        interpolation: { escapeValue: false },
+      }),
+      beforeMinimum: t('dateBeforeMinimum', '{{fieldName}} cannot be before 1793', {
+        fieldName: labelText,
+        interpolation: { escapeValue: false },
+      }),
     },
   );
 

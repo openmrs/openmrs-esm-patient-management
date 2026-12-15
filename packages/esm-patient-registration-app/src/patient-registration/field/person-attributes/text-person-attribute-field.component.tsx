@@ -33,7 +33,11 @@ export function TextPersonAttributeField({
   usePatternRule(regexRule);
   const labelText = label || personAttributeType?.display;
   usePatternRule(
-    requiredRule(fieldName, !!required, t('fieldRequired', '{{fieldName}} is required', { fieldName: labelText })),
+    requiredRule(
+      fieldName,
+      !!required,
+      t('fieldRequired', '{{fieldName}} is required', { fieldName: labelText, interpolation: { escapeValue: false } }),
+    ),
   );
 
   return (

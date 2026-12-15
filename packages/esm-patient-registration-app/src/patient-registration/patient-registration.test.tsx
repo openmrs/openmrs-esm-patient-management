@@ -2315,7 +2315,18 @@ describe('Updating an existing patient record', () => {
       expect(mockSavePatientForm).not.toHaveBeenCalled();
     });
 
-    it('saves the field as empty when the field is optional', async () => {
+    it('does not open the unsaved-changes prompt', async () => {
+      renderWithSavedAnswer(false, vi.fn());
+
+      expect(await screen.findByRole('combobox', { name: 'Nationality' })).toHaveValue('');
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      });
+      expect(navigateAway()).not.toHaveBeenCalled();
+      expect(mockShowModal).not.toHaveBeenCalled();
+    });
+
+    it('saves the saved answer when the field is optional', async () => {
       const user = userEvent.setup();
       const mockSavePatientForm = vi.fn();
       renderWithSavedAnswer(false, mockSavePatientForm);
@@ -2325,7 +2336,7 @@ describe('Updating an existing patient record', () => {
       await user.click(screen.getByRole('button', { name: /update patient/i }));
 
       await waitFor(() => expect(mockSavePatientForm).toHaveBeenCalled());
-      expect(mockSavePatientForm.mock.calls[0][1].obs).toEqual({ 'nationality-uuid': '' });
+      expect(mockSavePatientForm.mock.calls[0][1].obs).toEqual({ 'nationality-uuid': 'removed-answer' });
     });
   });
 

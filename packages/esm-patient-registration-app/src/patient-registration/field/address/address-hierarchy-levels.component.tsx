@@ -43,7 +43,10 @@ const AddressComboBox: React.FC<AddressComboBoxProps> = ({ attribute }) => {
     requiredRule(
       fieldName,
       !!attribute?.required,
-      t('fieldRequired', '{{fieldName}} is required', { fieldName: t(attribute.label) }),
+      t('fieldRequired', '{{fieldName}} is required', {
+        fieldName: t(attribute.label),
+        interpolation: { escapeValue: false },
+      }),
     ),
   );
 

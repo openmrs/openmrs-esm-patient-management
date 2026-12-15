@@ -44,7 +44,10 @@ export function LocationPersonAttributeField({
     requiredRule(
       fieldName,
       !!required,
-      t('fieldRequired', '{{fieldName}} is required', { fieldName: label || personAttributeType?.display }),
+      t('fieldRequired', '{{fieldName}} is required', {
+        fieldName: label || personAttributeType?.display,
+        interpolation: { escapeValue: false },
+      }),
     ),
   );
   const [searchQuery, setSearchQuery] = useState('');
