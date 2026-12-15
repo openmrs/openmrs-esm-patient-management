@@ -412,9 +412,10 @@ const FormErrorNotification: React.FC<FormErrorNotificationProps> = ({ formRef, 
       role="alert"
       title={
         inEditMode
-          ? t('reviewFieldsBeforeUpdating', 'Review the highlighted fields before updating the patient')
-          : t('reviewFieldsBeforeRegistering', 'Review the highlighted fields before registering the patient')
+          ? t('patientDetailsNotUpdated', 'Patient details not updated')
+          : t('patientNotRegistered', 'Patient not registered')
       }
+      subtitle={t('correctFieldsWithErrors', 'Correct the fields with errors, then try again.')}
     />
   );
 };

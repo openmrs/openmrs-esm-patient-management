@@ -331,7 +331,7 @@ const fillRequiredFields = async () => {
 
 /** The form error notification. Carbon text inputs also have empty `alert` regions, so it is found by its text. */
 const queryErrorNotification = () =>
-  screen.queryAllByRole('alert').find((alert) => /review the highlighted fields/i.test(alert.textContent)) ?? null;
+  screen.queryAllByRole('alert').find((alert) => /correct the fields with errors/i.test(alert.textContent)) ?? null;
 const findErrorNotification = () =>
   waitFor(() => {
     const notification = queryErrorNotification();
@@ -539,7 +539,7 @@ describe('Registering a new patient', () => {
     await user.click(registerButton);
 
     const notification = await findErrorNotification();
-    expect(notification).toHaveTextContent('Review the highlighted fields before registering the patient');
+    expect(notification).toHaveTextContent('Patient not registered');
     const cancelButton = screen.getByRole('button', { name: /cancel/i });
     expect(notification.compareDocumentPosition(registerButton) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(registerButton.compareDocumentPosition(cancelButton) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -595,9 +595,7 @@ describe('Registering a new patient', () => {
     await fillRequiredFields();
     await user.click(screen.getByRole('button', { name: /register patient/i }));
 
-    expect(await findErrorNotification()).toHaveTextContent(
-      'Review the highlighted fields before registering the patient',
-    );
+    expect(await findErrorNotification()).toHaveTextContent('Patient not registered');
     expect(mockSavePatientForm).not.toHaveBeenCalled();
     await waitFor(() => expect(screen.getByRole('textbox', { name: /mother name/i })).toHaveFocus());
 
@@ -1262,9 +1260,7 @@ describe('Registering a new patient', () => {
       await within(demographicsSection).findByRole('spinbutton', { name: /day.*arrival date/i });
       await user.click(screen.getByRole('button', { name: /register patient/i }));
 
-      expect(await findErrorNotification()).toHaveTextContent(
-        'Review the highlighted fields before registering the patient',
-      );
+      expect(await findErrorNotification()).toHaveTextContent('Patient not registered');
       expect(mockSavePatientForm).not.toHaveBeenCalled();
     });
   });
@@ -1944,9 +1940,7 @@ describe('Updating an existing patient record', () => {
     await user.clear(givenNameInput);
     await user.click(screen.getByRole('button', { name: /update patient/i }));
 
-    expect(await findErrorNotification()).toHaveTextContent(
-      'Review the highlighted fields before updating the patient',
-    );
+    expect(await findErrorNotification()).toHaveTextContent('Patient details not updated');
     expect(screen.getByText('Given name is required')).toBeInTheDocument();
     expect(mockSavePatientForm).not.toHaveBeenCalled();
   });
