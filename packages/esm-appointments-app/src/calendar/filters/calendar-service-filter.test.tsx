@@ -107,4 +107,40 @@ describe('CalendarServiceFilter', () => {
 
     expect(onChange).toHaveBeenLastCalledWith([hivClinic.uuid, outpatient.uuid]);
   });
+
+  it('leaves the other service selected when one of two is unticked', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<CalendarServiceFilter selectedServiceUuids={[hivClinic.uuid, outpatient.uuid]} onChange={onChange} />);
+
+    await user.click(screen.getByRole('combobox', { name: /^service/i }));
+    await user.click(screen.getByRole('option', { name: /HIV Clinic/i }));
+
+    expect(onChange).toHaveBeenLastCalledWith([outpatient.uuid]);
+  });
+
+  it('drops selected uuids that are no longer in the service list once services have loaded', () => {
+    const onChange = vi.fn();
+    render(
+      <CalendarServiceFilter selectedServiceUuids={[hivClinic.uuid, 'retired-service-uuid']} onChange={onChange} />,
+    );
+
+    expect(onChange).toHaveBeenCalledWith([hivClinic.uuid]);
+  });
+
+  it('keeps the selection untouched when the service list fails to load', () => {
+    mockUseAppointmentServices.mockReturnValue({ serviceTypes: [], isLoading: false, error: new Error('boom') });
+    const onChange = vi.fn();
+    render(<CalendarServiceFilter selectedServiceUuids={[hivClinic.uuid]} onChange={onChange} />);
+
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('clears the selection when every saved uuid is stale', () => {
+    const onChange = vi.fn();
+    render(<CalendarServiceFilter selectedServiceUuids={['retired-service-uuid']} onChange={onChange} />);
+
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith([]);
+  });
 });
