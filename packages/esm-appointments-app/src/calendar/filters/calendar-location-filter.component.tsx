@@ -48,7 +48,10 @@ const CalendarLocationFilter: React.FC<CalendarLocationFilterProps> = ({ selecte
   const label =
     selectedLocationUuids.length === 0
       ? t('allLocations', 'All locations')
-      : t('locationSelectionCount', '{{count}} location(s)', { count: selectedLocationUuids.length });
+      : t('selectedLocationsCount', '{{count}} locations', {
+          count: selectedLocationUuids.length,
+          defaultValue_one: '{{count}} location',
+        });
 
   return (
     <MultiSelect

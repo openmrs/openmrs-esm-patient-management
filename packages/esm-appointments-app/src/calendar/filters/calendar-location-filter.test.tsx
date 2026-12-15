@@ -49,7 +49,7 @@ describe('CalendarLocationFilter', () => {
       <CalendarLocationFilter selectedLocationUuids={[outpatientClinic.uuid, mobileClinic.uuid]} onChange={vi.fn()} />,
     );
 
-    expect(screen.getByText('2 location(s)')).toBeInTheDocument();
+    expect(screen.getByText('2 locations')).toBeInTheDocument();
     expect(screen.queryByText('All locations')).not.toBeInTheDocument();
   });
 

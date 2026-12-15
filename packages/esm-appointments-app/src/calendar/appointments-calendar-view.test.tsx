@@ -447,7 +447,7 @@ describe('Appointment calendar view', () => {
     await user.click(screen.getByRole('combobox', { name: /^location$/i }));
     await user.click(screen.getByRole('option', { name: /Outpatient Clinic/i }));
 
-    expect(screen.getByText('1 location(s)')).toBeInTheDocument();
+    expect(screen.getByText('1 location')).toBeInTheDocument();
     expect(mockUseAppointmentsCalendar.mock.calls.at(-1)?.[2]).toEqual({
       providerUuids: [],
       serviceUuids: [],
@@ -484,7 +484,7 @@ describe('Appointment calendar view', () => {
 
     renderCalendar();
 
-    expect(screen.getByText('1 location(s)')).toBeInTheDocument();
+    expect(screen.getByText('1 location')).toBeInTheDocument();
     expect(mockUseAppointmentsCalendar.mock.calls.at(-1)?.[2]).toEqual({
       providerUuids: [],
       serviceUuids: [],
