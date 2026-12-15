@@ -227,6 +227,7 @@ export const QueueEntryActionModal: React.FC<QueueEntryActionModalProps> = ({
           showSnackbar({
             isLowContrast: true,
             title: submitSuccessTitle,
+            subtitle: submitSuccessText,
             kind: 'success',
             ...undoOptions,
           });

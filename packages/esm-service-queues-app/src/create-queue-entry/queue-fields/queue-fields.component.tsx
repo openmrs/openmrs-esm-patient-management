@@ -23,7 +23,7 @@ import { useQueueLocations } from '../hooks/useQueueLocations';
 import { useQueues } from '../../hooks/useQueues';
 import { getErrorMessage, isDuplicateQueueEntryError } from '../../modals/queue-entry-error.utils';
 import { useServiceQueuesStore } from '../../store/store';
-import { updateQueueEntry } from '../../modals/queue-entry-actions.resource';
+import { closeQueueEntry } from '../../modals/queue-entry-actions.resource';
 
 export interface QueueFieldsProps {
   patientUuid?: string;
@@ -139,9 +139,7 @@ const QueueFields = React.memo(({ patientUuid, setOnSubmit, defaultInitialServic
                 timeoutInMs: 6000,
                 inline: true,
                 onActionButtonClick: () => {
-                  void updateQueueEntry(createdQueueEntryUuid, {
-                    endedAt: new Date().toISOString(),
-                  })
+                  void closeQueueEntry(formValues.queueService, createdQueueEntryUuid)
                     .then(() => {
                       mutateQueueEntries();
 
@@ -161,13 +159,11 @@ const QueueFields = React.memo(({ patientUuid, setOnSubmit, defaultInitialServic
                 },
               }
             : {};
-
+          const queueLocationName = selectedQueueLocation?.name ?? t('serviceLocation', 'Service location');
           showSnackbar({
             kind: 'success',
             isLowContrast: true,
-            title: t('patientMovedToQueueLocation', 'Patient moved to {{queueLocationName}}', {
-              queueLocationName: queueLocationName ? queueLocationName : 'Service location',
-            }),
+            title: t('patientMovedToQueueLocation', 'Patient moved to {{queueLocationName}}', { queueLocationName }),
             ...undoOptions,
           });
           mutateQueueEntries();
