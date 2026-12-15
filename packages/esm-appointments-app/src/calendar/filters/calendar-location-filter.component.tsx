@@ -12,7 +12,7 @@ interface LocationFilterItem {
 
 interface CalendarLocationFilterProps {
   selectedLocationUuids: Array<string>;
-  onChange: (selectedUuids: Array<string>) => void;
+  onChange: (selectedLocationUuids: Array<string>) => void;
 }
 
 /**
