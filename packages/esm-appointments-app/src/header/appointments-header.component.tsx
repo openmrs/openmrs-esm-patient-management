@@ -17,7 +17,7 @@ interface AppointmentHeaderProps {
   showServiceTypeFilter?: boolean;
   isCalendarView?: boolean;
   selectedProviderUuids?: Array<string>;
-  onProviderFilterChange?: (selectedUuids: Array<string>) => void;
+  onProviderFilterChange?: (selectedProviderUuids: Array<string>) => void;
 }
 
 const AppointmentsHeader: React.FC<AppointmentHeaderProps> = ({

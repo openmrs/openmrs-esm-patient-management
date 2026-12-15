@@ -11,7 +11,7 @@ interface ProviderFilterItem {
 
 interface CalendarProviderFilterProps {
   selectedProviderUuids: Array<string>;
-  onChange: (selectedUuids: Array<string>) => void;
+  onChange: (selectedProviderUuids: Array<string>) => void;
 }
 
 /**
