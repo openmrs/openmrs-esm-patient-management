@@ -1,6 +1,6 @@
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { SWRConfig } from 'swr';
 import { openmrsFetch, restBaseUrl, useConfig, type FetchResponse } from '@openmrs/esm-framework';
 import { useBedsGroupedByLocation } from './summary.resource';
@@ -93,5 +93,54 @@ describe('useBedsGroupedByLocation', () => {
 
     const beds = result.current.bedsGroupedByLocation.flat();
     expect(beds.map((bed) => bed.bedNumber)).toEqual(['WARD-1', 'WARD-2']);
+  });
+
+  it('restarts the fetch when a refresh is requested while beds are still loading', async () => {
+    let isBedOccupied = false;
+    let firstPageRequests = 0;
+    let releaseSecondPage: () => void;
+    const secondPage = new Promise<void>((resolve) => (releaseSecondPage = resolve));
+
+    mockFetch.mockImplementation(async (url: string) => {
+      if (url.includes('/location?tag=')) {
+        return { data: { results: [wardLocation] } } as FetchResponse;
+      }
+      if (url.includes('locationUuid=child-uuid')) {
+        return { data: { results: [] } } as FetchResponse;
+      }
+      if (url.includes('locationUuid=ward-uuid') && url.includes('startIndex=1')) {
+        // Only the first fetch is held up, so that the refresh arrives while it is still in flight
+        if (firstPageRequests === 1) {
+          await secondPage;
+        }
+        return { data: { results: [childBed] } } as FetchResponse;
+      }
+      if (url.includes('locationUuid=ward-uuid')) {
+        firstPageRequests++;
+        return {
+          data: {
+            results: [{ ...parentBed, status: isBedOccupied ? 'OCCUPIED' : 'AVAILABLE' }],
+            links: [{ rel: 'next', uri: 'next-page' }],
+          },
+        } as FetchResponse;
+      }
+      throw new Error(`Unexpected fetch: ${url}`);
+    });
+
+    const { result } = renderHook(() => useBedsGroupedByLocation('ward-uuid', 'Ward A'), { wrapper });
+    await waitFor(() => expect(firstPageRequests).toBe(1));
+
+    isBedOccupied = true;
+    act(() => {
+      result.current.mutateBedsGroupedByLocation();
+    });
+    releaseSecondPage();
+
+    await waitFor(() =>
+      expect(result.current.bedsGroupedByLocation.flat().find((bed) => bed.uuid === parentBed.uuid)?.status).toBe(
+        'OCCUPIED',
+      ),
+    );
+    expect(firstPageRequests).toBe(2);
   });
 });
