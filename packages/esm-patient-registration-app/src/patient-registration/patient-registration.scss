@@ -14,6 +14,13 @@
   width: 11.688rem;
 }
 
+.errorNotification {
+  // As wide as the buttons below it; Carbon's minimum width would widen the sidebar.
+  min-inline-size: 0;
+  inline-size: 11.688rem;
+  margin-bottom: layout.$spacing-05;
+}
+
 .submitButton {
   margin-bottom: layout.$spacing-05;
   width: 11.688rem;

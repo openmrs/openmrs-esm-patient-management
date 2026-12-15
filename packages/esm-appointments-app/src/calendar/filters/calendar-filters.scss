@@ -2,7 +2,7 @@
 @use '@openmrs/esm-styleguide/src/vars' as *;
 
 .calendarFilter {
-  min-width: layout.$spacing-12 * 2;
+  min-width: layout.$spacing-11 * 3;
 
   :global(.cds--list-box) {
     background-color: $ui-01;
@@ -25,4 +25,23 @@
     white-space: normal;
     word-break: break-word;
   }
+}
+
+:global(.omrs-breakpoint-lt-tablet) .calendarFilter {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
+.serviceOption {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: layout.$spacing-03;
+}
+
+.serviceSwatch {
+  flex-shrink: 0;
+  width: 0.625rem;
+  height: 0.625rem;
+  margin-top: layout.$spacing-02;
+  border-radius: 0.125rem;
 }

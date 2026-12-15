@@ -10,6 +10,7 @@ import { useSelectedDate } from '../hooks/useSelectedDate';
 import { useAppointmentsStore } from '../store';
 import { launchCreateAppointmentForm } from '../helpers/functions';
 import CalendarProviderFilter from '../calendar/filters/calendar-provider-filter.component';
+import CalendarServiceFilter from '../calendar/filters/calendar-service-filter.component';
 import styles from './appointments-header.scss';
 
 interface AppointmentHeaderProps {
@@ -18,6 +19,8 @@ interface AppointmentHeaderProps {
   isCalendarView?: boolean;
   selectedProviderUuids?: Array<string>;
   onProviderFilterChange?: (selectedProviderUuids: Array<string>) => void;
+  selectedServiceUuids?: Array<string>;
+  onServiceFilterChange?: (selectedServiceUuids: Array<string>) => void;
 }
 
 const AppointmentsHeader: React.FC<AppointmentHeaderProps> = ({
@@ -26,6 +29,8 @@ const AppointmentsHeader: React.FC<AppointmentHeaderProps> = ({
   isCalendarView,
   selectedProviderUuids,
   onProviderFilterChange,
+  selectedServiceUuids,
+  onServiceFilterChange,
 }) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -55,6 +60,12 @@ const AppointmentsHeader: React.FC<AppointmentHeaderProps> = ({
       <div className={styles.rightJustifiedItems}>
         {isCalendarView ? (
           <div className={styles.calendarControls}>
+            {onServiceFilterChange && (
+              <CalendarServiceFilter
+                selectedServiceUuids={selectedServiceUuids ?? []}
+                onChange={onServiceFilterChange}
+              />
+            )}
             {onProviderFilterChange && (
               <CalendarProviderFilter
                 selectedProviderUuids={selectedProviderUuids ?? []}
