@@ -91,4 +91,45 @@ describe('CalendarLocationFilter', () => {
 
     expect(onChange).toHaveBeenLastCalledWith([outpatientClinic.uuid, mobileClinic.uuid]);
   });
+
+  it('leaves the other location selected when one of two is unticked', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <CalendarLocationFilter selectedLocationUuids={[outpatientClinic.uuid, mobileClinic.uuid]} onChange={onChange} />,
+    );
+
+    await user.click(screen.getByRole('combobox', { name: /^location/i }));
+    await user.click(screen.getByRole('option', { name: /Outpatient Clinic/i }));
+
+    expect(onChange).toHaveBeenLastCalledWith([mobileClinic.uuid]);
+  });
+
+  it('drops selected uuids that are no longer in the location list once locations have loaded', () => {
+    const onChange = vi.fn();
+    render(
+      <CalendarLocationFilter
+        selectedLocationUuids={[outpatientClinic.uuid, 'retired-location-uuid']}
+        onChange={onChange}
+      />,
+    );
+
+    expect(onChange).toHaveBeenCalledWith([outpatientClinic.uuid]);
+  });
+
+  it('keeps the selection untouched while the location list is still empty', () => {
+    mockUseLocations.mockReturnValue([]);
+    const onChange = vi.fn();
+    render(<CalendarLocationFilter selectedLocationUuids={[outpatientClinic.uuid]} onChange={onChange} />);
+
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('clears the selection when every saved uuid is stale', () => {
+    const onChange = vi.fn();
+    render(<CalendarLocationFilter selectedLocationUuids={['retired-location-uuid']} onChange={onChange} />);
+
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith([]);
+  });
 });
