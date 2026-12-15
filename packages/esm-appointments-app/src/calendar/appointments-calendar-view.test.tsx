@@ -349,7 +349,7 @@ describe('Appointment calendar view', () => {
     await user.click(screen.getByRole('combobox', { name: /^provider$/i }));
     await user.click(screen.getByRole('option', { name: /doctor - James Cook/i }));
 
-    expect(screen.getByText('1 provider(s)')).toBeInTheDocument();
+    expect(screen.getByText('1 provider')).toBeInTheDocument();
     expect(mockUseAppointmentsCalendar.mock.calls.at(-1)?.[2]).toEqual({
       providerUuids: ['f9badd80-ab76-11e2-9e96-0800200c9a66'],
     });
@@ -366,7 +366,7 @@ describe('Appointment calendar view', () => {
 
     renderCalendar();
 
-    expect(screen.getByText('1 provider(s)')).toBeInTheDocument();
+    expect(screen.getByText('1 provider')).toBeInTheDocument();
     expect(mockUseAppointmentsCalendar.mock.calls.at(-1)?.[2]).toEqual({
       providerUuids: ['f9badd80-ab76-11e2-9e96-0800200c9a66'],
     });

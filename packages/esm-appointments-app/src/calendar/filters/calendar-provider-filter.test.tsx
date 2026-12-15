@@ -55,7 +55,7 @@ describe('CalendarProviderFilter', () => {
   it('shows the number of selected providers in the trigger label', () => {
     render(<CalendarProviderFilter selectedProviderUuids={[jamesCook.uuid, amstrongNeil.uuid]} onChange={vi.fn()} />);
 
-    expect(screen.getByText('2 provider(s)')).toBeInTheDocument();
+    expect(screen.getByText('2 providers')).toBeInTheDocument();
     expect(screen.queryByText('All providers')).not.toBeInTheDocument();
   });
 

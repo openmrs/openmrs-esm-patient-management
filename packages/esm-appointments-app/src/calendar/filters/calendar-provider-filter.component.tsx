@@ -43,7 +43,10 @@ const CalendarProviderFilter: React.FC<CalendarProviderFilterProps> = ({ selecte
   const label =
     selectedProviderUuids.length === 0
       ? t('allProviders', 'All providers')
-      : t('providerSelectionCount', '{{count}} provider(s)', { count: selectedProviderUuids.length });
+      : t('selectedProvidersCount', '{{count}} providers', {
+          count: selectedProviderUuids.length,
+          defaultValue_one: '{{count}} provider',
+        });
 
   return (
     <MultiSelect
