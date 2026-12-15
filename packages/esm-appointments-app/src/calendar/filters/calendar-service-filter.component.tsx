@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MultiSelect } from '@carbon/react';
 import { useAppointmentServices } from '../../hooks/useAppointmentService';
@@ -35,7 +35,7 @@ const ServiceFilterOption = ({ id, label, color }: ServiceFilterItem) => (
  */
 const CalendarServiceFilter: React.FC<CalendarServiceFilterProps> = ({ selectedServiceUuids, onChange }) => {
   const { t } = useTranslation();
-  const { serviceTypes, isLoading } = useAppointmentServices();
+  const { serviceTypes, isLoading, error } = useAppointmentServices();
 
   const items = useMemo<Array<ServiceFilterItem>>(() => {
     const colorMap = buildServiceColorMap(serviceTypes ?? []);
@@ -50,6 +50,18 @@ const CalendarServiceFilter: React.FC<CalendarServiceFilterProps> = ({ selectedS
     () => items.filter((item) => selectedServiceUuids.includes(item.id)),
     [items, selectedServiceUuids],
   );
+
+  // Drop saved UUIDs that no longer match a service (e.g. retired since being picked).
+  useEffect(() => {
+    if (isLoading || error || items.length === 0) {
+      return;
+    }
+    const knownUuids = new Set(items.map((item) => item.id));
+    const validUuids = selectedServiceUuids.filter((uuid) => knownUuids.has(uuid));
+    if (validUuids.length !== selectedServiceUuids.length) {
+      onChange(validUuids);
+    }
+  }, [error, isLoading, items, onChange, selectedServiceUuids]);
 
   const handleChange = useCallback(
     ({ selectedItems }: { selectedItems: Array<ServiceFilterItem> | null }) => {
