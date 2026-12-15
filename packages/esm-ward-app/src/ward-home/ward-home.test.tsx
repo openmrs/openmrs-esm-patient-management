@@ -172,10 +172,20 @@ describe('WardHome', () => {
 
     renderWithSwr(<WardHome />);
 
-    expect(mockUseAssignedExtensions).toHaveBeenCalledWith('ward-beds-slot');
     expect(screen.getByRole('tab', { name: 'Ward view' })).toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: 'Beds' })).not.toBeInTheDocument();
     expect(screen.getByText('Ward view content')).toBeInTheDocument();
+  });
+
+  it('checks for a Beds extension with the state the Beds slot renders with', async () => {
+    const user = userEvent.setup();
+    renderWithSwr(<WardHome />);
+
+    await user.click(screen.getByRole('tab', { name: 'Beds' }));
+
+    const slotState = mockExtensionSlot.mock.calls.at(-1)[0].state;
+    expect(slotState).toEqual(expect.objectContaining({ locationUuid: 'ward-location-uuid' }));
+    expect(mockUseAssignedExtensions).toHaveBeenLastCalledWith('ward-beds-slot', slotState);
   });
 
   it('hides the Beds tab when the user does not have the Edit Beds privilege', () => {

@@ -34,13 +34,6 @@ const WardHome: React.FC = () => {
   const session = useSession();
   const [selectedTabIndex, setSelectedTabIndex] = useState(wardViewTabIndex);
   const isBedManagementModuleInstalled = useFeatureFlag('bedmanagement-module');
-  // The Beds tab comes from the bed management app, which a distribution may not include
-  const hasBedsExtension = useAssignedExtensions(wardBedsSlotName).length > 0;
-  const canManageBeds =
-    isBedManagementModuleInstalled &&
-    hasBedsExtension &&
-    Boolean(session?.user) &&
-    userHasAccess('Edit Beds', session.user);
 
   const wardPatientGroupDetails = useWardPatientGrouping();
   const wardConfig = useWardConfig(location?.uuid);
@@ -68,6 +61,20 @@ const WardHome: React.FC = () => {
       mutate((key) => typeof key === 'string' && key.startsWith(`${admissionLocationKeyPrefix}${location.uuid}?`));
     }
   };
+
+  const wardBedsSlotState = {
+    locationUuid: location?.uuid,
+    locationName: location?.display,
+    onBedsChanged: refreshWard,
+    admissionLocation: wardPatientGroupDetails.admissionLocationResponse?.admissionLocation,
+  };
+  // The Beds tab comes from the bed management app, which a distribution may not include
+  const hasBedsExtension = useAssignedExtensions(wardBedsSlotName, wardBedsSlotState).length > 0;
+  const canManageBeds =
+    isBedManagementModuleInstalled &&
+    hasBedsExtension &&
+    Boolean(session?.user) &&
+    userHasAccess('Edit Beds', session.user);
 
   const handleTabChange = ({ selectedIndex }: { selectedIndex: number }) => {
     setSelectedTabIndex(selectedIndex);
@@ -102,15 +109,7 @@ const WardHome: React.FC = () => {
           {canManageBeds && (
             <TabPanel className={styles.tabPanel}>
               {selectedTabIndex !== wardViewTabIndex && location?.uuid && (
-                <ExtensionSlot
-                  name={wardBedsSlotName}
-                  state={{
-                    locationUuid: location.uuid,
-                    locationName: location.display,
-                    onBedsChanged: refreshWard,
-                    admissionLocation: wardPatientGroupDetails.admissionLocationResponse?.admissionLocation,
-                  }}
-                />
+                <ExtensionSlot name={wardBedsSlotName} state={wardBedsSlotState} />
               )}
             </TabPanel>
           )}
