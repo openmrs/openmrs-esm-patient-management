@@ -61,7 +61,10 @@ const CalendarServiceFilter: React.FC<CalendarServiceFilterProps> = ({ selectedS
   const label =
     selectedServiceUuids.length === 0
       ? t('allServices', 'All services')
-      : t('serviceSelectionCount', '{{count}} service(s)', { count: selectedServiceUuids.length });
+      : t('selectedServicesCount', '{{count}} services', {
+          count: selectedServiceUuids.length,
+          defaultValue_one: '{{count}} service',
+        });
 
   return (
     <MultiSelect

@@ -383,7 +383,7 @@ describe('Appointment calendar view', () => {
     await user.click(screen.getByRole('combobox', { name: /^service$/i }));
     await user.click(screen.getByRole('option', { name: /HIV Clinic/i }));
 
-    expect(screen.getByText('1 service(s)')).toBeInTheDocument();
+    expect(screen.getByText('1 service')).toBeInTheDocument();
     expect(mockUseAppointmentsCalendar.mock.calls.at(-1)?.[2]).toEqual({
       providerUuids: [],
       serviceUuids: ['53d58ff1-0c45-4e2e-9bd2-9cc826cb46e1'],
@@ -417,7 +417,7 @@ describe('Appointment calendar view', () => {
 
     renderCalendar();
 
-    expect(screen.getByText('1 service(s)')).toBeInTheDocument();
+    expect(screen.getByText('1 service')).toBeInTheDocument();
     expect(mockUseAppointmentsCalendar.mock.calls.at(-1)?.[2]).toEqual({
       providerUuids: [],
       serviceUuids: ['53d58ff1-0c45-4e2e-9bd2-9cc826cb46e1'],

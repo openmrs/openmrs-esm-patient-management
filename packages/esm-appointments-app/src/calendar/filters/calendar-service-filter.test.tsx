@@ -65,7 +65,7 @@ describe('CalendarServiceFilter', () => {
   it('shows the number of selected services in the trigger label', () => {
     render(<CalendarServiceFilter selectedServiceUuids={[hivClinic.uuid, outpatient.uuid]} onChange={vi.fn()} />);
 
-    expect(screen.getByText('2 service(s)')).toBeInTheDocument();
+    expect(screen.getByText('2 services')).toBeInTheDocument();
     expect(screen.queryByText('All services')).not.toBeInTheDocument();
   });
 
