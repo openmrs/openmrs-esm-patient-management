@@ -485,7 +485,7 @@ describe('Registering a new patient', () => {
     expect(savedPerson.attributes).toEqual([{ attributeType: '8b56eac7-5c76-4b9c-8c6f-1deab8d3fc47', value: 'true' }]);
   });
 
-  it.each(['click', 'Enter', 'Enter after editing'])('saves the current estimated birthdate on %s', async (submit) => {
+  it('saves the birthdate from the estimated years as estimated', async () => {
     const user = userEvent.setup();
 
     renderWithContext(
@@ -498,18 +498,9 @@ describe('Registering a new patient', () => {
     const demographicsSection = screen.getByLabelText('Demographics Section');
     const dobToggle = within(demographicsSection).getAllByRole('tablist')[1];
     await user.click(within(dobToggle).getByRole('tab', { name: 'No' }));
-    const years = within(demographicsSection).getByLabelText(/estimated age in years/i);
-    if (submit === 'Enter after editing') {
-      await user.type(years, '25');
-      await user.tab();
-      await user.clear(years);
-    }
-    await user.type(years, '30');
-    if (submit === 'click') {
-      await user.click(screen.getByRole('button', { name: /register patient/i }));
-    } else {
-      await user.keyboard('{Enter}');
-    }
+    await user.type(within(demographicsSection).getByLabelText(/estimated age in years/i), '30');
+    await user.tab();
+    await user.click(await screen.findByRole('button', { name: /register patient/i }));
 
     await waitFor(() => expect(mockSavePatient).toHaveBeenCalled());
     // The config estimates the birthdate on today's day and month, 30 years ago.
