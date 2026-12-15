@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MultiSelect } from '@carbon/react';
 import { useLocations } from '@openmrs/esm-framework';
@@ -37,6 +37,19 @@ const CalendarLocationFilter: React.FC<CalendarLocationFilterProps> = ({ selecte
     () => items.filter((item) => selectedLocationUuids.includes(item.id)),
     [items, selectedLocationUuids],
   );
+
+  // Drop saved UUIDs that no longer match a location (e.g. retired since being picked).
+  // useLocations returns an empty list while loading, so only prune once locations are in.
+  useEffect(() => {
+    if (items.length === 0) {
+      return;
+    }
+    const knownUuids = new Set(items.map((item) => item.id));
+    const validUuids = selectedLocationUuids.filter((uuid) => knownUuids.has(uuid));
+    if (validUuids.length !== selectedLocationUuids.length) {
+      onChange(validUuids);
+    }
+  }, [items, onChange, selectedLocationUuids]);
 
   const handleChange = useCallback(
     ({ selectedItems }: { selectedItems: Array<LocationFilterItem> | null }) => {
