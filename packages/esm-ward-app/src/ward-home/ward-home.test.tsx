@@ -2,10 +2,10 @@ import React from 'react';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { ExtensionSlot, useFeatureFlag, useSession, userHasAccess } from '@openmrs/esm-framework';
+import { ExtensionSlot, useDefineAppContext, useFeatureFlag, useSession, userHasAccess } from '@openmrs/esm-framework';
 import type * as SWR from 'swr';
 import { renderWithSwr } from 'tools';
-import useWardLocation from '../hooks/useWardLocation';
+import useWardLocation, { useWardLocationFromUrl } from '../hooks/useWardLocation';
 import { useWardPatientGrouping } from '../hooks/useWardPatientGrouping';
 import { useMotherChildrenRelationshipsByPatient } from '../ward-view/maternal-ward/maternal-ward-view.resource';
 import { useWardConfig } from '../ward-view/ward-view.resource';
@@ -14,6 +14,8 @@ import WardHome from './ward-home.component';
 const { mockMutate } = vi.hoisted(() => ({ mockMutate: vi.fn() }));
 
 const mockUseWardLocation = vi.mocked(useWardLocation);
+const mockUseWardLocationFromUrl = vi.mocked(useWardLocationFromUrl);
+const mockUseDefineAppContext = vi.mocked(useDefineAppContext);
 const mockUseWardPatientGrouping = vi.mocked(useWardPatientGrouping);
 const mockUseWardConfig = vi.mocked(useWardConfig);
 const mockUseMotherChildrenRelationshipsByPatient = vi.mocked(useMotherChildrenRelationshipsByPatient);
@@ -24,6 +26,7 @@ const mockUserHasAccess = vi.mocked(userHasAccess);
 
 vi.mock('../hooks/useWardLocation', () => ({
   default: vi.fn(),
+  useWardLocationFromUrl: vi.fn(),
 }));
 
 vi.mock('../hooks/useWardPatientGrouping', () => ({
@@ -66,13 +69,16 @@ vi.mock('swr', async (importOriginal) => {
   };
 });
 
+const wardLocation = {
+  location: { uuid: 'ward-location-uuid', display: 'Ward A' },
+  isLoadingLocation: false,
+  errorFetchingLocation: undefined,
+  invalidLocation: false,
+};
+
 beforeEach(() => {
-  mockUseWardLocation.mockReturnValue({
-    location: { uuid: 'ward-location-uuid', display: 'Ward A' },
-    isLoadingLocation: false,
-    errorFetchingLocation: undefined,
-    invalidLocation: false,
-  });
+  mockUseWardLocation.mockReturnValue(wardLocation);
+  mockUseWardLocationFromUrl.mockReturnValue(wardLocation);
   mockUseWardPatientGrouping.mockReturnValue({
     allWardPatientUuids: new Set<string>(),
     isLoading: false,
@@ -98,6 +104,15 @@ describe('WardHome', () => {
     expect(screen.getByRole('heading', { name: 'Ward A' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Ward view' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Beds' })).toBeInTheDocument();
+  });
+
+  it('shares the ward location it resolved with ward view extensions and workspaces', () => {
+    renderWithSwr(<WardHome />);
+
+    expect(mockUseDefineAppContext).toHaveBeenCalledWith(
+      'ward-view-context',
+      expect.objectContaining({ wardLocation }),
+    );
   });
 
   it('shows the ward view by default', () => {

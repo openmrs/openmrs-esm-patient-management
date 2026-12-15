@@ -10,7 +10,7 @@ import {
 } from '@openmrs/esm-framework';
 import { useTranslation } from 'react-i18next';
 import { useSWRConfig } from 'swr';
-import useWardLocation from '../hooks/useWardLocation';
+import { useWardLocationFromUrl } from '../hooks/useWardLocation';
 import { useWardPatientGrouping } from '../hooks/useWardPatientGrouping';
 import { type MaternalWardViewContext, type WardViewContext } from '../types';
 import { useMotherChildrenRelationshipsByPatient } from '../ward-view/maternal-ward/maternal-ward-view.resource';
@@ -26,7 +26,8 @@ const admissionLocationKeyPrefix = `${restBaseUrl}/admissionLocation/`;
 
 const WardHome: React.FC = () => {
   const { t } = useTranslation();
-  const { location, invalidLocation, isLoadingLocation } = useWardLocation();
+  const wardLocation = useWardLocationFromUrl();
+  const { location, invalidLocation, isLoadingLocation } = wardLocation;
   const { mutate } = useSWRConfig();
   const session = useSession();
   const [selectedTabIndex, setSelectedTabIndex] = useState(wardViewTabIndex);
@@ -42,6 +43,7 @@ const WardHome: React.FC = () => {
   useDefineAppContext<WardViewContext>('ward-view-context', {
     wardPatientGroupDetails,
     WardPatientHeader,
+    wardLocation,
   });
 
   // The maternal ward view relies on mother/child relationships for its beds and admission requests.
