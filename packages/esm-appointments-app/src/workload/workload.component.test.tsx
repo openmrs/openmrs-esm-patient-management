@@ -34,6 +34,22 @@ describe('Workload', () => {
     expect(dayjs(monthlyDate).format('YYYY-MM-DD')).toBe(today);
   });
 
+  it('requests the month distribution so every day with appointments shows its count', () => {
+    render(
+      <BrowserRouter>
+        <Workload
+          selectedService="Outpatient"
+          appointmentDate={new Date(2024, 0, 4)}
+          onWorkloadDateChange={vi.fn()}
+        />
+      </BrowserRouter>,
+    );
+
+    const [, distributionType] = mockUseMonthlyCalendarDistribution.mock.calls.at(-1);
+
+    expect(distributionType).toBe('month');
+  });
+
   it('keeps showing the last defined appointment date when the date becomes undefined', () => {
     const appointmentDate = new Date(2024, 0, 4);
 
