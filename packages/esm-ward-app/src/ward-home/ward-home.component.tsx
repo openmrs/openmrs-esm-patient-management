@@ -3,6 +3,7 @@ import { Tab, TabList, TabPanel, TabPanels, Tabs } from '@carbon/react';
 import {
   ExtensionSlot,
   restBaseUrl,
+  useAssignedExtensions,
   useDefineAppContext,
   useFeatureFlag,
   userHasAccess,
@@ -22,6 +23,7 @@ import { getWardViewHeaderConfig } from './ward-view-header-config';
 import styles from './ward-home.scss';
 
 const wardViewTabIndex = 0;
+const wardBedsSlotName = 'ward-beds-slot';
 const admissionLocationKeyPrefix = `${restBaseUrl}/admissionLocation/`;
 
 const WardHome: React.FC = () => {
@@ -32,8 +34,13 @@ const WardHome: React.FC = () => {
   const session = useSession();
   const [selectedTabIndex, setSelectedTabIndex] = useState(wardViewTabIndex);
   const isBedManagementModuleInstalled = useFeatureFlag('bedmanagement-module');
+  // The Beds tab comes from the bed management app, which a distribution may not include
+  const hasBedsExtension = useAssignedExtensions(wardBedsSlotName).length > 0;
   const canManageBeds =
-    isBedManagementModuleInstalled && Boolean(session?.user) && userHasAccess('Edit Beds', session.user);
+    isBedManagementModuleInstalled &&
+    hasBedsExtension &&
+    Boolean(session?.user) &&
+    userHasAccess('Edit Beds', session.user);
 
   const wardPatientGroupDetails = useWardPatientGrouping();
   const wardConfig = useWardConfig(location?.uuid);
@@ -96,7 +103,7 @@ const WardHome: React.FC = () => {
             <TabPanel className={styles.tabPanel}>
               {selectedTabIndex !== wardViewTabIndex && location?.uuid && (
                 <ExtensionSlot
-                  name="ward-beds-slot"
+                  name={wardBedsSlotName}
                   state={{ locationUuid: location.uuid, locationName: location.display, onBedsChanged: refreshWard }}
                 />
               )}

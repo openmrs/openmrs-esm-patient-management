@@ -2,7 +2,14 @@ import React from 'react';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { ExtensionSlot, useDefineAppContext, useFeatureFlag, useSession, userHasAccess } from '@openmrs/esm-framework';
+import {
+  ExtensionSlot,
+  useAssignedExtensions,
+  useDefineAppContext,
+  useFeatureFlag,
+  useSession,
+  userHasAccess,
+} from '@openmrs/esm-framework';
 import type * as SWR from 'swr';
 import { renderWithSwr } from 'tools';
 import useWardLocation, { useWardLocationFromUrl } from '../hooks/useWardLocation';
@@ -20,6 +27,7 @@ const mockUseWardPatientGrouping = vi.mocked(useWardPatientGrouping);
 const mockUseWardConfig = vi.mocked(useWardConfig);
 const mockUseMotherChildrenRelationshipsByPatient = vi.mocked(useMotherChildrenRelationshipsByPatient);
 const mockExtensionSlot = vi.mocked(ExtensionSlot);
+const mockUseAssignedExtensions = vi.mocked(useAssignedExtensions);
 const mockUseFeatureFlag = vi.mocked(useFeatureFlag);
 const mockUseSession = vi.mocked(useSession);
 const mockUserHasAccess = vi.mocked(userHasAccess);
@@ -91,6 +99,9 @@ beforeEach(() => {
     error: undefined,
   } as unknown as ReturnType<typeof useMotherChildrenRelationshipsByPatient>);
   mockExtensionSlot.mockImplementation(({ name }) => <div data-testid={name} />);
+  mockUseAssignedExtensions.mockReturnValue([{ id: 'ward-beds-administration' }] as ReturnType<
+    typeof useAssignedExtensions
+  >);
   mockUseFeatureFlag.mockReturnValue(true);
   mockUseSession.mockReturnValue({ user: { uuid: 'user-uuid', display: 'admin', privileges: [] } } as never);
   mockUserHasAccess.mockReturnValue(true);
@@ -146,6 +157,17 @@ describe('WardHome', () => {
     expect(screen.getByRole('tab', { name: 'Ward view' })).toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: 'Beds' })).not.toBeInTheDocument();
     expect(screen.queryByTestId('ward-beds-slot')).not.toBeInTheDocument();
+    expect(screen.getByText('Ward view content')).toBeInTheDocument();
+  });
+
+  it('hides the Beds tab when no extension provides its content', () => {
+    mockUseAssignedExtensions.mockReturnValue([]);
+
+    renderWithSwr(<WardHome />);
+
+    expect(mockUseAssignedExtensions).toHaveBeenCalledWith('ward-beds-slot');
+    expect(screen.getByRole('tab', { name: 'Ward view' })).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'Beds' })).not.toBeInTheDocument();
     expect(screen.getByText('Ward view content')).toBeInTheDocument();
   });
 
