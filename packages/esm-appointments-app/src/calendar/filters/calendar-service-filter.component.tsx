@@ -38,8 +38,8 @@ const CalendarServiceFilter: React.FC<CalendarServiceFilterProps> = ({ selectedS
   const { serviceTypes, isLoading, error } = useAppointmentServices();
 
   const items = useMemo<Array<ServiceFilterItem>>(() => {
-    const colorMap = buildServiceColorMap(serviceTypes ?? []);
-    return (serviceTypes ?? []).map((service) => ({
+    const colorMap = buildServiceColorMap(serviceTypes);
+    return serviceTypes.map((service) => ({
       id: service.uuid,
       label: service.name,
       color: colorMap.get(service.uuid),
