@@ -86,4 +86,25 @@ describe('CalendarServiceFilter', () => {
 
     expect(screen.getByRole('combobox', { name: /^service$/i })).toBeDisabled();
   });
+
+  it('shows pre-selected services as checked when the dropdown opens', async () => {
+    const user = userEvent.setup();
+    render(<CalendarServiceFilter selectedServiceUuids={[hivClinic.uuid]} onChange={vi.fn()} />);
+
+    await user.click(screen.getByRole('combobox', { name: /^service/i }));
+
+    expect(screen.getByRole('option', { name: /HIV Clinic/i })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('option', { name: /Outpatient/i })).toHaveAttribute('aria-selected', 'false');
+  });
+
+  it('keeps the existing selection when a second service is added', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<CalendarServiceFilter selectedServiceUuids={[hivClinic.uuid]} onChange={onChange} />);
+
+    await user.click(screen.getByRole('combobox', { name: /^service/i }));
+    await user.click(screen.getByRole('option', { name: /Outpatient/i }));
+
+    expect(onChange).toHaveBeenLastCalledWith([hivClinic.uuid, outpatient.uuid]);
+  });
 });
