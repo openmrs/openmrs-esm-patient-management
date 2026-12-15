@@ -68,4 +68,25 @@ describe('CalendarProviderFilter', () => {
 
     expect(onChange).toHaveBeenLastCalledWith([]);
   });
+
+  it('shows pre-selected providers as checked when the dropdown opens', async () => {
+    const user = userEvent.setup();
+    render(<CalendarProviderFilter selectedProviderUuids={[jamesCook.uuid]} onChange={vi.fn()} />);
+
+    await user.click(screen.getByRole('combobox', { name: /^provider/i }));
+
+    expect(screen.getByRole('option', { name: /doctor - James Cook/i })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('option', { name: /doctor - Amstrong Neil/i })).toHaveAttribute('aria-selected', 'false');
+  });
+
+
+  it('disables the dropdown while providers are loading', () => {
+    mockUseProviders.mockReturnValue({ providers: [], isLoading: true, error: undefined, isValidating: false });
+    const onChange = vi.fn();
+    render(<CalendarProviderFilter selectedProviderUuids={[jamesCook.uuid]} onChange={onChange} />);
+
+    expect(screen.getByRole('combobox', { name: /^provider/i })).toBeDisabled();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
 });
