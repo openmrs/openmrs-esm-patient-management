@@ -1,0 +1,144 @@
+@use '@carbon/colors';
+@use '@carbon/layout';
+@use '@carbon/type';
+
+.container {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  background-color: colors.$white;
+}
+
+.patientHeader {
+  display: flex;
+  align-items: flex-start;
+  gap: layout.$spacing-04;
+  padding: layout.$spacing-05;
+  background-color: colors.$gray-10;
+  border-bottom: 1px solid colors.$gray-20;
+}
+
+.patientPhoto {
+  flex-shrink: 0;
+}
+
+.patientSummary {
+  min-width: 0;
+  flex: 1;
+}
+
+.sectionHeading {
+  @include type.type-style('label-01');
+  color: colors.$gray-70;
+  margin-bottom: layout.$spacing-02;
+}
+
+.patientName {
+  @include type.type-style('heading-03');
+  color: colors.$gray-100;
+  margin: 0 0 layout.$spacing-03;
+  word-break: break-word;
+}
+
+.patientMetaGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: layout.$spacing-03 layout.$spacing-05;
+  margin: 0;
+}
+
+.appointmentBody {
+  flex: 1;
+  padding: layout.$spacing-05;
+  display: flex;
+  flex-direction: column;
+  gap: layout.$spacing-05;
+}
+
+.dateTimeSection {
+  margin: 0;
+}
+
+.dateTimeValue {
+  @include type.type-style('heading-compact-02');
+  color: colors.$gray-100;
+  margin: 0;
+}
+
+.detailsGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: layout.$spacing-05;
+  margin: 0;
+}
+
+.detailItem {
+  min-width: 0;
+}
+
+.detailLabel {
+  @include type.type-style('label-01');
+  color: colors.$gray-70;
+  margin-bottom: layout.$spacing-01;
+}
+
+.detailValue {
+  @include type.type-style('body-compact-01');
+  color: colors.$gray-100;
+  margin: 0;
+  word-break: break-word;
+}
+
+.noteSection {
+  margin: 0;
+}
+
+.noteValue {
+  @include type.type-style('body-01');
+  color: colors.$gray-100;
+  background-color: colors.$gray-10;
+  border-inline-start: 3px solid colors.$gray-40;
+  padding: layout.$spacing-03 layout.$spacing-04;
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.emptyState {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 100%;
+}
+
+.emptyStateMessage {
+  @include type.type-style('body-compact-01');
+  color: colors.$gray-70;
+  padding: layout.$spacing-05;
+  margin: 0;
+}
+
+.buttonSet {
+  position: sticky;
+  bottom: 0;
+  background-color: colors.$white;
+  border-top: 1px solid colors.$gray-20;
+  margin-top: auto;
+  padding: 0;
+}
+
+.tablet {
+  padding: layout.$spacing-06 layout.$spacing-05;
+}
+
+.desktop {
+  padding: 0;
+}
+
+.button {
+  height: layout.$spacing-10;
+  display: flex;
+  align-content: flex-start;
+  align-items: baseline;
+  min-width: 50%;
+}

@@ -1,0 +1,47 @@
+@use '@carbon/layout';
+@use '@openmrs/esm-styleguide/src/vars' as *;
+
+.calendarFilter {
+  min-width: layout.$spacing-11 * 3;
+
+  :global(.cds--list-box) {
+    background-color: $ui-01;
+    border: 1px solid $ui-04;
+    border-radius: 2px;
+  }
+
+  :global(.cds--label) {
+    margin-bottom: layout.$spacing-02;
+  }
+
+  :global(.cds--list-box__menu-item),
+  :global(.cds--list-box__menu-item__option) {
+    height: auto;
+    white-space: normal;
+  }
+
+  :global(.cds--checkbox-label-text) {
+    padding-left: 0;
+    white-space: normal;
+    word-break: break-word;
+  }
+}
+
+:global(.omrs-breakpoint-lt-tablet) .calendarFilter {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
+.serviceOption {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: layout.$spacing-03;
+}
+
+.serviceSwatch {
+  flex-shrink: 0;
+  width: 0.625rem;
+  height: 0.625rem;
+  margin-top: layout.$spacing-02;
+  border-radius: 0.125rem;
+}

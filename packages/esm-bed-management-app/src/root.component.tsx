@@ -4,7 +4,6 @@ import { useLeftNav } from '@openmrs/esm-framework';
 import BedTagAdministrationTable from './bed-tag/bed-tag-administration-table.component';
 import BedTypeAdministrationTable from './bed-type/bed-type-administration-table.component';
 import Home from './home.component';
-import LeftPanel from './left-panel/left-panel.component';
 import WardWithBeds from './ward-with-beds/ward-with-beds.component';
 import styles from './root.scss';
 
@@ -16,7 +15,6 @@ const Root: React.FC = () => {
 
   return (
     <BrowserRouter basename={bedManagementBasename}>
-      <LeftPanel />
       <main className={styles.container}>
         <Routes>
           <Route path="/" element={<Home />} />
