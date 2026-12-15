@@ -48,7 +48,7 @@ describe('CalendarServiceFilter', () => {
     await user.click(screen.getByRole('combobox', { name: /^service$/i }));
 
     expect(screen.getByTestId('service-filter-swatch-service-hiv')).toHaveStyle({ backgroundColor: '#4589ff' });
-    expect(screen.getByTestId('service-filter-swatch-service-outpatient').style.backgroundColor).toBeTruthy();
+    expect(screen.getByTestId('service-filter-swatch-service-outpatient')).toHaveStyle({ backgroundColor: '#73A947' });
   });
 
   it('calls onChange with the selected service uuids', async () => {
