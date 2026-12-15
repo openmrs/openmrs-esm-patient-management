@@ -54,11 +54,44 @@ describe('MonthlyWorkloadView', () => {
     expect(screen.getByText('14 appts')).toBeInTheDocument();
   });
 
+  it('lets keyboard users open a single-service day, dismiss it and navigate to the day view', async () => {
+    const user = userEvent.setup();
+    const onSelectDate = vi.fn();
+    render(
+      <MonthlyWorkloadView
+        dateTime={baseDate}
+        calendarSelectedDate={selectedDate}
+        events={[{ appointmentDate: '2026-06-15', services: singleApptService }]}
+        onSelectDate={onSelectDate}
+      />,
+    );
+
+    await user.tab();
+    const trigger = screen.getByRole('button', { name: /15.*1 appt/i });
+    expect(trigger).toHaveFocus();
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    await user.keyboard('{Enter}');
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Close' })).toHaveFocus();
+    await user.keyboard('{Escape}');
+    expect(trigger).toHaveFocus();
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+    await user.keyboard(' ');
+    await user.tab();
+    await user.tab();
+    expect(screen.getByRole('button', { name: /open day view/i })).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(onSelectDate).toHaveBeenCalledWith('2026-06-15');
+  });
+
   it('shows no count and does not open popover on click when a day has no appointments', async () => {
     const user = userEvent.setup();
     render(<MonthlyWorkloadView dateTime={baseDate} calendarSelectedDate={selectedDate} events={[]} />);
 
     expect(screen.queryByText(/appt/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
 
     const cell = screen.getByTestId('workload-cell-2026-06-15');
     await user.click(cell);
@@ -123,6 +156,31 @@ describe('MonthlyWorkloadView', () => {
 
     await user.click(screen.getByText('+1 more'));
     expect(cell).toHaveAttribute('data-popover-open', 'true');
+  });
+
+  it('returns focus to the overflow button on close and dismisses the popover when tabbing away', async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <MonthlyWorkloadView
+          dateTime={baseDate}
+          calendarSelectedDate={selectedDate}
+          events={[{ appointmentDate: '2026-06-15', services: sampleServices }]}
+        />
+        <button>Next day</button>
+      </>,
+    );
+
+    const more = screen.getByRole('button', { name: '+1 more' });
+    await user.click(more);
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    expect(more).toHaveFocus();
+    await user.keyboard('{Enter}');
+    await user.tab();
+    await user.tab();
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Next day' })).toHaveFocus();
+    expect(more).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('popover lists every service with its count, and close button dismisses it', async () => {
