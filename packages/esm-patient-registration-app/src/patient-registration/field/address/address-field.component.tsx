@@ -132,7 +132,7 @@ export const AddressComponent: React.FC = () => {
     <AddressComponentContainer>
       {useQuickSearch && <AddressSearchComponent addressLayout={orderedAddressFields} />}
       {searchAddressByLevel ? (
-        <AddressHierarchyLevels orderedAddressFields={orderedAddressFields} />
+        <AddressHierarchyLevels orderedAddressFields={orderedAddressFields} mappedFields={orderedFields} />
       ) : (
         orderedAddressFields.map((attributes, index) => (
           <Input
