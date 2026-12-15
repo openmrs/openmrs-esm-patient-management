@@ -81,24 +81,31 @@ export const DobField: React.FC = () => {
     [onBirthdateChange, setFieldTouched],
   );
 
-  // The estimated age when one of its inputs gained focus. Leaving an input without editing it keeps the form unchanged.
-  const estimatedAgeOnFocus = useRef<{ years: unknown; months: unknown } | null>(null);
+  // The estimated age when an input gained focus, or when the birthdate was last calculated. While the age still matches
+  // it, the birthdate is kept, so leaving an input unedited or pressing Enter again does not recalculate it.
+  const previousEstimatedAge = useRef<{ years: number; months: number | string } | null>(null);
   const recordEstimatedAgeOnFocus = useCallback(() => {
-    estimatedAgeOnFocus.current = { years: yearsEstimated.value, months: monthsEstimated.value };
+    previousEstimatedAge.current = { years: yearsEstimated.value, months: monthsEstimated.value };
   }, [yearsEstimated.value, monthsEstimated.value]);
 
   const updateBirthdate = useCallback(() => {
     const isUnchanged =
-      estimatedAgeOnFocus.current?.years === yearsEstimated.value &&
-      estimatedAgeOnFocus.current?.months === monthsEstimated.value;
+      previousEstimatedAge.current?.years === yearsEstimated.value &&
+      previousEstimatedAge.current?.months === monthsEstimated.value;
     if (isUnchanged && birthdateValue) {
+      return;
+    }
+
+    if (monthsEstimated.value < 0 || yearsEstimated.value < 0) {
       return;
     }
 
     const months = +monthsEstimated.value % 12;
     const years = +yearsEstimated.value + Math.floor(monthsEstimated.value / 12);
+    const displayedMonths = months > 0 ? months : '';
+    previousEstimatedAge.current = { years, months: displayedMonths };
     onYearsEstimatedChange(years);
-    onMonthsEstimatedChange(months > 0 ? months : '');
+    onMonthsEstimatedChange(displayedMonths);
     onBirthdateChange(calcBirthdate(years, months, dateOfBirth));
     // The writes above already validate, so marking the fields touched needs no second validation.
     setFieldTouched('yearsEstimated', true, false);
@@ -114,6 +121,13 @@ export const DobField: React.FC = () => {
     dateOfBirth,
     birthdateValue,
   ]);
+
+  // Enter submits the form without blurring the age input, so the birthdate is calculated here as well.
+  const handleAgeKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+      updateBirthdate();
+    }
+  };
 
   return (
     <div className={styles.halfWidthInDesktopView}>
@@ -159,6 +173,7 @@ export const DobField: React.FC = () => {
                 min={0}
                 required
                 {...yearsEstimated}
+                onKeyDown={handleAgeKeyDown}
                 onFocus={recordEstimatedAgeOnFocus}
                 onBlur={() => {
                   onYearsEstimatedBlur();
@@ -177,6 +192,7 @@ export const DobField: React.FC = () => {
                 value={monthsEstimated.value}
                 min={0}
                 {...monthsEstimated}
+                onKeyDown={handleAgeKeyDown}
                 required={!yearsEstimated.value}
                 onFocus={recordEstimatedAgeOnFocus}
                 onBlur={() => {

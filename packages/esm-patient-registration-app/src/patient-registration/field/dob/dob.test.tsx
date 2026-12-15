@@ -220,22 +220,17 @@ describe('Dob', () => {
       }
     });
 
-    it('does not accept negative values for months', async () => {
+    it('keeps negative months invalid on blur without changing the years', async () => {
       const user = userEvent.setup();
-      const { getValues } = renderDobFieldInForm({ birthdateEstimated: true, monthsEstimated: 6 });
+      const { getValues } = renderDobFieldWithValidation({ birthdateEstimated: true, yearsEstimated: 25 });
+      const months = screen.getByLabelText(/estimated age in months/i);
+      await user.clear(months);
+      await user.type(months, '-1');
+      await user.tab();
 
-      const monthsInput = screen.getByLabelText(/estimated age in months/i) as HTMLInputElement;
-      await user.clear(monthsInput);
-      await user.type(monthsInput, '-3');
-
-      // Component logic accepts any number for months (including negative in input)
-      // but the calculation may not work correctly with negative
-      await waitFor(() => {
-        expect(monthsInput.value).toBe('-3');
-      });
-      // Verify the component handles it (may or may not update form value)
-      const formValues = getValues();
-      expect(typeof formValues.monthsEstimated).toBe('number');
+      expect(await screen.findByText('Estimated months cannot be negative')).toBeInTheDocument();
+      expect(getValues().yearsEstimated).toBe(25);
+      expect(getValues().monthsEstimated).toBe(-1);
     });
   });
 
@@ -371,6 +366,22 @@ describe('Dob', () => {
       expect(getValues().birthdate).toEqual(birthdate);
       expect(getValues().yearsEstimated).toBe(36);
       expect(getValues().monthsEstimated).toBe(0);
+    });
+
+    it('recalculates on a second Enter without leaving the years input', async () => {
+      const user = userEvent.setup();
+      const { getValues } = renderDobFieldInForm({ birthdateEstimated: true, yearsEstimated: 25 });
+      const years = screen.getByLabelText(/estimated age in years/i);
+      const expectedYear = new Date().getFullYear();
+      await user.clear(screen.getByLabelText(/estimated age in months/i));
+      await user.click(years);
+      await user.clear(years);
+      await user.keyboard('30{Enter}');
+      expect(getValues().birthdate).toEqual(new Date(expectedYear - 30, 0, 0));
+
+      await user.clear(years);
+      await user.keyboard('25{Enter}');
+      expect(getValues().birthdate).toEqual(new Date(expectedYear - 25, 0, 0));
     });
 
     it('recalculates an existing birthdate when the estimated age is edited', async () => {
