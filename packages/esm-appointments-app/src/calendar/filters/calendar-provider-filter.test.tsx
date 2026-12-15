@@ -79,7 +79,6 @@ describe('CalendarProviderFilter', () => {
     expect(screen.getByRole('option', { name: /doctor - Amstrong Neil/i })).toHaveAttribute('aria-selected', 'false');
   });
 
-
   it('disables the dropdown while providers are loading', () => {
     mockUseProviders.mockReturnValue({ providers: [], isLoading: true, error: undefined, isValidating: false });
     const onChange = vi.fn();
@@ -88,7 +87,6 @@ describe('CalendarProviderFilter', () => {
     expect(screen.getByRole('combobox', { name: /^provider/i })).toBeDisabled();
     expect(onChange).not.toHaveBeenCalled();
   });
-
 
   it('keeps the existing selection when a second provider is added', async () => {
     const user = userEvent.setup();
@@ -101,7 +99,6 @@ describe('CalendarProviderFilter', () => {
     expect(onChange).toHaveBeenLastCalledWith([jamesCook.uuid, amstrongNeil.uuid]);
   });
 
-
   it('leaves the other provider selected when one of two is unticked', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
@@ -113,4 +110,33 @@ describe('CalendarProviderFilter', () => {
     expect(onChange).toHaveBeenLastCalledWith([amstrongNeil.uuid]);
   });
 
+  it('drops selected uuids that are no longer in the provider list once providers have loaded', () => {
+    const onChange = vi.fn();
+    render(
+      <CalendarProviderFilter selectedProviderUuids={[jamesCook.uuid, 'retired-provider-uuid']} onChange={onChange} />,
+    );
+
+    expect(onChange).toHaveBeenCalledWith([jamesCook.uuid]);
+  });
+
+  it('keeps the selection untouched when the provider list fails to load', () => {
+    mockUseProviders.mockReturnValue({
+      providers: [],
+      isLoading: false,
+      error: new Error('boom'),
+      isValidating: false,
+    });
+    const onChange = vi.fn();
+    render(<CalendarProviderFilter selectedProviderUuids={[jamesCook.uuid]} onChange={onChange} />);
+
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('clears the selection when every saved uuid is stale', () => {
+    const onChange = vi.fn();
+    render(<CalendarProviderFilter selectedProviderUuids={['retired-provider-uuid']} onChange={onChange} />);
+
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith([]);
+  });
 });
