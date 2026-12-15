@@ -89,4 +89,28 @@ describe('CalendarProviderFilter', () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
+
+  it('keeps the existing selection when a second provider is added', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<CalendarProviderFilter selectedProviderUuids={[jamesCook.uuid]} onChange={onChange} />);
+
+    await user.click(screen.getByRole('combobox', { name: /^provider/i }));
+    await user.click(screen.getByRole('option', { name: /doctor - Amstrong Neil/i }));
+
+    expect(onChange).toHaveBeenLastCalledWith([jamesCook.uuid, amstrongNeil.uuid]);
+  });
+
+
+  it('leaves the other provider selected when one of two is unticked', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<CalendarProviderFilter selectedProviderUuids={[jamesCook.uuid, amstrongNeil.uuid]} onChange={onChange} />);
+
+    await user.click(screen.getByRole('combobox', { name: /^provider/i }));
+    await user.click(screen.getByRole('option', { name: /doctor - James Cook/i }));
+
+    expect(onChange).toHaveBeenLastCalledWith([amstrongNeil.uuid]);
+  });
+
 });
