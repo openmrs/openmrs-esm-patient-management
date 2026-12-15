@@ -758,6 +758,27 @@ describe('AppointmentForm', () => {
 
       mockDateRangePicker.mockImplementation(dateRangePicker);
     });
+
+    it('gives the weekly days of the week picker an accessible name', async () => {
+      const user = userEvent.setup();
+
+      mockOpenmrsFetch.mockResolvedValue({ data: mockUseAppointmentServiceData } as unknown as FetchResponse);
+
+      const mockDateRangePicker = vi.mocked(OpenmrsDateRangePicker);
+      const dateRangePicker = mockDateRangePicker.getMockImplementation();
+      mockDateRangePicker.mockImplementation((props) => dateRangePicker({ ...props, value: props.value ?? [] }));
+
+      renderWithSwr(<AppointmentForm {...defaultProps} />);
+
+      await waitForLoadingToFinish();
+
+      await user.click(screen.getByRole('switch', { name: /is this a recurring appointment/i }));
+      await user.click(screen.getByRole('radio', { name: /week/i }));
+
+      expect(screen.getByRole('combobox', { name: /days of the week/i })).toBeInTheDocument();
+
+      mockDateRangePicker.mockImplementation(dateRangePicker);
+    });
   });
 
   describe('Appointment Conflicts', () => {
