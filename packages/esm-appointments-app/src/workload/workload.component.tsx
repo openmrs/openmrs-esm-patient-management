@@ -18,18 +18,15 @@ const Workload: React.FC<WorkloadProps> = ({ selectedService, appointmentDate, o
   const { serviceTypes } = useAppointmentServices();
   const serviceUuid = serviceTypes?.find((service) => service.name === selectedService)?.uuid;
 
-  const [selectedTab, setSelectedTab] = useState(0);
-
   const [displayDate, setDisplayDate] = useState(() => appointmentDate ?? new Date());
   if (appointmentDate && appointmentDate !== displayDate) {
     setDisplayDate(appointmentDate);
   }
 
-  const monthlyCalendarWorkload = useMonthlyCalendarDistribution(
-    serviceUuid,
-    selectedTab === 0 ? 'week' : 'month',
-    displayDate,
-  );
+  // The workload calendar below is a month view, so every day of the month needs its count.
+  // Requesting the week distribution sliced the summary to the first 6 days with appointments,
+  // which left every later day of the month showing 0.
+  const monthlyCalendarWorkload = useMonthlyCalendarDistribution(serviceUuid, 'month', displayDate);
 
   const handleDateClick = (pickedDate: Date) => onWorkloadDateChange(pickedDate);
 
