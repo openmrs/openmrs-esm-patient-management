@@ -61,9 +61,9 @@ export const DobField: React.FC = () => {
     (e: { name?: string | number }) => {
       onBirthdateEstimatedChange(e.name === 'unknown');
       onBirthdateChange('');
-      onYearsEstimatedChange(0);
-      // The months input starts blank in estimated mode. Back in exact mode it holds the form's starting value, so
+      // The age inputs start blank in estimated mode. Back in exact mode they hold the form's starting values, so
       // switching modes and back leaves the form unchanged.
+      onYearsEstimatedChange(e.name === 'unknown' ? '' : 0);
       onMonthsEstimatedChange(e.name === 'unknown' ? '' : 0);
       // The writes above already validate, so marking the field touched needs no second validation.
       setFieldTouched('birthdateEstimated', true, false);
@@ -122,9 +122,10 @@ export const DobField: React.FC = () => {
     birthdateValue,
   ]);
 
-  // Enter submits the form without blurring the age input, so the birthdate is calculated here as well.
+  // Enter submits the form without blurring the age input, so the birthdate is calculated here as well. Empty years
+  // are left for validation to report, because the form saves straight away and a blur would read them as 0.
   const handleAgeKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+    if (event.key === 'Enter' && !event.nativeEvent.isComposing && typeof yearsEstimated.value === 'number') {
       updateBirthdate();
     }
   };

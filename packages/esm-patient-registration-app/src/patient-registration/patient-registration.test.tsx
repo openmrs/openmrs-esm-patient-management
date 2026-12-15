@@ -519,6 +519,30 @@ describe('Registering a new patient', () => {
     expect(savedPerson.birthdate).toBe(`${today.getFullYear() - 30}-${today.getMonth() + 1}-${today.getDate()}`);
   });
 
+  it('does not save on Enter after the estimated years are cleared', async () => {
+    const user = userEvent.setup();
+
+    renderWithContext(
+      <PatientRegistration savePatientForm={FormManager.savePatientFormOnline} />,
+      ResourcesContextProvider,
+      mockResourcesContextValue,
+    );
+
+    await fillRequiredFields();
+    const demographicsSection = screen.getByLabelText('Demographics Section');
+    const dobToggle = within(demographicsSection).getAllByRole('tablist')[1];
+    await user.click(within(dobToggle).getByRole('tab', { name: 'No' }));
+    const years = within(demographicsSection).getByLabelText(/estimated age in years/i);
+    await user.type(years, '25');
+    await user.type(within(demographicsSection).getByLabelText(/estimated age in months/i), '6');
+    await user.tab();
+    await user.clear(years);
+    await user.keyboard('{Enter}');
+
+    expect(await screen.findByText('Estimated years required')).toBeInTheDocument();
+    expect(mockSavePatient).not.toHaveBeenCalled();
+  });
+
   it('should not save the patient if validation fails', async () => {
     const user = userEvent.setup();
     const mockSavePatientForm = vi.fn();

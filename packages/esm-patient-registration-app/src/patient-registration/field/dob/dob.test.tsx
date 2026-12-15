@@ -110,6 +110,20 @@ describe('Dob', () => {
       expect(screen.queryByLabelText(/date of birth/i)).not.toBeInTheDocument();
     });
 
+    it('starts the estimated age inputs blank, so typed years are shown as typed', async () => {
+      const user = userEvent.setup();
+      renderDobFieldInForm({ birthdate: '', birthdateEstimated: false, yearsEstimated: 0, monthsEstimated: 0 });
+      await user.click(screen.getByRole('tab', { name: /no/i }));
+      const years = screen.getByLabelText<HTMLInputElement>(/estimated age in years/i);
+      expect(years.value).toBe('');
+      expect(screen.getByLabelText<HTMLInputElement>(/estimated age in months/i).value).toBe('');
+
+      await user.type(years, '25');
+      await user.tab();
+
+      expect(years.value).toBe('25');
+    });
+
     it('shows date picker when user selects "known"', async () => {
       const user = userEvent.setup();
       renderDobFieldInForm({ birthdate: '', birthdateEstimated: true, yearsEstimated: 0, monthsEstimated: 0 });
@@ -658,7 +672,7 @@ describe('Dob', () => {
       expect(getValues()).toMatchObject({
         birthdateEstimated: true,
         birthdate: '',
-        yearsEstimated: 0,
+        yearsEstimated: '',
         monthsEstimated: '',
       });
 
