@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Layer, Select, SelectItem } from '@carbon/react';
 import { reportError } from '@openmrs/esm-framework';
 import { useConceptAnswers } from '../field.resource';
+import { useRequiredRule } from '../../validation/pattern-rules';
 import type { FieldPath } from 'react-hook-form';
 import type { FormValues, PersonAttributeTypeResponse } from '../../patient-registration.types';
 import styles from './../field.scss';
@@ -34,8 +35,21 @@ export function CodedPersonAttributeField({
   const fieldName = `attributes.${personAttributeType.uuid}`;
   const {
     field: { value, onChange, onBlur, ref },
+    fieldState: { error: fieldError, isTouched },
   } = useController<FormValues>({ name: fieldName as FieldPath<FormValues> });
   const [error, setError] = useState(false);
+  // Not for a field without answers, which renders nothing and must not block the save. While the answers load the
+  // rule holds the save, since the select is not there yet to hold it natively.
+  useRequiredRule(
+    required && !error
+      ? {
+          path: fieldName,
+          required: true,
+          label: label ?? personAttributeType?.display,
+          message: t('fieldRequired', 'Required'),
+        }
+      : null,
+  );
 
   useEffect(() => {
     if (!answerConceptSetUuid && !customConceptAnswers.length) {
@@ -103,6 +117,8 @@ export function CodedPersonAttributeField({
             required={required}
             name={fieldName}
             value={value as string}
+            invalid={!!(isTouched && fieldError)}
+            invalidText={fieldError?.message}
             onChange={onChange}
             onBlur={onBlur}
             ref={ref}>

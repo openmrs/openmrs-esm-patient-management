@@ -18,7 +18,7 @@ import { builtInSections, type RegistrationConfig, type SectionDefinition } from
 import { cancelRegistration, filterOutUndefinedPatientIdentifiers, scrollIntoView } from './patient-registration-utils';
 import { getValidationSchema } from './validation/patient-registration-validation';
 import { validateRegistrationForm } from './validation/validate-registration-form';
-import { createPatternRuleRegistry, PatternRulesProvider } from './validation/pattern-rules';
+import { createPatternRuleRegistry, isRequiredRule, PatternRulesProvider } from './validation/pattern-rules';
 import { DummyDataInput } from './input/dummy-data/dummy-data-input.component';
 import { useFormHelpers, useRevalidateOnChange, useStableFormValues } from './form-adapter';
 import { getLeafPaths, removeUndefinedLeaves } from './form-values-utils';
@@ -246,12 +246,32 @@ const PatientRegistrationFormContent: React.FC<PatientRegistrationFormContentPro
     }
   };
 
+  /** The label the attribute's field shows: from its required rule, else from the config. */
+  const getAttributeLabel = (uuid: string) => {
+    const path = `attributes.${uuid}`;
+    const rule = patternRules.getRules().find((rule) => isRequiredRule(rule) && rule.path === path);
+    if (rule && isRequiredRule(rule)) {
+      return rule.label;
+    }
+    const field = config.fieldDefinitions.find((definition) => definition.uuid === uuid);
+    // A field definition's label defaults to ''
+    if (field?.label || field?.id) {
+      return field.label || field.id;
+    }
+    // The built-in phone field is configured in fieldConfigurations, not fieldDefinitions
+    return uuid === config.fieldConfigurations?.phone?.personAttributeUuid
+      ? t('phoneNumberInputLabelText', 'Phone number')
+      : uuid;
+  };
+
   const getDescription = (errors: Record<string, unknown>): React.JSX.Element => {
     return (
       <ul style={{ listStyle: 'inside' }}>
-        {Object.keys(errors).map((error, index) => {
-          return <li key={index}>{t(`${error}LabelText`, error)}</li>;
-        })}
+        {Object.keys(errors).flatMap((error) =>
+          error === 'attributes'
+            ? Object.keys(errors.attributes).map((uuid) => <li key={uuid}>{getAttributeLabel(uuid)}</li>)
+            : [<li key={error}>{t(`${error}LabelText`, error)}</li>],
+        )}
       </ul>
     );
   };
@@ -338,7 +358,13 @@ const PatientRegistrationFormContent: React.FC<PatientRegistrationFormContentPro
             type="submit"
             onClick={async () => {
               await trigger();
-              displayErrors(validateRegistrationForm(validationSchema, getValues()));
+              const errors = validateRegistrationForm(validationSchema, getValues());
+              displayErrors(errors);
+              // A required attribute's native validation blocks the submit, which is what marks the fields touched.
+              // Touch the attributes with errors here, so each shows its message.
+              for (const uuid of Object.keys(errors.attributes ?? {})) {
+                setFieldTouched(`attributes.${uuid}`, true, false);
+              }
             }}
             // Current session and identifiers are required for patient registration.
             // If currentSession or identifierTypes are not available, then the

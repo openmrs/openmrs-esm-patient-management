@@ -120,6 +120,50 @@ describe('TextPersonAttributeField', () => {
     });
   });
 
+  describe('Required rule', () => {
+    it('registers the required rule for a required attribute', () => {
+      const registry = createPatternRuleRegistry();
+      renderWithRegistrationForm(
+        <PatternRulesProvider registry={registry}>
+          <TextPersonAttributeField id="attributeId" personAttributeType={mockPersonAttributeType} required />
+        </PatternRulesProvider>,
+      );
+
+      expect(registry.getRules()).toEqual([
+        { path: attributeName, required: true, label: 'Referred by', message: 'Required' },
+      ]);
+    });
+
+    it('registers no required rule for an optional attribute', () => {
+      const registry = createPatternRuleRegistry();
+      renderWithRegistrationForm(
+        <PatternRulesProvider registry={registry}>
+          <TextPersonAttributeField id="attributeId" personAttributeType={mockPersonAttributeType} />
+        </PatternRulesProvider>,
+      );
+
+      expect(registry.getRules()).toEqual([]);
+    });
+
+    it('shows "Required" under a required field left empty once it is touched', async () => {
+      const user = userEvent.setup();
+      renderWithRegistrationForm(
+        <>
+          <TouchAll name={attributeName} />
+          <TextPersonAttributeField id="attributeId" personAttributeType={mockPersonAttributeType} required />
+        </>,
+        { withValidation: true, config: validationConfig },
+      );
+      const textbox = screen.getByRole('textbox', { name: /referred by/i });
+      expect(screen.queryByText('Required')).not.toBeInTheDocument();
+
+      await user.click(screen.getByRole('button', { name: 'touch all' }));
+
+      expect(await screen.findByText('Required')).toBeInTheDocument();
+      expect(textbox).toHaveAttribute('aria-invalid', 'true');
+    });
+  });
+
   describe('Input validation', () => {
     it('validates the input with the provided validationRegex', async () => {
       const user = userEvent.setup();
