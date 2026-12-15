@@ -1,8 +1,9 @@
-import React, { useCallback, useEffect } from 'react';
+import React, { useCallback, useEffect, useMemo } from 'react';
 import classNames from 'classnames';
 import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import {
+  ActionableNotification,
   Button,
   ButtonSet,
   ComboBox,
@@ -34,6 +35,7 @@ import styles from './bed-form.workspace.scss';
 
 const OCCUPANCY_STATUSES = ['AVAILABLE', 'OCCUPIED'] as const;
 type OccupancyStatus = (typeof OCCUPANCY_STATUSES)[number];
+const MAX_PLAIN_TEXT_ERROR_LENGTH = 500;
 
 function getErrorMessage(error: unknown): string | undefined {
   if (!error || typeof error !== 'object') {
@@ -42,19 +44,31 @@ function getErrorMessage(error: unknown): string | undefined {
 
   const fetchError = error as {
     message?: string;
-    responseBody?: string | { message?: string; error?: { message?: string } };
+    responseBody?:
+      | string
+      | {
+          message?: string;
+          error?: {
+            message?: string;
+            globalErrors?: Array<{ message?: string }>;
+          };
+        };
   };
 
-  if (typeof fetchError.responseBody === 'string' && fetchError.responseBody) {
-    return fetchError.responseBody;
+  if (typeof fetchError.responseBody === 'string') {
+    const text = fetchError.responseBody.trim();
+    if (text && text.length <= MAX_PLAIN_TEXT_ERROR_LENGTH && !/<[a-z!/?][^>]*>/i.test(text)) {
+      return text;
+    }
   }
 
   if (fetchError.responseBody && typeof fetchError.responseBody === 'object') {
-    if (fetchError.responseBody.error?.message) {
-      return fetchError.responseBody.error.message;
-    }
-    if (fetchError.responseBody.message) {
-      return fetchError.responseBody.message;
+    const bodyMessage =
+      fetchError.responseBody.error?.globalErrors?.[0]?.message ||
+      fetchError.responseBody.error?.message ||
+      fetchError.responseBody.message;
+    if (bodyMessage) {
+      return bodyMessage;
     }
   }
 
@@ -75,68 +89,85 @@ const BedFormWorkspace: React.FC<Workspace2DefinitionProps<BedFormWorkspaceConfi
   const locationUuid = session?.sessionLocation?.uuid;
   const isEditing = !!bed?.uuid;
   const { admissionLocations } = useLocationsWithAdmissionTag();
-  const { bedTypes, isLoading: isLoadingBedTypes, error: bedTypesError } = useBedType();
+  const {
+    bedTypes,
+    isLoading: isLoadingBedTypes,
+    isValidating: isValidatingBedTypes,
+    error: bedTypesError,
+    mutate: mutateBedTypes,
+  } = useBedType();
   const { bedTags } = useBedTags();
   const { bedTagMappings, isLoading: isLoadingBedTags } = useBedTagMappings(isEditing ? bed?.uuid : undefined);
-  const availableBedTypes = (bedTypes ?? []).filter((type) => !type?.retired);
+  const availableBedTypes = useMemo(() => bedTypes ?? [], [bedTypes]);
+  const isBedTypesUnavailable =
+    isLoadingBedTypes || Boolean(bedTypesError) || (Boolean(isValidatingBedTypes) && !availableBedTypes.length);
 
-  const getRetiredBedTypeError = (bedType: string) =>
-    t('retiredBedTypeInvalid', 'The current bed type "{{bedType}}" is retired. Please select an active bed type.', {
-      bedType,
+  const getRetiredBedTypeError = useCallback(
+    (bedType: string) =>
+      t('retiredBedTypeInvalid', 'The current bed type "{{bedType}}" is retired. Please select an active bed type.', {
+        bedType,
+      }),
+    [t],
+  );
+
+  const bedFormSchema = useMemo(() => {
+    const numberInString = z.string().transform((val, ctx) => {
+      const parsed = parseInt(val);
+      if (isNaN(parsed) || parsed < 1) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: t('validNumberRequired', 'Please enter a valid number'),
+        });
+        return z.NEVER;
+      }
+      return val;
     });
 
-  const numberInString = z.string().transform((val, ctx) => {
-    const parsed = parseInt(val);
-    if (isNaN(parsed) || parsed < 1) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: t('validNumberRequired', 'Please enter a valid number'),
-      });
-      return z.NEVER;
-    }
-    return val;
-  });
+    return z.object({
+      bedNumber: z
+        .string()
+        .min(1, t('bedNumberRequired', 'Bed number is required'))
+        .max(10, t('bedNumberMaxLength', 'Bed number must not exceed 10 characters')),
+      bedRow: numberInString,
+      bedColumn: numberInString,
+      location: z
+        .object({ display: z.string(), uuid: z.string() })
+        .refine((value) => value.display !== '', t('selectValidLocation', 'Please select a valid location')),
+      occupancyStatus: z.enum(['AVAILABLE', 'OCCUPIED']),
+      bedType: z.string().superRefine((value, ctx) => {
+        if (isBedTypesUnavailable) {
+          return;
+        }
 
-  const bedFormSchema = z.object({
-    bedNumber: z
-      .string()
-      .min(1, t('bedNumberRequired', 'Bed number is required'))
-      .max(10, t('bedNumberMaxLength', 'Bed number must not exceed 10 characters')),
-    bedRow: numberInString,
-    bedColumn: numberInString,
-    location: z
-      .object({ display: z.string(), uuid: z.string() })
-      .refine((value) => value.display !== '', t('selectValidLocation', 'Please select a valid location')),
-    occupancyStatus: z.enum(['AVAILABLE', 'OCCUPIED']),
-    bedType: z.string().superRefine((value, ctx) => {
-      if (!value) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: t('selectValidBedType', 'Please select a valid bed type'),
-        });
-        return;
-      }
+        if (!value) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: t('selectValidBedType', 'Please select a valid bed type'),
+          });
+          return;
+        }
 
-      if (!isLoadingBedTypes && !bedTypesError && !availableBedTypes.some((type) => type.name === value)) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: getRetiredBedTypeError(value),
-        });
-      }
-    }),
-    bedTags: z
-      .array(
-        z.object({
-          id: z
-            .union([z.string(), z.number()])
-            .transform((val) => val.toString())
-            .optional(),
-          name: z.string(),
-          uuid: z.string().optional(),
-        }),
-      )
-      .optional(),
-  });
+        if (!availableBedTypes.some((type) => type.name === value)) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: getRetiredBedTypeError(value),
+          });
+        }
+      }),
+      bedTags: z
+        .array(
+          z.object({
+            id: z
+              .union([z.string(), z.number()])
+              .transform((val) => val.toString())
+              .optional(),
+            name: z.string(),
+            uuid: z.string().optional(),
+          }),
+        )
+        .optional(),
+    });
+  }, [availableBedTypes, getRetiredBedTypeError, isBedTypesUnavailable, t]);
 
   type BedFormType = z.infer<typeof bedFormSchema>;
 
@@ -218,6 +249,10 @@ const BedFormWorkspace: React.FC<Workspace2DefinitionProps<BedFormWorkspaceConfi
     isEditing ? await editBed({ bedPayload, bedUuid: bed.uuid }) : await saveBed({ bedPayload });
 
   const onSubmit = async (data: BedFormType) => {
+    if (isBedTypesUnavailable) {
+      return;
+    }
+
     const bedPayload = createBedPayload(data);
 
     try {
@@ -364,37 +399,62 @@ const BedFormWorkspace: React.FC<Workspace2DefinitionProps<BedFormWorkspaceConfi
             </ResponsiveWrapper>
 
             <ResponsiveWrapper>
-              <Controller
-                control={control}
-                name="bedType"
-                render={({ field }) => {
-                  const hasActiveSelectedBedType = availableBedTypes.some((type) => type.name === field.value);
-                  const isRetiredBedType =
-                    isEditing &&
-                    !isLoadingBedTypes &&
-                    !bedTypesError &&
-                    Boolean(field.value) &&
-                    !hasActiveSelectedBedType;
+              <Stack gap={3}>
+                <Controller
+                  control={control}
+                  name="bedType"
+                  render={({ field }) => {
+                    const hasActiveSelectedBedType = availableBedTypes.some((type) => type.name === field.value);
+                    const isRetiredBedType =
+                      isEditing && !isBedTypesUnavailable && Boolean(field.value) && !hasActiveSelectedBedType;
 
-                  return (
-                    <Select
-                      disabled={!availableBedTypes.length}
-                      id="bedType"
-                      invalid={Boolean(errors.bedType?.message) || isRetiredBedType}
-                      invalidText={
-                        errors.bedType?.message || (isRetiredBedType ? getRetiredBedTypeError(field.value) : undefined)
+                    return (
+                      <Select
+                        disabled={isBedTypesUnavailable || !availableBedTypes.length}
+                        id="bedType"
+                        invalid={Boolean(errors.bedType?.message) || isRetiredBedType}
+                        invalidText={
+                          errors.bedType?.message ||
+                          (isRetiredBedType ? getRetiredBedTypeError(field.value) : undefined)
+                        }
+                        labelText={t('bedType', 'Bed Type')}
+                        onChange={field.onChange}
+                        value={hasActiveSelectedBedType ? field.value : ''}>
+                        <SelectItem text={t('selectBedType', 'Select bed type')} value="" />
+                        {availableBedTypes.map((bedType, index) => (
+                          <SelectItem
+                            key={bedType.uuid || `bedType-${index}`}
+                            text={bedType.name}
+                            value={bedType.name}
+                          />
+                        ))}
+                      </Select>
+                    );
+                  }}
+                />
+                {bedTypesError && (
+                  <ActionableNotification
+                    actionButtonLabel={t('retry', 'Retry')}
+                    className={styles.bedTypesErrorNotification}
+                    closeOnEscape={false}
+                    hideCloseButton
+                    inline
+                    kind="error"
+                    lowContrast
+                    onActionButtonClick={() => {
+                      if (!isValidatingBedTypes) {
+                        void mutateBedTypes?.();
                       }
-                      labelText={t('bedType', 'Bed Type')}
-                      onChange={field.onChange}
-                      value={hasActiveSelectedBedType ? field.value : ''}>
-                      <SelectItem text={t('selectBedType', 'Select bed type')} value="" />
-                      {availableBedTypes.map((bedType, index) => (
-                        <SelectItem key={`bedType-${index}`} text={bedType.name} value={bedType.name} />
-                      ))}
-                    </Select>
-                  );
-                }}
-              />
+                    }}
+                    role="alert"
+                    subtitle={t(
+                      'errorLoadingBedTypesSubtitle',
+                      'Could not load bed types. Please retry before saving.',
+                    )}
+                    title={t('errorLoadingBedTypes', 'Error loading bed types')}
+                  />
+                )}
+              </Stack>
             </ResponsiveWrapper>
 
             <ResponsiveWrapper>
@@ -455,7 +515,7 @@ const BedFormWorkspace: React.FC<Workspace2DefinitionProps<BedFormWorkspaceConfi
           </Button>
           <Button
             className={styles.button}
-            disabled={isSubmitting || !isDirty || !hasLocations}
+            disabled={isSubmitting || !isDirty || !hasLocations || isBedTypesUnavailable}
             kind="primary"
             type="submit">
             {isSubmitting ? (

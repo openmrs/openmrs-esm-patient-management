@@ -56,8 +56,8 @@ const mockLocations = [
 ];
 
 const mockBedTypes = [
-  { name: 'Standard', uuid: 'bed-type-uuid-1' },
-  { name: 'ICU', uuid: 'bed-type-uuid-2' },
+  { uuid: 'bed-type-uuid-1', name: 'Standard', displayName: 'Standard', description: 'Standard bed' },
+  { uuid: 'bed-type-uuid-2', name: 'ICU', displayName: 'ICU', description: 'ICU bed' },
 ];
 
 const mockBedTags = [
@@ -118,7 +118,9 @@ describe('BedFormWorkspace', () => {
     mockUseBedType.mockReturnValue({
       bedTypes: mockBedTypes as any,
       isLoading: false,
+      isValidating: false,
       error: null,
+      mutate: vi.fn(),
     });
 
     mockUseBedTags.mockReturnValue({
@@ -273,7 +275,7 @@ describe('BedFormWorkspace', () => {
     renderBedFormWorkspace();
 
     // Fill only bed type (not bed number)
-    const bedTypeSelect = screen.getByLabelText(/bed type/i);
+    const bedTypeSelect = screen.getByRole('combobox', { name: 'Bed Type' });
     await user.selectOptions(bedTypeSelect, 'Standard');
 
     const saveButton = screen.getByRole('button', { name: /save/i });
@@ -393,7 +395,7 @@ describe('BedFormWorkspace', () => {
       },
     });
 
-    const bedTypeSelect = screen.getByLabelText(/bed type/i);
+    const bedTypeSelect = screen.getByRole('combobox', { name: 'Bed Type' });
     expect(bedTypeSelect).toBeInvalid();
     expect(
       screen.getByText('The current bed type "Retired Type" is retired. Please select an active bed type.'),
@@ -424,21 +426,148 @@ describe('BedFormWorkspace', () => {
     });
   });
 
-  it('does not mark bed type invalid while bed types are loading', () => {
+  it('does not mark bed type invalid and blocks saving while bed types are loading', async () => {
+    const user = userEvent.setup();
     mockUseBedType.mockReturnValue({
       bedTypes: [],
       isLoading: true,
+      isValidating: true,
       error: null,
+      mutate: vi.fn(),
     });
 
-    renderBedFormWorkspace({
+    const bedWithRetiredType = {
+      ...mockBedData,
+      bedType: { name: 'Retired Type' },
+    };
+
+    const { rerender } = renderBedFormWorkspace({
+      bed: bedWithRetiredType,
+    });
+
+    const bedTypeSelect = screen.getByRole('combobox', { name: 'Bed Type' });
+    expect(bedTypeSelect).not.toBeInvalid();
+    expect(bedTypeSelect).toBeDisabled();
+
+    const bedNumberInput = screen.getByLabelText(/bed number/i);
+    await user.clear(bedNumberInput);
+    await user.type(bedNumberInput, 'BED-202');
+
+    expect(screen.getByRole('button', { name: /save/i })).toBeDisabled();
+
+    await user.type(bedNumberInput, '{enter}');
+    expect(mockEditBed).not.toHaveBeenCalled();
+
+    mockUseBedType.mockReturnValue({
+      bedTypes: mockBedTypes as any,
+      isLoading: false,
+      isValidating: false,
+      error: null,
+      mutate: vi.fn(),
+    });
+
+    rerender(<BedFormWorkspace {...createWorkspaceProps({ bed: bedWithRetiredType, mutateBeds: mockMutateBeds })} />);
+
+    expect(bedTypeSelect).toBeInvalid();
+    await submitForm(user);
+    expect(mockEditBed).not.toHaveBeenCalled();
+  });
+
+  it('shows a retryable error, blocks saving when bed types fail to load, and recovers after retry', async () => {
+    const user = userEvent.setup();
+    const mockMutateBedTypes = vi.fn();
+    mockEditBed.mockResolvedValue({ data: { uuid: 'bed-uuid-123' } } as any);
+
+    mockUseBedType.mockReturnValue({
+      bedTypes: [],
+      isLoading: false,
+      isValidating: false,
+      error: new Error('Network error'),
+      mutate: mockMutateBedTypes,
+    });
+
+    const { rerender } = renderBedFormWorkspace({
       bed: {
         ...mockBedData,
-        bedType: { name: 'Standard' },
+        bedType: { name: 'NICU' },
       },
     });
 
-    const bedTypeSelect = screen.getByLabelText(/bed type/i);
+    const bedTypeSelect = screen.getByRole('combobox', { name: 'Bed Type' });
+    expect(bedTypeSelect).toBeDisabled();
     expect(bedTypeSelect).not.toBeInvalid();
+    expect(screen.getByText('Error loading bed types')).toBeInTheDocument();
+    expect(screen.getByText('Could not load bed types. Please retry before saving.')).toBeInTheDocument();
+
+    const bedNumberInput = screen.getByLabelText(/bed number/i);
+    await user.clear(bedNumberInput);
+    await user.type(bedNumberInput, 'BED-202');
+
+    expect(screen.getByRole('button', { name: /save/i })).toBeDisabled();
+
+    await user.type(bedNumberInput, '{enter}');
+    expect(mockEditBed).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: /retry/i }));
+    expect(mockMutateBedTypes).toHaveBeenCalledTimes(1);
+
+    mockUseBedType.mockReturnValue({
+      bedTypes: [
+        ...mockBedTypes,
+        { uuid: 'bed-type-uuid-3', name: 'NICU', displayName: 'NICU', description: 'Neonatal ICU' },
+      ] as any,
+      isLoading: false,
+      isValidating: false,
+      error: null,
+      mutate: mockMutateBedTypes,
+    });
+
+    rerender(
+      <BedFormWorkspace
+        {...createWorkspaceProps({ bed: { ...mockBedData, bedType: { name: 'NICU' } }, mutateBeds: mockMutateBeds })}
+      />,
+    );
+
+    expect(screen.queryByText('Error loading bed types')).not.toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Bed Type' })).toHaveValue('NICU');
+    expect(screen.getByRole('combobox', { name: 'Bed Type' })).not.toBeInvalid();
+
+    await submitForm(user);
+
+    await waitFor(() => {
+      expect(mockEditBed).toHaveBeenCalledWith(
+        expect.objectContaining({
+          bedUuid: 'bed-uuid-123',
+          bedPayload: expect.objectContaining({
+            bedNumber: 'BED-202',
+            bedType: 'NICU',
+          }),
+        }),
+      );
+    });
+  });
+
+  it('ignores HTML proxy error pages in responseBody and falls back to Error.message', async () => {
+    const user = userEvent.setup();
+    mockEditBed.mockRejectedValue({
+      message: 'Server responded with 502 (Bad Gateway)',
+      responseBody: '<html><body><h1>502 Bad Gateway</h1></body></html>',
+    });
+
+    renderBedFormWorkspace({ bed: mockBedData });
+
+    const bedNumberInput = screen.getByLabelText(/bed number/i);
+    await user.clear(bedNumberInput);
+    await user.type(bedNumberInput, 'BED-502');
+    await submitForm(user);
+
+    await waitFor(() => {
+      expect(mockShowSnackbar).toHaveBeenCalledWith(
+        expect.objectContaining({
+          kind: 'error',
+          subtitle: 'Server responded with 502 (Bad Gateway)',
+        }),
+      );
+    });
   });
 });
