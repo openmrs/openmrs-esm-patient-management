@@ -13,7 +13,7 @@ interface ServiceFilterItem {
 
 interface CalendarServiceFilterProps {
   selectedServiceUuids: Array<string>;
-  onChange: (selectedUuids: Array<string>) => void;
+  onChange: (selectedServiceUuids: Array<string>) => void;
 }
 
 /** Option row: the service's calendar colour as a swatch, then its name. */
