@@ -53,11 +53,14 @@ describe('CalendarLocationFilter', () => {
     expect(screen.queryByText('All locations')).not.toBeInTheDocument();
   });
 
-  it('renders an empty list while locations have not loaded', () => {
+  it('renders an empty list while locations have not loaded', async () => {
+    const user = userEvent.setup();
     mockUseLocations.mockReturnValue([]);
-
     render(<CalendarLocationFilter selectedLocationUuids={[]} onChange={vi.fn()} />);
 
+    await user.click(screen.getByRole('combobox', { name: /^location$/i }));
+
+    expect(screen.queryAllByRole('option')).toHaveLength(0);
     expect(screen.getByText('All locations')).toBeInTheDocument();
   });
 
