@@ -78,7 +78,7 @@
 
 .sexField {
   :global(.cds--radio-button-wrapper) {
-    margin-bottom: 0.45rem !important;
+    margin-bottom: layout.$spacing-03 !important;
   }
 }
 
