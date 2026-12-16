@@ -24,22 +24,17 @@ const renderFilter = (props: Partial<React.ComponentProps<typeof CalendarFilter>
   );
 
 describe('CalendarFilter', () => {
-  it('shows the "all" label when nothing is selected and the count otherwise', () => {
-    const { rerender } = renderFilter();
-    expect(screen.getByText('All things')).toBeInTheDocument();
+  it('shows the "all" label when nothing is selected', () => {
+    renderFilter();
 
-    rerender(
-      <CalendarFilter
-        id="calendarTestFilter"
-        items={items}
-        selectedUuids={['uuid-a', 'uuid-b']}
-        onChange={vi.fn()}
-        titleText="Thing"
-        allLabel="All things"
-        countLabel={(count) => `${count} things`}
-      />,
-    );
+    expect(screen.getByText('All things')).toBeInTheDocument();
+  });
+
+  it('shows the count label when items are selected', () => {
+    renderFilter({ selectedUuids: ['uuid-a', 'uuid-b'] });
+
     expect(screen.getByText('2 things')).toBeInTheDocument();
+    expect(screen.queryByText('All things')).not.toBeInTheDocument();
   });
 
   it('calls onChange with the ids of the selected items', async () => {
@@ -119,13 +114,20 @@ describe('CalendarFilter', () => {
     expect(onChange).toHaveBeenCalledWith(['uuid-a']);
   });
 
-  it('keeps the selection while loading, on error, or before items arrive', () => {
+  it.each([
+    { name: 'while loading', props: { isLoading: true }, disabled: true },
+    { name: 'on error', props: { error: new Error('boom') }, disabled: false },
+    { name: 'before items arrive', props: { items: [] }, disabled: false },
+  ])('keeps the selection $name', ({ props, disabled }) => {
     const onChange = vi.fn();
-    renderFilter({ selectedUuids: ['stale'], onChange, isLoading: true });
-    renderFilter({ selectedUuids: ['stale'], onChange, error: new Error('boom') });
-    renderFilter({ selectedUuids: ['stale'], onChange, items: [] });
+    renderFilter({ selectedUuids: ['stale'], onChange, ...props });
 
     expect(onChange).not.toHaveBeenCalled();
-    expect(screen.getAllByRole('combobox')[0]).toBeDisabled();
+    const combobox = screen.getByRole('combobox', { name: /^thing/i });
+    if (disabled) {
+      expect(combobox).toBeDisabled();
+    } else {
+      expect(combobox).toBeEnabled();
+    }
   });
 });
