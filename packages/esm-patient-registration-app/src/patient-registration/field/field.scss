@@ -76,6 +76,12 @@
   }
 }
 
+.sexField {
+  :global(.cds--radio-button-wrapper) {
+    margin-bottom: 0.45rem !important;
+  }
+}
+
 .nonCodedCauseOfDeath {
   margin-top: layout.$spacing-04;
 }
