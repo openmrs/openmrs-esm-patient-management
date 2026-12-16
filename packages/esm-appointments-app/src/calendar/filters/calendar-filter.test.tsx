@@ -62,6 +62,56 @@ describe('CalendarFilter', () => {
     expect(screen.getByTestId('custom-uuid-a')).toBeInTheDocument();
   });
 
+  it('shows pre-selected items as checked when the dropdown opens', async () => {
+    const user = userEvent.setup();
+    renderFilter({ selectedUuids: ['uuid-a'] });
+
+    await user.click(screen.getByRole('combobox', { name: /^thing/i }));
+
+    expect(screen.getByRole('option', { name: 'Alpha' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('option', { name: 'Beta' })).toHaveAttribute('aria-selected', 'false');
+  });
+
+  it('keeps the existing selection when a second item is added', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    renderFilter({ selectedUuids: ['uuid-a'], onChange });
+
+    await user.click(screen.getByRole('combobox', { name: /^thing/i }));
+    await user.click(screen.getByRole('option', { name: 'Beta' }));
+
+    expect(onChange).toHaveBeenLastCalledWith(['uuid-a', 'uuid-b']);
+  });
+
+  it('leaves the other item selected when one of two is unticked', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    renderFilter({ selectedUuids: ['uuid-a', 'uuid-b'], onChange });
+
+    await user.click(screen.getByRole('combobox', { name: /^thing/i }));
+    await user.click(screen.getByRole('option', { name: 'Alpha' }));
+
+    expect(onChange).toHaveBeenLastCalledWith(['uuid-b']);
+  });
+
+  it('calls onChange with an empty list when the selection is cleared', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    renderFilter({ selectedUuids: ['uuid-a'], onChange });
+
+    await user.click(screen.getByRole('button', { name: /clear (all )?selected items?/i }));
+
+    expect(onChange).toHaveBeenLastCalledWith([]);
+  });
+
+  it('clears the selection when every saved id is stale', () => {
+    const onChange = vi.fn();
+    renderFilter({ selectedUuids: ['stale'], onChange });
+
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith([]);
+  });
+
   it('drops selected ids that are not in the items once loaded', () => {
     const onChange = vi.fn();
     renderFilter({ selectedUuids: ['uuid-a', 'stale'], onChange });
