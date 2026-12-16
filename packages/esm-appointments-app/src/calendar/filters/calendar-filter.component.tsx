@@ -66,7 +66,7 @@ function CalendarFilter<T extends CalendarFilterItem>({
       id={id}
       items={items}
       itemToElement={itemToElement}
-      itemToString={(item) => item?.label ?? ''}
+      itemToString={(item) => item.label}
       label={label}
       onChange={handleChange}
       selectedItems={selectedItems}
