@@ -1,13 +1,11 @@
-import React, { useCallback, useEffect, useMemo } from 'react';
+import React, { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { MultiSelect } from '@carbon/react';
 import { useAppointmentServices } from '../../hooks/useAppointmentService';
 import { buildServiceColorMap } from '../utils/calendar-colors';
+import CalendarFilter, { type CalendarFilterItem } from './calendar-filter.component';
 import styles from './calendar-filters.scss';
 
-interface ServiceFilterItem {
-  id: string;
-  label: string;
+interface ServiceFilterItem extends CalendarFilterItem {
   color: string;
 }
 
@@ -28,11 +26,7 @@ const ServiceFilterOption = ({ id, label, color }: ServiceFilterItem) => (
   </span>
 );
 
-/**
- * Multi-select used in the calendar header to filter appointments by service.
- * The selected UUIDs are sent to the backend as `serviceUuids` query params;
- * no filtering happens in the browser.
- */
+/** Calendar header filter by service; the selected UUIDs are sent to the backend as `serviceUuids`. */
 const CalendarServiceFilter: React.FC<CalendarServiceFilterProps> = ({ selectedServiceUuids, onChange }) => {
   const { t } = useTranslation();
   const { serviceTypes, isLoading, error } = useAppointmentServices();
@@ -46,51 +40,19 @@ const CalendarServiceFilter: React.FC<CalendarServiceFilterProps> = ({ selectedS
     }));
   }, [serviceTypes]);
 
-  const selectedItems = useMemo(
-    () => items.filter((item) => selectedServiceUuids.includes(item.id)),
-    [items, selectedServiceUuids],
-  );
-
-  // Drop saved UUIDs that no longer match a service (e.g. retired since being picked).
-  useEffect(() => {
-    if (isLoading || error || items.length === 0) {
-      return;
-    }
-    const knownUuids = new Set(items.map((item) => item.id));
-    const validUuids = selectedServiceUuids.filter((uuid) => knownUuids.has(uuid));
-    if (validUuids.length !== selectedServiceUuids.length) {
-      onChange(validUuids);
-    }
-  }, [error, isLoading, items, onChange, selectedServiceUuids]);
-
-  const handleChange = useCallback(
-    ({ selectedItems }: { selectedItems: Array<ServiceFilterItem> | null }) => {
-      onChange((selectedItems ?? []).map((item) => item.id));
-    },
-    [onChange],
-  );
-
-  const label =
-    selectedServiceUuids.length === 0
-      ? t('allServices', 'All services')
-      : t('selectedServicesCount', '{{count}} services', {
-          count: selectedServiceUuids.length,
-          defaultValue_one: '{{count}} service',
-        });
-
   return (
-    <MultiSelect
-      className={styles.calendarFilter}
-      disabled={isLoading}
+    <CalendarFilter
+      allLabel={t('allServices', 'All services')}
+      countLabel={(count) =>
+        t('selectedServicesCount', '{{count}} services', { count, defaultValue_one: '{{count}} service' })
+      }
+      error={error}
       id="calendarServiceFilter"
+      isLoading={isLoading}
       items={items}
       itemToElement={ServiceFilterOption}
-      itemToString={(item) => item?.label ?? ''}
-      label={label}
-      onChange={handleChange}
-      selectedItems={selectedItems}
-      selectionFeedback="fixed"
-      size="sm"
+      onChange={onChange}
+      selectedUuids={selectedServiceUuids}
       titleText={t('service', 'Service')}
     />
   );
