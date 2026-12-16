@@ -11,6 +11,7 @@ import { useAppointmentsStore } from '../store';
 import { launchCreateAppointmentForm } from '../helpers/functions';
 import CalendarProviderFilter from '../calendar/filters/calendar-provider-filter.component';
 import CalendarServiceFilter from '../calendar/filters/calendar-service-filter.component';
+import CalendarLocationFilter from '../calendar/filters/calendar-location-filter.component';
 import styles from './appointments-header.scss';
 
 interface AppointmentHeaderProps {
@@ -21,6 +22,8 @@ interface AppointmentHeaderProps {
   onProviderFilterChange?: (selectedProviderUuids: Array<string>) => void;
   selectedServiceUuids?: Array<string>;
   onServiceFilterChange?: (selectedServiceUuids: Array<string>) => void;
+  selectedLocationUuids?: Array<string>;
+  onLocationFilterChange?: (selectedLocationUuids: Array<string>) => void;
 }
 
 const AppointmentsHeader: React.FC<AppointmentHeaderProps> = ({
@@ -31,6 +34,8 @@ const AppointmentsHeader: React.FC<AppointmentHeaderProps> = ({
   onProviderFilterChange,
   selectedServiceUuids,
   onServiceFilterChange,
+  selectedLocationUuids,
+  onLocationFilterChange,
 }) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -70,6 +75,12 @@ const AppointmentsHeader: React.FC<AppointmentHeaderProps> = ({
               <CalendarProviderFilter
                 selectedProviderUuids={selectedProviderUuids ?? []}
                 onChange={onProviderFilterChange}
+              />
+            )}
+            {onLocationFilterChange && (
+              <CalendarLocationFilter
+                selectedLocationUuids={selectedLocationUuids ?? []}
+                onChange={onLocationFilterChange}
               />
             )}
             <Button kind="primary" renderIcon={Add} size="sm" onClick={() => launchCreateAppointmentForm(t)}>

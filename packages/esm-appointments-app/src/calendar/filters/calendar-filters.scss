@@ -2,7 +2,7 @@
 @use '@openmrs/esm-styleguide/src/vars' as *;
 
 .calendarFilter {
-  min-width: layout.$spacing-11 * 3;
+  min-width: layout.$spacing-12 * 2;
 
   :global(.cds--list-box) {
     background-color: $ui-01;
@@ -12,6 +12,10 @@
 
   :global(.cds--label) {
     margin-bottom: layout.$spacing-02;
+  }
+
+  :global(.cds--list-box__menu) {
+    min-width: layout.$spacing-11 * 3;
   }
 
   :global(.cds--list-box__menu-item),
