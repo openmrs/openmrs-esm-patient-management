@@ -4,6 +4,8 @@ import { toPath } from 'lodash-es';
 import { type RegistrationConfig } from '../../config-schema';
 import { getDatetime } from '../patient-registration.resource';
 import { findPatternViolations, type PatternRule } from './pattern-rules';
+import { unidentifiedPatientAttributeTypeUuid } from '../field/name/name-field.component';
+import { type NameProperty } from '../patient-registration.types';
 
 const deathTimePattern = /^(1[0-2]|0?[1-9]):([0-5]?[0-9])$/;
 
@@ -33,6 +35,7 @@ export function getValidationSchema(
   config: RegistrationConfig,
   t: (key: string, defaultValue: string) => string,
   getPatternRules: () => Array<PatternRule> = () => [],
+  requiredNameParts: Array<{ name: NameProperty; message: string }> = [],
 ): z.ZodType<unknown> {
   const genderValues = config.fieldConfigurations.gender.map((g) => g.value);
   const givenNameRequired = t('givenNameRequired', 'Given name is required');
@@ -103,6 +106,14 @@ export function getValidationSchema(
       const now = new Date();
       const { birthdate, yearsEstimated, deathDate, deathTime, deathTimeFormat } = values;
       const isDead = values.isDead === true;
+
+      if (values.attributes?.[unidentifiedPatientAttributeTypeUuid] !== 'true') {
+        for (const { name, message } of requiredNameParts) {
+          if (!isPresentString(values[name])) {
+            addIssue(name, message);
+          }
+        }
+      }
 
       if (values.addNameInLocalLanguage === true) {
         if (!isPresentString(values.additionalGivenName)) {

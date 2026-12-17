@@ -13,12 +13,13 @@ import {
   type FetchResponse,
   getDefaultsFromConfigSchema,
   OpenmrsDatePicker,
+  openmrsFetch,
   showModal,
   showSnackbar,
   useConfig,
   usePatient,
 } from '@openmrs/esm-framework';
-import type { AddressTemplate, Encounter, FormValues } from './patient-registration.types';
+import type { AddressTemplate, Encounter, FormValues, NameTemplate } from './patient-registration.types';
 import { mockedAddressTemplate } from '__mocks__';
 import { mockPatient, renderWithContext } from 'tools';
 import { saveEncounter, savePatient } from './patient-registration.resource';
@@ -396,6 +397,91 @@ describe('Registering a new patient', () => {
       ...mockOpenmrsConfig,
     });
     mockSavePatient.mockResolvedValue({ data: { uuid: 'new-pt-uuid' }, ok: true } as any);
+  });
+
+  it('keeps the name template fields and their defaults when the form is reinitialised as data loads', async () => {
+    const defaultConfig = getDefaultsFromConfigSchema<RegistrationConfig>(esmPatientRegistrationSchema);
+    mockUseConfig.mockReturnValue({
+      ...defaultConfig,
+      ...mockOpenmrsConfig,
+      fieldConfigurations: {
+        ...defaultConfig.fieldConfigurations,
+        ...mockOpenmrsConfig.fieldConfigurations,
+        name: { ...defaultConfig.fieldConfigurations.name, nameTemplate: 'reinitialised-template' },
+      },
+    } as RegistrationConfig);
+    const nameTemplate: Partial<NameTemplate> = {
+      codeName: 'reinitialised-template',
+      lines: [
+        [{ isToken: 'IS_NAME_TOKEN', displayText: 'Given', codeName: 'givenName' }],
+        [{ isToken: 'IS_NAME_TOKEN', displayText: 'Family', codeName: 'familyName' }],
+        [{ isToken: 'IS_NAME_TOKEN', displayText: 'Second family name', codeName: 'familyName2' }],
+      ],
+      elementDefaults: { familyName2: 'Default' },
+    };
+    vi.mocked(openmrsFetch).mockImplementation(((url: string) =>
+      Promise.resolve({
+        data: url.includes('/nametemplate/') ? nameTemplate : { results: [] },
+      })) as unknown as typeof openmrsFetch);
+    const [initialFormValues, setInitialFormValues] = mockUseInitialFormValues(undefined, undefined);
+    mockUseInitialFormValues.mockReturnValue([initialFormValues, setInitialFormValues]);
+
+    const renderForm = () => (
+      <ResourcesContextProvider value={mockResourcesContextValue}>
+        <PatientRegistration savePatientForm={vi.fn()} />
+      </ResourcesContextProvider>
+    );
+    const { rerender } = render(renderForm());
+    expect(await screen.findByLabelText('Second family name (optional)')).toHaveValue('Default');
+
+    // The initial values change after the template has loaded, as when more patient data finishes loading
+    mockUseInitialFormValues.mockReturnValue([
+      { ...initialFormValues, telephoneNumber: '0712345678' },
+      setInitialFormValues,
+    ]);
+    rerender(renderForm());
+
+    await waitFor(() => expect(screen.getByLabelText('Second family name (optional)')).toHaveValue('Default'));
+  });
+
+  it('requires the name parts the name template marks as required', async () => {
+    const user = userEvent.setup();
+    const defaultConfig = getDefaultsFromConfigSchema<RegistrationConfig>(esmPatientRegistrationSchema);
+    mockUseConfig.mockReturnValue({
+      ...defaultConfig,
+      ...mockOpenmrsConfig,
+      fieldConfigurations: {
+        ...defaultConfig.fieldConfigurations,
+        ...mockOpenmrsConfig.fieldConfigurations,
+        name: { ...defaultConfig.fieldConfigurations.name, nameTemplate: 'required-template' },
+      },
+    } as RegistrationConfig);
+    const nameTemplate: Partial<NameTemplate> = {
+      codeName: 'required-template',
+      lines: [
+        [{ isToken: 'IS_NAME_TOKEN', displayText: 'Given', codeName: 'givenName' }],
+        [{ isToken: 'IS_NAME_TOKEN', displayText: 'Family', codeName: 'familyName' }],
+        [{ isToken: 'IS_NAME_TOKEN', displayText: 'Second family name', codeName: 'familyName2' }],
+      ],
+      requiredElements: ['familyName2'],
+    };
+    vi.mocked(openmrsFetch).mockImplementation(((url: string) =>
+      Promise.resolve({
+        data: url.includes('/nametemplate/') ? nameTemplate : { results: [] },
+      })) as unknown as typeof openmrsFetch);
+    const [initialFormValues, setInitialFormValues] = mockUseInitialFormValues(undefined, undefined);
+    mockUseInitialFormValues.mockReturnValue([initialFormValues, setInitialFormValues]);
+
+    render(
+      <ResourcesContextProvider value={mockResourcesContextValue}>
+        <PatientRegistration savePatientForm={vi.fn()} />
+      </ResourcesContextProvider>,
+    );
+    const secondFamilyName = await screen.findByLabelText('Second family name');
+    await user.click(secondFamilyName);
+    await user.tab();
+
+    expect(await screen.findByText('Second family name is required')).toBeInTheDocument();
   });
 
   it('should render all the required fields and sections', async () => {

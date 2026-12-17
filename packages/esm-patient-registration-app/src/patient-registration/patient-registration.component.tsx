@@ -35,6 +35,13 @@ import { SectionWrapper } from './section/section-wrapper.component';
 import { type CapturePhotoProps, type FormValues } from './patient-registration.types';
 import { type SavePatientForm, SavePatientTransactionManager } from './form-manager';
 import { useInitialFormValues, usePatientUuidMap } from './patient-registration-hooks';
+import { useNameTemplate } from './field/name/name-template.resource';
+import { alwaysRequiredNameFields, withNameTemplateFields } from './field/name/name-template';
+import {
+  getDefaultNameLabel,
+  getNameTemplateLayout,
+  unidentifiedPatientAttributeTypeUuid,
+} from './field/name/name-field.component';
 import BeforeSavePrompt from './before-save-prompt.component';
 import styles from './patient-registration.scss';
 
@@ -58,14 +65,33 @@ const PatientRegistrationForm: React.FC<PatientRegistrationProps> = ({ savePatie
 
   const [initialFormValues, setInitialFormValues] = useInitialFormValues(patientToEdit, uuidOfPatientToEdit);
 
+  const { nameTemplate } = useNameTemplate(config.fieldConfigurations.name.nameTemplate);
+  const formInitialValues = useMemo(
+    () =>
+      withNameTemplateFields(initialFormValues, nameTemplate, {
+        applyDefaults:
+          !uuidOfPatientToEdit && initialFormValues.attributes?.[unidentifiedPatientAttributeTypeUuid] !== 'true',
+      }),
+    [initialFormValues, nameTemplate, uuidOfPatientToEdit],
+  );
+  const requiredNameParts = useMemo(
+    () =>
+      nameTemplate?.lines
+        ? getNameTemplateLayout(nameTemplate, (name) => getDefaultNameLabel(t, name))
+            .filter(({ name, required }) => required && !alwaysRequiredNameFields.includes(name))
+            .map(({ name, label }) => ({ name, message: t('nameFieldRequired', '{{label}} is required', { label }) }))
+        : [],
+    [nameTemplate, t],
+  );
+
   const patternRules = useRef(createPatternRuleRegistry()).current;
   const validationSchema = useMemo(
-    () => getValidationSchema(config, t, patternRules.getRules),
-    [config, t, patternRules],
+    () => getValidationSchema(config, t, patternRules.getRules, requiredNameParts),
+    [config, t, patternRules, requiredNameParts],
   );
 
   const form = useForm<FormValues>({
-    defaultValues: initialFormValues,
+    defaultValues: formInitialValues,
     resolver: createRegistrationResolver(validationSchema),
     mode: 'all',
     // React Hook Form focuses only fields that pass the controller's `ref`, in registration order. The sex, date and
@@ -78,21 +104,21 @@ const PatientRegistrationForm: React.FC<PatientRegistrationProps> = ({ savePatie
   // fields apply on mount. It changes together with the form's reset below, so the two always describe the same state.
   const baselineValuesRef = useRef<FormValues | null>(null);
   if (baselineValuesRef.current === null) {
-    baselineValuesRef.current = cloneDeep(initialFormValues);
+    baselineValuesRef.current = cloneDeep(formInitialValues);
   }
 
   // New initial values reset the values, touched state and errors.
-  const previousInitialFormValues = useRef(initialFormValues);
+  const previousInitialFormValues = useRef(formInitialValues);
   useEffect(() => {
-    if (!isEqual(previousInitialFormValues.current, initialFormValues)) {
-      previousInitialFormValues.current = initialFormValues;
-      baselineValuesRef.current = cloneDeep(initialFormValues);
+    if (!isEqual(previousInitialFormValues.current, formInitialValues)) {
+      previousInitialFormValues.current = formInitialValues;
+      baselineValuesRef.current = cloneDeep(formInitialValues);
       // `keepIsValid` keeps React Hook Form's mounted flag on if a later change reads `formState.isValid`; with the
       // flag off, `getValues` returns the default values and `setValue` events carry no field name. The cost: such a
       // reader sees a stale `isValid` after this reset until the next validation.
-      reset(initialFormValues, { keepIsValid: true });
+      reset(formInitialValues, { keepIsValid: true });
     }
-  }, [initialFormValues, reset]);
+  }, [formInitialValues, reset]);
 
   useEffect(() => {
     exportedInitialFormValuesForTesting = initialFormValues;
