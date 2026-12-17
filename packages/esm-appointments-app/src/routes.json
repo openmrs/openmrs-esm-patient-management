@@ -130,6 +130,12 @@
       "window": "appointments-window"
     },
     {
+      "name": "appointment-details-workspace",
+      "component": "appointmentDetailsWorkspace",
+      "window": "appointments-window",
+      "width": "wider"
+    },
+    {
       "name": "appointments-patient-search-workspace",
       "component": "@openmrs/esm-patient-search-app#patientSearchWorkspace2",
       "window": "appointments-window"

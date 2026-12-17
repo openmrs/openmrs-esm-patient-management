@@ -3,7 +3,7 @@ import { type z } from 'zod';
 import { type FormValues } from '../patient-registration.types';
 import { emptyStringsToUndefined } from './empty-strings-to-undefined';
 
-/** Runs the registration schema and returns Formik-shaped errors: the first message for each path. */
+/** Runs the registration schema and returns the errors as a nested object with the first message for each path. */
 export function validateRegistrationForm(schema: z.ZodType<unknown>, values: FormValues): Record<string, any> {
   const result = schema.safeParse(emptyStringsToUndefined(values));
   if (result.success) {
