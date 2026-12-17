@@ -109,6 +109,18 @@ describe('Address hierarchy: clearing dependent fields', () => {
     }) as unknown as typeof openmrsFetch);
   });
 
+  it('keeps mapped address values when typing in an unmapped field', async () => {
+    const user = userEvent.setup();
+    mockOpenmrsFetch.mockResolvedValueOnce({
+      data: [{ addressField: 'country' }, { addressField: 'stateProvince' }],
+    } as Awaited<ReturnType<typeof openmrsFetch>>);
+    renderAddress({ country: 'Kenya', stateProvince: 'Nairobi' });
+
+    await user.type(await screen.findByLabelText('City/Village (optional)'), 'Westlands');
+
+    expect(getAddressValues()).toEqual({ country: 'Kenya', stateProvince: 'Nairobi', cityVillage: 'Westlands' });
+  });
+
   it('clears every dependent level when the country changes', async () => {
     const user = userEvent.setup();
     renderAddress();
