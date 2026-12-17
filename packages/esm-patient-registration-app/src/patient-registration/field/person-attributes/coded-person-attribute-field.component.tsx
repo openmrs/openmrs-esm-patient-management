@@ -103,7 +103,7 @@ export function CodedPersonAttributeField({
             fieldName: labelText,
             interpolation: { escapeValue: false },
           }),
-          isValid: (value) => hasValue(value) && (!answers.length || answers.some((answer) => answer.uuid === value)),
+          isValid: (value) => hasValue(value) && answers.some((answer) => answer.uuid === value),
         }
       : null,
   );

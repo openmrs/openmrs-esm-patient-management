@@ -585,6 +585,36 @@ describe('ObsField', () => {
       expect('isValid' in rule && rule.isValid('mex')).toBe(true);
     });
 
+    // For example, after all the answers are retired
+    it('does not accept a saved answer when the answers load as an empty list and the field is required', () => {
+      mockUseConceptAnswers.mockReturnValue({ data: [], isLoading: false, error: undefined });
+      const registry = createPatternRuleRegistry();
+      renderWithRegistrationForm(
+        <PatternRulesProvider registry={registry}>
+          <ObsField fieldDefinition={{ ...codedFieldDef, validation: { required: true, matches: null } }} />
+        </PatternRulesProvider>,
+        { initialValues: { obs: {} } },
+      );
+
+      const [rule] = registry.getRules();
+      expect('isValid' in rule && rule.isValid('mex')).toBe(false);
+    });
+
+    it('accepts a saved answer when the answers fail to load and the field is required', () => {
+      mockUseConceptAnswers.mockReturnValue({ data: undefined, isLoading: false, error: new Error('Not found') });
+      const registry = createPatternRuleRegistry();
+      renderWithRegistrationForm(
+        <PatternRulesProvider registry={registry}>
+          <ObsField fieldDefinition={{ ...codedFieldDef, validation: { required: true, matches: null } }} />
+        </PatternRulesProvider>,
+        { initialValues: { obs: {} } },
+      );
+
+      const [rule] = registry.getRules();
+      expect('isValid' in rule && rule.isValid('mex')).toBe(true);
+      expect('isValid' in rule && rule.isValid('')).toBe(false);
+    });
+
     it('renders the select without answers and keeps the saved answer when the answers fail to load', async () => {
       mockUseConceptAnswers.mockReturnValue({ data: undefined, isLoading: false, error: new Error('Not found') });
       const { getValues } = renderObsFieldInForm(codedFieldDef, {

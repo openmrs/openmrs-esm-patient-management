@@ -256,9 +256,11 @@ function CodedObsField({ concept, answerConceptSetUuid, label, required, customC
     fieldState: { error, isTouched },
   } = useController<FormValues>({ name: fieldName as FieldPath<FormValues> });
 
-  const { data: conceptAnswers, isLoading: isLoadingConceptAnswers } = useConceptAnswers(
-    customConceptAnswers.length ? '' : (answerConceptSetUuid ?? concept.uuid),
-  );
+  const {
+    data: conceptAnswers,
+    isLoading: isLoadingConceptAnswers,
+    error: answersError,
+  } = useConceptAnswers(customConceptAnswers.length ? '' : (answerConceptSetUuid ?? concept.uuid));
   const labelText = label || concept?.display;
 
   const answers = useMemo(
@@ -280,7 +282,7 @@ function CodedObsField({ concept, answerConceptSetUuid, label, required, customC
             fieldName: labelText,
             interpolation: { escapeValue: false },
           }),
-          isValid: (value) => hasValue(value) && (!answers.length || answers.some((answer) => answer.uuid === value)),
+          isValid: (value) => hasValue(value) && (!!answersError || answers.some((answer) => answer.uuid === value)),
         }
       : null,
   );
