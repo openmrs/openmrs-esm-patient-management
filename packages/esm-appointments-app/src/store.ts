@@ -55,6 +55,22 @@ export const storeActions = {
   },
 } satisfies Actions<AppointmentsStore>;
 
+export const calendarFiltersActions = {
+  setProviderUuids(_, providerUuids: Array<string>) {
+    return { providerUuids };
+  },
+  setServiceUuids(_, serviceUuids: Array<string>) {
+    return { serviceUuids };
+  },
+  setLocationUuids(_, locationUuids: Array<string>) {
+    return { locationUuids };
+  },
+} satisfies Actions<CalendarFiltersStore>;
+
 export function useAppointmentsStore() {
   return useStoreWithActions(appointmentsStore, storeActions);
+}
+
+export function useCalendarFiltersStore() {
+  return useStoreWithActions(calendarFiltersStore, calendarFiltersActions);
 }
