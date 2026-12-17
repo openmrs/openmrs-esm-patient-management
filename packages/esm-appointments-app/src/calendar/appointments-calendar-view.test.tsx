@@ -9,7 +9,7 @@ import { spaHomePage } from '../constants';
 import AppointmentsCalendarView from './appointments-calendar-view.component';
 import { useAppointmentsCalendar } from '../hooks/useAppointmentsCalendar';
 import { useAppointmentsByDate } from '../hooks/useAppointmentsByDate';
-import { appointmentsStore } from '../store';
+import { calendarFiltersStore } from '../store';
 import { type Appointment } from '../types';
 
 vi.mock('@openmrs/esm-framework', async (importOriginal) => ({
@@ -68,7 +68,7 @@ function latestRequestedDate() {
 
 describe('Appointment calendar view', () => {
   beforeEach(() => {
-    appointmentsStore.setState({ calendarProviderUuids: [], calendarServiceUuids: [], calendarLocationUuids: [] });
+    calendarFiltersStore.setState({ providerUuids: [], serviceUuids: [], locationUuids: [] });
     mockUseLocations.mockReturnValue([
       { uuid: '44c3efb0-2583-4c80-a79e-1f756a03c0a1', display: 'Outpatient Clinic' } as Location,
     ]);
@@ -376,7 +376,7 @@ describe('Appointment calendar view', () => {
   });
 
   it('keeps the provider selection from the store on first render', () => {
-    appointmentsStore.setState({ calendarProviderUuids: ['f9badd80-ab76-11e2-9e96-0800200c9a66'] });
+    calendarFiltersStore.setState({ providerUuids: ['f9badd80-ab76-11e2-9e96-0800200c9a66'] });
 
     renderCalendar();
 
@@ -428,7 +428,7 @@ describe('Appointment calendar view', () => {
   });
 
   it('keeps the service selection from the store on first render', () => {
-    appointmentsStore.setState({ calendarServiceUuids: ['53d58ff1-0c45-4e2e-9bd2-9cc826cb46e1'] });
+    calendarFiltersStore.setState({ serviceUuids: ['53d58ff1-0c45-4e2e-9bd2-9cc826cb46e1'] });
 
     renderCalendar();
 
@@ -480,7 +480,7 @@ describe('Appointment calendar view', () => {
   });
 
   it('keeps the location selection from the store on first render', () => {
-    appointmentsStore.setState({ calendarLocationUuids: ['44c3efb0-2583-4c80-a79e-1f756a03c0a1'] });
+    calendarFiltersStore.setState({ locationUuids: ['44c3efb0-2583-4c80-a79e-1f756a03c0a1'] });
 
     renderCalendar();
 
