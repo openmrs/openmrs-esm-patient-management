@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { launchWorkspace2 } from '@openmrs/esm-framework';
 import { appointmentDetailsWorkspace } from '../../constants';
 import { formatAMPM } from '../../helpers/functions';
-import { type Appointment } from '../../types';
+import { type Appointment, type AppointmentsCalendarFilters } from '../../types';
 import { useAppointmentsByDate } from '../../hooks/useAppointmentsByDate';
 import { CALENDAR_HOURS, formatHourLabel } from '../utils/calendar-colors';
 import { type DailyHourSlot, groupAppointmentsByHour } from './daily-calendar-utils';
@@ -21,6 +21,7 @@ const MINUTES_PER_DAY = 24 * 60;
 interface DailyCalendarViewProps {
   calendarSelectedDate: Dayjs;
   serviceColorMap?: Map<string, string>;
+  filters?: AppointmentsCalendarFilters;
   onOpenInTable?: (hour: number, appointments: Array<Appointment>) => void;
 }
 
@@ -196,13 +197,14 @@ function buildSegments(
 const DailyCalendarView: React.FC<DailyCalendarViewProps> = ({
   calendarSelectedDate,
   serviceColorMap,
+  filters,
   onOpenInTable,
 }) => {
   const { t } = useTranslation();
   const isoDate = calendarSelectedDate.format('YYYY-MM-DD');
   const dayStartMs = calendarSelectedDate.startOf('day').valueOf();
   const dayEndMs = calendarSelectedDate.add(1, 'day').startOf('day').valueOf();
-  const { appointments, isLoading, error } = useAppointmentsByDate(isoDate);
+  const { appointments, isLoading, error } = useAppointmentsByDate(isoDate, filters);
   const [expandedHours, setExpandedHours] = useState<Set<number>>(() => new Set());
 
   const handleSelectAppointment = useCallback((appointment: Appointment) => {

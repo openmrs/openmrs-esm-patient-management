@@ -6,7 +6,7 @@ import dayjs from 'dayjs';
 import { type FetchResponse, launchWorkspace2, navigate, openmrsFetch } from '@openmrs/esm-framework';
 import { renderWithSwr } from 'tools';
 import { appointmentDetailsWorkspace, spaHomePage } from '../../constants';
-import { type Appointment, AppointmentStatus, AppointmentKind } from '../../types';
+import { type Appointment, type AppointmentsCalendarFilters, AppointmentKind, AppointmentStatus } from '../../types';
 import DailyCalendarView, { layoutAppointments } from './daily-calendar-view.component';
 
 const mockOpenmrsFetch = vi.mocked(openmrsFetch);
@@ -890,5 +890,60 @@ describe('DailyCalendarView', () => {
     expect(fireEvent.click(link, { button: 0 })).toBe(false);
     expect(onOpenInTable).toHaveBeenCalledTimes(1);
     expect(onOpenInTable).toHaveBeenCalledWith(9, busyHourAppointments);
+  });
+
+  it('passes active calendar filters to the appointments request and switches from summary card to individual cards when filtered down', async () => {
+    const generalMed = { ...mockAppointment().service, uuid: 'svc-general', name: 'General Medicine' };
+    const hivClinic = { ...mockAppointment().service, uuid: 'svc-hiv', name: 'HIV Clinic' };
+    const allAppointments = [
+      ...[1, 2, 3].map((index) =>
+        mockAppointment({
+          uuid: `gen-${index}`,
+          patient: { identifier: `G-${index}`, name: `General Patient ${index}`, uuid: `pat-g-${index}` },
+          service: generalMed,
+          startDateTime: new Date('2026-06-09T09:00:00').getTime(),
+          endDateTime: new Date('2026-06-09T09:30:00').getTime(),
+        }),
+      ),
+      ...[1, 2].map((index) =>
+        mockAppointment({
+          uuid: `hiv-${index}`,
+          patient: { identifier: `H-${index}`, name: `HIV Patient ${index}`, uuid: `pat-h-${index}` },
+          service: hivClinic,
+          startDateTime: new Date('2026-06-09T09:00:00').getTime(),
+          endDateTime: new Date('2026-06-09T09:30:00').getTime(),
+        }),
+      ),
+    ];
+
+    mockOpenmrsFetch.mockImplementation((url) => {
+      const requestUrl = String(url);
+      if (requestUrl.includes('serviceUuids=svc-hiv')) {
+        return Promise.resolve({ data: allAppointments.slice(3) } as FetchResponse);
+      }
+      return Promise.resolve({ data: allAppointments } as FetchResponse);
+    });
+
+    const { rerender } = renderWithSwr(
+      <DailyCalendarView {...defaultProps} filters={{ providerUuids: [], serviceUuids: [], locationUuids: [] }} />,
+    );
+
+    await screen.findByTestId('hour-summary-card-9');
+
+    const activeFilters: AppointmentsCalendarFilters = {
+      providerUuids: ['prov-1'],
+      serviceUuids: ['svc-hiv'],
+      locationUuids: ['loc-1'],
+    };
+    rerender(<DailyCalendarView {...defaultProps} filters={activeFilters} />);
+
+    await screen.findByText('HIV Patient 1');
+    expect(screen.getByText('HIV Patient 2')).toBeInTheDocument();
+    expect(screen.queryByTestId('hour-summary-card-9')).not.toBeInTheDocument();
+
+    const filteredUrl = String(mockOpenmrsFetch.mock.calls.at(-1)?.[0]);
+    expect(filteredUrl).toContain('providerUuids=prov-1');
+    expect(filteredUrl).toContain('serviceUuids=svc-hiv');
+    expect(filteredUrl).toContain('locationUuids=loc-1');
   });
 });
