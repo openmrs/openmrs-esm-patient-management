@@ -119,7 +119,6 @@ const QueueFields = React.memo(({ patientUuid, setOnSubmit, defaultInitialServic
       if (!isFormValid) throw new Error('Form validation failed');
       const formValues = getValues();
       const selectedQueueLocation = queueLocations.find((location) => location.id === formValues.queueLocation);
-      const queueLocationName = selectedQueueLocation?.name;
       return postQueueEntry(
         visit.uuid,
         formValues.queueService,
