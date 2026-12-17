@@ -9,6 +9,12 @@ interface AppointmentsStore {
   calendarLocationUuids: Array<string>;
 }
 
+interface CalendarFiltersStore {
+  providerUuids: Array<string>;
+  serviceUuids: Array<string>;
+  locationUuids: Array<string>;
+}
+
 export const appointmentsStore = createGlobalStore<AppointmentsStore>(
   'appointments-app',
   {
@@ -19,6 +25,16 @@ export const appointmentsStore = createGlobalStore<AppointmentsStore>(
     calendarLocationUuids: [],
   },
   'sessionStorage',
+);
+
+export const calendarFiltersStore = createGlobalStore<CalendarFiltersStore>(
+  'appointments-calendar-filters',
+  {
+    providerUuids: [],
+    serviceUuids: [],
+    locationUuids: [],
+  },
+  'localStorage',
 );
 
 export const storeActions = {
