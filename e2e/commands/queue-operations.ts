@@ -21,25 +21,33 @@ export const findTestQueue = async (api: APIRequestContext): Promise<TestQueue> 
   if (!statusUuid) {
     throw new Error('E2E_QUEUE_STATUS_UUID must be set to the UUID of the status for patients waiting in a queue');
   }
-  const queuesRes = await api.get(
-    'queue?v=custom:(uuid,name,location:(uuid),allowedPriorities:(uuid,display),allowedStatuses:(uuid,display))',
-  );
-  await expect(queuesRes.ok()).toBeTruthy();
-  const { results: queues } = (await queuesRes.json()) as {
-    results: Array<{
-      uuid: string;
-      name: string;
-      location: { uuid: string };
-      allowedPriorities: Array<{ uuid: string; display: string }>;
-      allowedStatuses: Array<{ uuid: string; display: string }>;
-    }>;
-  };
+  // The backend filters queues by location and pages its results, so ask for just this location's queues and keep
+  // reading pages until one matches.
+  const pageSize = 50;
+  for (let startIndex = 0; ; startIndex += pageSize) {
+    const queuesRes = await api.get(
+      `queue?location=${locationUuid}&limit=${pageSize}&startIndex=${startIndex}&v=custom:(uuid,name,allowedPriorities:(uuid,display),allowedStatuses:(uuid,display))`,
+    );
+    await expect(queuesRes.ok()).toBeTruthy();
+    const { results: queues } = (await queuesRes.json()) as {
+      results: Array<{
+        uuid: string;
+        name: string;
+        allowedPriorities: Array<{ uuid: string; display: string }>;
+        allowedStatuses: Array<{ uuid: string; display: string }>;
+      }>;
+    };
 
-  for (const queue of queues) {
-    const [priority] = queue.allowedPriorities;
-    const status = queue.allowedStatuses.find((s) => s.uuid === statusUuid);
-    if (queue.location?.uuid === locationUuid && priority && status) {
-      return { uuid: queue.uuid, name: queue.name, priority, status };
+    for (const queue of queues) {
+      const [priority] = queue.allowedPriorities;
+      const status = queue.allowedStatuses.find((s) => s.uuid === statusUuid);
+      if (priority && status) {
+        return { uuid: queue.uuid, name: queue.name, priority, status };
+      }
+    }
+
+    if (queues.length < pageSize) {
+      break;
     }
   }
 
