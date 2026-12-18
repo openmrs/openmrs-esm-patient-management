@@ -81,6 +81,7 @@ const QueueRoomForm: React.FC<Workspace2DefinitionProps<QueueRoomWorkspaceProps>
   const {
     control,
     handleSubmit,
+    setValue,
     watch,
     formState: { errors, isSubmitting },
   } = useForm<QueueRoomFormData>({
@@ -163,7 +164,13 @@ const QueueRoomForm: React.FC<Workspace2DefinitionProps<QueueRoomWorkspaceProps>
                     invalid={!!errors.queueLocation}
                     invalidText={errors.queueLocation?.message}
                     labelText={t('queueLocation', 'Queue location')}
-                    onChange={(e) => onChange(e.target.value)}
+                    onChange={(e) => {
+                      onChange(e.target.value);
+                      // The queues offered depend on the location, so a queue picked for the old one no longer applies
+                      if (!isEditMode) {
+                        setValue('queueRoomService', '');
+                      }
+                    }}
                     value={value || ''}>
                     <SelectItem text={t('selectQueueRoomLocation', 'Select a queue room location')} value="" />
                     {queueLocations?.map((location) => (
