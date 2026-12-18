@@ -103,10 +103,12 @@ const AppointmentsHeader: React.FC<AppointmentHeaderProps> = ({
             {showServiceTypeFilter && (
               <MultiSelect
                 id="serviceTypeMultiSelect"
+                hideLabel
                 items={serviceTypeOptions}
                 itemToString={(item) => (item ? item.label : '')}
                 label={t('filterAppointmentsByServiceType', 'Filter appointments by service type')}
                 onChange={handleChangeServiceTypeFilter}
+                titleText={t('filterAppointmentsByServiceType', 'Filter appointments by service type')}
                 type="inline"
                 selectedItems={serviceTypeOptions.filter((item) => appointmentServiceTypes.includes(item.id))}
               />
