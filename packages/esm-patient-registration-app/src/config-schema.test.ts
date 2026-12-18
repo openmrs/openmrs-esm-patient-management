@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { getDefaultsFromConfigSchema } from '@openmrs/esm-framework';
-import { esmPatientRegistrationSchema, type FieldDefinition, type RegistrationConfig } from './config-schema';
+import {
+  defaultDuplicatePatientCheckConfig,
+  esmPatientRegistrationSchema,
+  normalizeDuplicatePatientCheckConfig,
+  type FieldDefinition,
+  type RegistrationConfig,
+} from './config-schema';
 
 const obsFieldDefinition: FieldDefinition = {
   id: 'chief-complaint',
@@ -115,5 +121,55 @@ describe('esmPatientRegistrationSchema fieldDefinitions type validator', () => {
 
   it('rejects an unknown type', () => {
     expect(validateType('textarea')).toMatch(/one of/i);
+  });
+});
+
+describe('duplicate patient check configuration', () => {
+  const [validateMaxSuggestions] = esmPatientRegistrationSchema.duplicatePatientCheck.maxSuggestions._validators;
+  const [validateDebounceDelay] = esmPatientRegistrationSchema.duplicatePatientCheck.debounceDelay._validators;
+
+  it('defaults to disabled, five suggestions, and a 300 ms debounce', () => {
+    const config = buildConfig();
+
+    expect(config.duplicatePatientCheck).toEqual(defaultDuplicatePatientCheckConfig);
+  });
+
+  it.each([1, 5, 20])('accepts %i as a maximum suggestion count', (value) => {
+    expect(validateMaxSuggestions(value)).toBeUndefined();
+  });
+
+  it.each([0, -1, 1.5])('rejects %s as a maximum suggestion count', (value) => {
+    expect(validateMaxSuggestions(value)).toMatch(/positive integer/i);
+  });
+
+  it.each([0, 300, 1500])('accepts %i as a debounce delay', (value) => {
+    expect(validateDebounceDelay(value)).toBeUndefined();
+  });
+
+  it.each([-1, 1.5])('rejects %s as a debounce delay', (value) => {
+    expect(validateDebounceDelay(value)).toMatch(/non-negative integer/i);
+  });
+
+  it('accepts valid configured values', () => {
+    expect(normalizeDuplicatePatientCheckConfig({ enabled: true, maxSuggestions: 8, debounceDelay: 500 })).toEqual({
+      enabled: true,
+      maxSuggestions: 8,
+      debounceDelay: 500,
+    });
+  });
+
+  it('falls back to defaults for invalid values and preserves valid values', () => {
+    expect(
+      normalizeDuplicatePatientCheckConfig({
+        enabled: 'yes' as unknown as boolean,
+        maxSuggestions: 0,
+        debounceDelay: -1,
+      }),
+    ).toEqual(defaultDuplicatePatientCheckConfig);
+    expect(normalizeDuplicatePatientCheckConfig({ enabled: true, maxSuggestions: 3 })).toEqual({
+      enabled: true,
+      maxSuggestions: 3,
+      debounceDelay: defaultDuplicatePatientCheckConfig.debounceDelay,
+    });
   });
 });

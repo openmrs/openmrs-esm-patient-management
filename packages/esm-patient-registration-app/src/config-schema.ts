@@ -35,6 +35,7 @@ export interface Gender {
 }
 
 export interface RegistrationConfig {
+  duplicatePatientCheck: DuplicatePatientCheckConfig;
   sections: Array<string>;
   sectionDefinitions: Array<SectionDefinition>;
   fieldDefinitions: Array<FieldDefinition>;
@@ -90,6 +91,35 @@ export interface RegistrationConfig {
   freeTextFieldConceptUuid: string;
 }
 
+export interface DuplicatePatientCheckConfig {
+  enabled: boolean;
+  maxSuggestions: number;
+  debounceDelay: number;
+}
+
+export const defaultDuplicatePatientCheckConfig: DuplicatePatientCheckConfig = {
+  enabled: false,
+  maxSuggestions: 5,
+  debounceDelay: 300,
+};
+
+/** Returns safe defaults for malformed values in remotely supplied config. */
+export function normalizeDuplicatePatientCheckConfig(
+  config?: Partial<DuplicatePatientCheckConfig> | null,
+): DuplicatePatientCheckConfig {
+  return {
+    enabled: typeof config?.enabled === 'boolean' ? config.enabled : defaultDuplicatePatientCheckConfig.enabled,
+    maxSuggestions:
+      typeof config?.maxSuggestions === 'number' && Number.isInteger(config.maxSuggestions) && config.maxSuggestions > 0
+        ? config.maxSuggestions
+        : defaultDuplicatePatientCheckConfig.maxSuggestions,
+    debounceDelay:
+      typeof config?.debounceDelay === 'number' && Number.isInteger(config.debounceDelay) && config.debounceDelay >= 0
+        ? config.debounceDelay
+        : defaultDuplicatePatientCheckConfig.debounceDelay,
+  };
+}
+
 export const builtInSections: Array<SectionDefinition> = [
   {
     id: 'demographics',
@@ -114,6 +144,36 @@ export const builtInFields = [
 ] as const;
 
 export const esmPatientRegistrationSchema = {
+  duplicatePatientCheck: {
+    enabled: {
+      _type: Type.Boolean,
+      _default: defaultDuplicatePatientCheckConfig.enabled,
+      _description: 'Whether to check for possible duplicate patients during registration. Defaults to false.',
+    },
+    maxSuggestions: {
+      _type: Type.Number,
+      _default: defaultDuplicatePatientCheckConfig.maxSuggestions,
+      _description: 'Maximum number of possible duplicate patient suggestions to display. Defaults to 5.',
+      _validators: [
+        validator(
+          (value: unknown) => typeof value === 'number' && Number.isInteger(value) && value > 0,
+          'Must be a positive integer',
+        ),
+      ],
+    },
+    debounceDelay: {
+      _type: Type.Number,
+      _default: defaultDuplicatePatientCheckConfig.debounceDelay,
+      _description:
+        'Delay in milliseconds before looking up possible duplicates after a form value changes. Defaults to 300 ms.',
+      _validators: [
+        validator(
+          (value: unknown) => typeof value === 'number' && Number.isInteger(value) && value >= 0,
+          'Must be a non-negative integer',
+        ),
+      ],
+    },
+  },
   sections: {
     _type: Type.Array,
     _default: ['demographics', 'contact', 'relationships'],
