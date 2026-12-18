@@ -301,8 +301,27 @@ describe('CurrentVisit', () => {
     expect(mockLaunchWorkspace2).toHaveBeenCalledWith(
       serviceQueuesPatientEncounterWorkspace,
       {},
-      expect.objectContaining({ patientUuid, visitContext: visit, workspaceType: 'vitals' }),
+      expect.objectContaining({
+        patientUuid,
+        visitContext: visit,
+        workspaceType: 'vitals',
+        onEncounterSaved: expect.any(Function),
+      }),
     );
+  });
+
+  it('revalidates the visit when an encounter created from the launched workspace is saved', async () => {
+    const user = userEvent.setup();
+    const mutate = vi.fn();
+    mockUseVisit.mockReturnValue({ visit: visit as any, error: null, isLoading: false, isValidating: false, mutate });
+    render(<CurrentVisit patientUuid={patientUuid} visitUuid={visitUuid} />);
+
+    await user.click(screen.getByRole('button', { name: /visit note form/i }));
+
+    const windowProps = mockLaunchWorkspace2.mock.calls[0][2] as { onEncounterSaved: (encounter?: Encounter) => void };
+    windowProps.onEncounterSaved({ uuid: 'encounter-1' } as Encounter);
+
+    expect(mutate).toHaveBeenCalledWith();
   });
 
   it('revalidates the visit, without passing the saved encounter on, after an encounter is saved', async () => {
@@ -333,6 +352,7 @@ describe('CurrentVisit', () => {
         patient: mockPatient,
         visitContext: visit,
         workspaceType: 'visit-note',
+        onEncounterSaved: expect.any(Function),
       },
     );
   });

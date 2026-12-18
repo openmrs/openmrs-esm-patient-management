@@ -2,8 +2,10 @@ import dayjs from 'dayjs';
 import { type APIRequestContext, expect } from '@playwright/test';
 import { type QueueEntry } from './types';
 
-// Queues, priorities and statuses differ between distros, so we hardcode neither their UUIDs nor their names. We use
-// the first queue at the login location, along with the first priority and status that queue allows.
+// Queues, priorities and statuses differ between distros, so we hardcode neither their UUIDs nor their names. The queue
+// status comes from E2E_QUEUE_STATUS_UUID: it has to be one that lists the entry as waiting, rather than in service or
+// finished, and nothing in the backend marks which that is. We use the first queue at the login location that allows
+// it, along with the first priority that queue allows.
 
 interface TestQueue {
   uuid: string;
@@ -12,9 +14,13 @@ interface TestQueue {
   status: { uuid: string; display: string };
 }
 
-/** Finds a queue at the login location that has at least one allowed priority and one allowed status, and returns it with the first of each. */
+/** Finds a queue at the login location that allows the E2E_QUEUE_STATUS_UUID status, with its first allowed priority. */
 export const findTestQueue = async (api: APIRequestContext): Promise<TestQueue> => {
   const locationUuid = process.env.E2E_LOGIN_DEFAULT_LOCATION_UUID;
+  const statusUuid = process.env.E2E_QUEUE_STATUS_UUID;
+  if (!statusUuid) {
+    throw new Error('E2E_QUEUE_STATUS_UUID must be set to the UUID of the status for patients waiting in a queue');
+  }
   const queuesRes = await api.get(
     'queue?v=custom:(uuid,name,location:(uuid),allowedPriorities:(uuid,display),allowedStatuses:(uuid,display))',
   );
@@ -31,14 +37,14 @@ export const findTestQueue = async (api: APIRequestContext): Promise<TestQueue> 
 
   for (const queue of queues) {
     const [priority] = queue.allowedPriorities;
-    const [status] = queue.allowedStatuses;
+    const status = queue.allowedStatuses.find((s) => s.uuid === statusUuid);
     if (queue.location?.uuid === locationUuid && priority && status) {
       return { uuid: queue.uuid, name: queue.name, priority, status };
     }
   }
 
   throw new Error(
-    `Expected a queue at location ${locationUuid} with at least one allowed priority and one allowed status`,
+    `Expected a queue at location ${locationUuid} that allows the status ${statusUuid} and at least one priority`,
   );
 };
 

@@ -87,3 +87,38 @@ test('Expand a queue entry and open the vitals and visit note workspaces from it
     await expect(page.getByText(/An error has occurred/i)).toHaveCount(0);
   });
 });
+
+test('Saving a visit note from the Current visit tab refreshes the visit summary', async ({ page, patient }) => {
+  const [firstName, lastName] = patient.person.display.split(' ');
+  const workspace = page.locator('#omrs-workspaces-container');
+
+  await test.step("When I expand the patient's queue entry on the waiting list", async () => {
+    await expandQueueEntry(page, `${firstName} ${lastName}`);
+    await expect(page.getByRole('tab', { name: /current visit/i })).toBeVisible();
+    await expect(page.getByText(/there are no encounters for this visit/i)).toBeVisible();
+  });
+
+  await test.step('And I write a visit note and save the form', async () => {
+    await page.getByRole('button', { name: /visit note form/i }).click();
+    // The form won't save without a primary diagnosis.
+    const diagnosisSearch = workspace.getByPlaceholder(/search for a diagnosis/i);
+    await diagnosisSearch.fill('Asthma');
+    await expect(workspace.getByRole('button', { name: 'Asthma', exact: true })).toBeVisible();
+    await diagnosisSearch.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    // Carbon hides the checkbox input behind its styled box, so click its label instead.
+    const primaryCheckbox = workspace.getByRole('group', { name: 'Asthma' }).getByRole('checkbox', { name: 'Primary' });
+    await workspace.locator(`label[for="${await primaryCheckbox.getAttribute('id')}"]`).click();
+    await expect(primaryCheckbox).toBeChecked();
+    await workspace.getByPlaceholder(/write any notes here/i).fill('Note added from the service queues app');
+    await workspace.getByRole('button', { name: /save and close/i }).click();
+    await expect(page.getByText(/visit note saved/i)).toBeVisible();
+  });
+
+  await test.step('Then the visit summary shows the new encounter without a page reload', async () => {
+    // The summary is fed by the visit that the Current visit tab fetched, so it only changes if the tab refetches it.
+    const currentVisit = page.getByRole('tabpanel', { name: /current visit/i });
+    await expect(currentVisit.getByText('Visit Note', { exact: true })).toBeVisible();
+    await expect(currentVisit.getByText(/there are no encounters for this visit/i)).toHaveCount(0);
+  });
+});

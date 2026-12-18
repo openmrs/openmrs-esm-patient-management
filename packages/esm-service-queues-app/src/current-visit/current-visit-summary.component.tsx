@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React from 'react';
 import dayjs from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import { Button, DataTableSkeleton, DefinitionTooltip, Tag } from '@carbon/react';
@@ -8,7 +8,6 @@ import {
   ExtensionSlot,
   formatDate,
   formatTime,
-  getGlobalStore,
   launchWorkspace2,
   useConfig,
   usePatient,
@@ -23,10 +22,6 @@ attach(vitalsInfoSlot, 'patient-vitals-info');
 
 const visitSummarySlot = 'service-queues-visit-summary-slot';
 attach(visitSummarySlot, 'visit-summary');
-
-// External workspaces that don't share the useVisit SWR key, so we revalidate the visit when
-// they close rather than relying on the form to mutate it.
-const VISIT_REFRESHING_WORKSPACES = new Set([serviceQueuesPatientEncounterWorkspace]);
 
 // Formats values the same way as `getAttributeValue` in openmrs-esm-patient-chart
 // (`patient-banner-tags/visit-attribute-tags.extension.tsx`), except that object values
@@ -94,10 +89,6 @@ const AppointmentSummary: React.FC<{ appointment: TodaysAppointment }> = ({ appo
   );
 };
 
-interface WorkspaceStoreState {
-  openedWindows: Array<{ openedWorkspaces: Array<{ workspaceName: string }> }>;
-}
-
 interface CurrentVisitProps {
   patientUuid: string;
   visitUuid?: string;
@@ -114,31 +105,6 @@ const CurrentVisit: React.FC<CurrentVisitProps> = ({ patientUuid, visitUuid }) =
     error: appointmentsError,
     hasAppointmentsToday,
   } = useTodaysAppointments(patientUuid, appointmentStatuses);
-
-  const openRefreshingWorkspacesRef = useRef<Set<string>>(new Set());
-  useEffect(() => {
-    const store = getGlobalStore<WorkspaceStoreState>('workspace2');
-    const getOpenRefreshing = (state: WorkspaceStoreState) => {
-      const open = new Set<string>();
-      state?.openedWindows?.forEach((window) =>
-        window.openedWorkspaces?.forEach(({ workspaceName }) => {
-          if (VISIT_REFRESHING_WORKSPACES.has(workspaceName)) {
-            open.add(workspaceName);
-          }
-        }),
-      );
-      return open;
-    };
-    openRefreshingWorkspacesRef.current = getOpenRefreshing(store.getState());
-    return store.subscribe((state) => {
-      const nowOpen = getOpenRefreshing(state);
-      const didClose = [...openRefreshingWorkspacesRef.current].some((name) => !nowOpen.has(name));
-      openRefreshingWorkspacesRef.current = nowOpen;
-      if (didClose) {
-        mutate();
-      }
-    });
-  }, [mutate]);
 
   if (!visitUuid) {
     return <p className={styles.bodyLong01}>{t('noActiveVisit', 'No active visit')}</p>;
@@ -170,11 +136,17 @@ const CurrentVisit: React.FC<CurrentVisitProps> = ({ patientUuid, visitUuid }) =
 
   // The encounter workspace picks the form to host from `workspaceType`, which the apps owning the forms match on.
   // This spares us from reading the encounter types from their configs, which only load once those apps have started.
+  // The chart's forms already invalidate every `/visit/<uuid>` SWR key when they save, which includes our `useVisit` key.
+  // We still revalidate explicitly through `onEncounterSaved`, so the summary doesn't depend on that key pattern, and so
+  // that it also refreshes after forms that don't invalidate visits. SWR's `mutate` treats an argument as the new cache
+  // data, so the encounter argument must not reach it.
+  const onEncounterSaved = () => mutate();
+
   const launchCreateEncounterWorkspace = (workspaceType: 'vitals' | 'visit-note') =>
     launchWorkspace2(
       serviceQueuesPatientEncounterWorkspace,
       {},
-      { patient, patientUuid, visitContext: visit, workspaceType },
+      { patient, patientUuid, visitContext: visit, workspaceType, onEncounterSaved },
     );
 
   const vitalsSlotState = {
@@ -234,9 +206,8 @@ const CurrentVisit: React.FC<CurrentVisitProps> = ({ patientUuid, visitUuid }) =
             // Edit encounters in our own registration of the chart's encounter workspace, since the chart's
             // belongs to its `patient-chart` workspace group, which is scoped to chart URLs.
             encounterWorkspaceName: serviceQueuesPatientEncounterWorkspace,
-            // Called after an encounter is edited or deleted. Deleting opens a modal rather than a workspace,
-            // so the workspace subscription above never fires for it. The encounter argument must not reach `mutate`.
-            onEncounterSaved: () => mutate(),
+            // Called after an encounter is edited or deleted
+            onEncounterSaved,
           }}
         />
       </div>
