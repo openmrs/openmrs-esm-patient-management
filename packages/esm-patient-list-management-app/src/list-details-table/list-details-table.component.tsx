@@ -303,7 +303,7 @@ const ListDetailsTable: React.FC<ListDetailsTableProps> = ({
         <Button
           kind="ghost"
           renderIcon={(props) => <ArrowLeftIcon size={24} {...props} />}
-          iconDescription="Return to lists page"
+          iconDescription={t('returnToListsPage', 'Return to lists page')}
           size="sm"
           onClick={() => {}}>
           <span>{t('backToListsPage', 'Back to lists page')}</span>

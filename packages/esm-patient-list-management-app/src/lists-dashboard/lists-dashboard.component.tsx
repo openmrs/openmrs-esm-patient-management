@@ -56,7 +56,7 @@ const ListsDashboard: React.FC = () => {
         <div className={styles.tabsContainer}>
           <div className={styles.tabs}>
             <Tabs onChange={({ selectedIndex }) => setSelectedTab(selectedIndex)} selectedIndex={selectedTab}>
-              <TabList className={styles.tablist} aria-label="List tabs" contained>
+              <TabList className={styles.tablist} aria-label={t('listTabs', 'List tabs')} contained>
                 <Tab className={styles.tab}>{t('starredLists', 'Starred lists')}</Tab>
                 <Tab className={styles.tab}>{t('systemLists', 'System lists')}</Tab>
                 <Tab className={styles.tab}>{t('myLists', 'My lists')}</Tab>

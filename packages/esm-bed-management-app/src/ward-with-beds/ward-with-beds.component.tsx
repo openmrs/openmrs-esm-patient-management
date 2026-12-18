@@ -110,7 +110,7 @@ const WardWithBeds: React.FC = () => {
             <Button
               kind="ghost"
               renderIcon={(props) => <ArrowLeft size={24} {...props} />}
-              iconDescription="Return to summary"
+              iconDescription={t('returnToSummary', 'Return to summary')}
               onClick={() =>
                 navigate({
                   to: `${window.getOpenmrsSpaBase()}bed-management`,
