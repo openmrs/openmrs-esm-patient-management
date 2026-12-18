@@ -33,6 +33,7 @@ const MonthlyWorkloadView: React.FC<MonthlyWorkloadViewProps> = ({
   const { t } = useTranslation();
   const layout = useLayoutType();
   const [isPopoverOpen, setIsPopoverOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
   const cellRef = useRef<HTMLDivElement | null>(null);
 
   const { locale, calendar } = getCalendarFormat();
@@ -75,6 +76,8 @@ const MonthlyWorkloadView: React.FC<MonthlyWorkloadViewProps> = ({
 
   const totalCount = currentData?.services?.reduce((sum, { count = 0 }) => sum + count, 0) ?? 0;
 
+  const countLabel = `${totalCount} ${totalCount === 1 ? t('appt', 'appt') : t('appts', 'appts')}`;
+
   const maxVisible = layout === 'small-desktop' ? 2 : 3;
 
   const visibleServices = useMemo(() => {
@@ -89,7 +92,13 @@ const MonthlyWorkloadView: React.FC<MonthlyWorkloadViewProps> = ({
 
   const handleCellClick = () => {
     if (totalCount === 0) return;
+    triggerRef.current = null;
     setIsPopoverOpen((prev) => !prev);
+  };
+
+  const dismissPopover = () => {
+    setIsPopoverOpen(false);
+    triggerRef.current?.focus();
   };
 
   const handleClickOutside = useCallback((e: MouseEvent) => {
@@ -108,7 +117,22 @@ const MonthlyWorkloadView: React.FC<MonthlyWorkloadViewProps> = ({
   }, [isPopoverOpen, handleClickOutside]);
 
   return (
-    <Popover open={isPopoverOpen} align={popoverAlign} ref={cellRef} data-testid="popover-container">
+    <Popover
+      open={isPopoverOpen}
+      align={popoverAlign}
+      ref={cellRef}
+      data-testid="popover-container"
+      onKeyDown={(event) => {
+        if (isPopoverOpen && event.key === 'Escape') {
+          event.stopPropagation();
+          dismissPopover();
+        }
+      }}
+      onBlur={(event) => {
+        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) {
+          setIsPopoverOpen(false);
+        }
+      }}>
       <div
         onClick={handleCellClick}
         data-testid={`workload-cell-${dateFormatted.isoDate}`}
@@ -138,9 +162,18 @@ const MonthlyWorkloadView: React.FC<MonthlyWorkloadViewProps> = ({
             </span>
           )}
           {totalCount > 0 && (
-            <span className={styles.totalBadge}>
-              {totalCount} {totalCount === 1 ? t('appt', 'appt') : t('appts', 'appts')}
-            </span>
+            <button
+              type="button"
+              onClick={(event) => {
+                event.stopPropagation();
+                triggerRef.current = event.currentTarget;
+                setIsPopoverOpen((open) => !open);
+              }}
+              className={styles.totalBadge}
+              aria-label={`${dateFormatted.popoverDate}, ${countLabel}`}
+              aria-expanded={isPopoverOpen}>
+              {countLabel}
+            </button>
           )}
         </div>
 
@@ -166,9 +199,12 @@ const MonthlyWorkloadView: React.FC<MonthlyWorkloadViewProps> = ({
             })}
             {hasHidden && (
               <button
+                type="button"
+                aria-expanded={isPopoverOpen}
                 className={styles.showMoreItems}
                 onClick={(e) => {
                   e.stopPropagation();
+                  triggerRef.current = e.currentTarget;
                   setIsPopoverOpen(true);
                 }}>
                 +{currentData.services.length - maxVisible} {t('more', 'more')}
@@ -179,7 +215,11 @@ const MonthlyWorkloadView: React.FC<MonthlyWorkloadViewProps> = ({
       </div>
 
       <PopoverContent>
-        <div className={styles.popoverCard} onClick={(e) => e.stopPropagation()} data-testid="popover-card">
+        <div
+          hidden={!isPopoverOpen}
+          className={styles.popoverCard}
+          onClick={(e) => e.stopPropagation()}
+          data-testid="popover-card">
           <div className={styles.popoverHeader}>
             <div className={styles.popoverTitleGroup}>
               <span className={styles.popoverDate}>{dateFormatted.popoverDate}</span>
@@ -188,8 +228,9 @@ const MonthlyWorkloadView: React.FC<MonthlyWorkloadViewProps> = ({
               </span>
             </div>
             <button
+              type="button"
               className={styles.popoverCloseBtn}
-              onClick={() => setIsPopoverOpen(false)}
+              onClick={dismissPopover}
               aria-label={t('close', 'Close')}>
               <Close size={16} />
             </button>
@@ -209,6 +250,7 @@ const MonthlyWorkloadView: React.FC<MonthlyWorkloadViewProps> = ({
           </div>
           <div className={styles.popoverDivider} />
           <button
+            type="button"
             className={styles.openDayViewLink}
             onClick={() => {
               setIsPopoverOpen(false);

@@ -80,6 +80,8 @@
 }
 
 .totalBadge {
+  border: none;
+  cursor: pointer;
   display: inline-flex;
   align-items: center;
   background-color: color-mix(in srgb, var(--brand-03) 15%, transparent);
@@ -142,7 +144,6 @@
   font-weight: 600;
   background: transparent;
   border: none;
-  outline: none;
   cursor: pointer;
   text-align: left;
 
@@ -251,5 +252,15 @@
 
   &:hover {
     text-decoration: underline;
+  }
+}
+
+.totalBadge,
+.showMoreItems,
+.popoverCloseBtn,
+.openDayViewLink {
+  &:focus-visible {
+    outline: 2px solid var(--cds-focus);
+    outline-offset: 2px;
   }
 }
