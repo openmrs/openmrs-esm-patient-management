@@ -112,6 +112,19 @@ describe('AppointmentsTable', () => {
     expect(searchInput).toHaveValue('John');
   });
 
+  it('keeps the hidden Change status batch action out of the tab order until an appointment is selected', async () => {
+    const user = userEvent.setup();
+
+    renderAppointmentsTable({ appointments: mockAppointments });
+
+    const changeStatusButton = screen.getByRole('button', { name: /change status/i, hidden: true });
+    expect(changeStatusButton).toHaveAttribute('tabindex', '-1');
+
+    await user.click(screen.getAllByRole('checkbox', { name: /select row/i })[0]);
+
+    expect(screen.getByRole('button', { name: /change status/i })).toHaveAttribute('tabindex', '0');
+  });
+
   it('clicking the download button should download the scheduled appointments as an excel file', async () => {
     const user = userEvent.setup();
 

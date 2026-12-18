@@ -189,6 +189,7 @@ const AppointmentsTable: React.FC<AppointmentsTableProps> = ({ appointments, isL
                   onCancel={() => setSelectedAppointmentUuids(new Set())}>
                   <TableBatchAction
                     renderIcon={Calendar}
+                    tabIndex={selectedAppointmentUuids.size > 0 ? 0 : -1}
                     onClick={() => {
                       const selectedAppointments = appointments.filter((app) => selectedAppointmentUuids.has(app.uuid));
                       const closeModal = showModal('batch-change-appointments-statuses-modal', {
