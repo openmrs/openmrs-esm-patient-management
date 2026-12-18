@@ -1,6 +1,5 @@
 import React from 'react';
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { useParams } from 'react-router-dom';
 import { screen } from '@testing-library/react';
 import { getDefaultsFromConfigSchema, useAppContext, useConfig, useFeatureFlag } from '@openmrs/esm-framework';
 import { configSchema, type WardConfigObject } from '../config-schema';
@@ -15,12 +14,6 @@ import WardView from './ward-view.component';
 const mockUseConfig = vi.mocked(useConfig<WardConfigObject>);
 const mockUseFeatureFlag = vi.mocked(useFeatureFlag);
 const mockUseWardLocation = vi.mocked(useWardLocation);
-const mockUseParams = vi.mocked(useParams);
-
-vi.mock('react-router-dom', async () => ({
-  ...((await vi.importActual('react-router-dom')) as object),
-  useParams: vi.fn().mockReturnValue({}),
-}));
 
 vi.mock('../hooks/useWardLocation', () => ({
   default: vi.fn().mockReturnValue({
@@ -57,19 +50,6 @@ beforeEach(() => {
 
 describe('WardView', () => {
   let replacedProperty: ReturnType<typeof replaceProperty> | null = null;
-
-  it('renders the session location when no location provided in URL', () => {
-    renderWithSwr(<DefaultWardView />);
-    const header = screen.getByRole('heading', { name: 'mock location' });
-    expect(header).toBeInTheDocument();
-  });
-
-  it('renders the location provided in URL', () => {
-    mockUseParams.mockReturnValueOnce({ locationUuid: 'abcd' });
-    renderWithSwr(<DefaultWardView />);
-    const header = screen.getByRole('heading', { name: 'mock location' });
-    expect(header).toBeInTheDocument();
-  });
 
   it('renders the correct number of occupied and empty beds', async () => {
     renderWithSwr(<DefaultWardView />);

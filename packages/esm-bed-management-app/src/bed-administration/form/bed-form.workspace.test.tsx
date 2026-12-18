@@ -143,8 +143,8 @@ describe('BedFormWorkspace', () => {
     expect(screen.getByLabelText(/bed row/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/bed column/i)).toBeInTheDocument();
     expect(screen.getByText(/location/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/occupancy status/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/bed type/i)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/occupancy status/i)).not.toBeInTheDocument();
   });
 
   it('renders the edit bed form with pre-filled values', () => {
@@ -200,6 +200,42 @@ describe('BedFormWorkspace', () => {
     await waitFor(() => {
       expect(mockSaveBed).toHaveBeenCalled();
     });
+  });
+
+  it('submits a new bed without a status so the backend manages occupancy', async () => {
+    const user = userEvent.setup();
+    mockSaveBed.mockResolvedValue({ data: { uuid: 'new-bed-uuid' } } as any);
+
+    renderBedFormWorkspace();
+    await fillBedForm(user, 'BED-202');
+    await submitForm(user);
+
+    await waitFor(() => {
+      expect(mockSaveBed).toHaveBeenCalled();
+    });
+
+    const { bedPayload } = mockSaveBed.mock.lastCall[0];
+    expect(bedPayload).not.toHaveProperty('status');
+  });
+
+  it('updates an existing bed without a status so the backend preserves occupancy', async () => {
+    const user = userEvent.setup();
+    mockEditBed.mockResolvedValue({ data: { uuid: 'bed-uuid-123' } } as any);
+
+    renderBedFormWorkspace({ bed: mockBedData });
+
+    const bedNumberInput = screen.getByLabelText(/bed number/i);
+    await user.clear(bedNumberInput);
+    await user.type(bedNumberInput, 'UPD-202');
+
+    await submitForm(user);
+
+    await waitFor(() => {
+      expect(mockEditBed).toHaveBeenCalled();
+    });
+
+    const { bedPayload } = mockEditBed.mock.lastCall[0];
+    expect(bedPayload).not.toHaveProperty('status');
   });
 
   it('submits an edited bed successfully', async () => {

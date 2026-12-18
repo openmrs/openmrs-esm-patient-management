@@ -17,6 +17,7 @@
   "alsoTransfer": "Also transfer:",
   "alsoTransferOrCancel": "Also transfer / cancel:",
   "backToSearchResults": "Back to search results",
+  "beds": "Beds",
   "bedShare": "Bed share",
   "bedSwap": "Bed swap",
   "cancel": "Cancel",
@@ -156,5 +157,7 @@
   "wardClinicalNotePlaceholder": "Write any notes here",
   "wardPatient": "Ward patient",
   "wards": "Wards",
+  "wardView": "Ward view",
+  "wardViews": "Ward views",
   "writtenBy": "Written by: {{name}}, {{date}}"
 }

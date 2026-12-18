@@ -1,9 +1,10 @@
 import { renderHook } from '@testing-library/react';
 import { vi, describe, it, expect, test, beforeEach, type Mock } from 'vitest';
-import { type FetchResponse, useSession } from '@openmrs/esm-framework';
+import { useAppContext, useSession } from '@openmrs/esm-framework';
 import { mockSession } from '__mocks__';
 import { useParams } from 'react-router-dom';
-import useWardLocation from './useWardLocation';
+import { type WardViewContext } from '../types';
+import useWardLocation, { useWardLocationFromUrl, type WardLocation } from './useWardLocation';
 import useLocation from './useLocation';
 
 vi.mock('@openmrs/esm-framework', async (importOriginal) => ({
@@ -17,11 +18,20 @@ vi.mock('./useLocation', () => ({ default: vi.fn() }));
 
 const mockUseParams = vi.mocked(useParams);
 const mockUseSession = vi.mocked(useSession);
+const mockUseAppContext = vi.mocked(useAppContext);
 const mockUseLocation = useLocation as Mock;
+
+const wardLocationFromWardHome: WardLocation = {
+  location: { display: 'Inpatient Ward', uuid: 'inpatient-ward-uuid' },
+  isLoadingLocation: false,
+  errorFetchingLocation: undefined,
+  invalidLocation: false,
+};
 
 describe('useWardLocation', () => {
   beforeEach(() => {
     mockUseSession.mockReturnValue(mockSession.data);
+    mockUseAppContext.mockReset();
   });
 
   it('returns session location when locationUuidFromUrl is not provided', async () => {
@@ -106,5 +116,30 @@ describe('useWardLocation', () => {
 
     const { result } = renderHook(() => useWardLocation());
     expect(result.current.invalidLocation).toBeTruthy();
+  });
+
+  it('returns the location shared by the ward home when rendered outside the router', () => {
+    // Outside the router there are no route params, so the hook can only resolve the session location itself
+    mockUseParams.mockReturnValue({});
+    mockUseLocation.mockReturnValue({ data: null, error: null, isLoading: false });
+    mockUseAppContext.mockImplementation(((namespace: string, selector: (context: WardViewContext) => unknown) =>
+      namespace === 'ward-view-context'
+        ? selector({ wardLocation: wardLocationFromWardHome } as WardViewContext)
+        : undefined) as typeof useAppContext);
+
+    const { result } = renderHook(() => useWardLocation());
+
+    expect(result.current).toBe(wardLocationFromWardHome);
+    expect(result.current.location).not.toBe(mockSession.data.sessionLocation);
+  });
+
+  it('ignores the shared location when resolving the location from the URL for the ward home', () => {
+    mockUseParams.mockReturnValue({});
+    mockUseLocation.mockReturnValue({ data: null, error: null, isLoading: false });
+    mockUseAppContext.mockReturnValue(wardLocationFromWardHome);
+
+    const { result } = renderHook(() => useWardLocationFromUrl());
+
+    expect(result.current.location).toBe(mockSession.data.sessionLocation);
   });
 });
