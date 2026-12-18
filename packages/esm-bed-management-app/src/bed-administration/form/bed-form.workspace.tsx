@@ -99,8 +99,10 @@ const BedFormWorkspace: React.FC<Workspace2DefinitionProps<BedFormWorkspaceConfi
   const { bedTags } = useBedTags();
   const { bedTagMappings, isLoading: isLoadingBedTags } = useBedTagMappings(isEditing ? bed?.uuid : undefined);
   const availableBedTypes = useMemo(() => bedTypes ?? [], [bedTypes]);
+  const hasNoLoadedBedTypes = !availableBedTypes.length;
+  const hasBedTypesLoadError = Boolean(bedTypesError) && hasNoLoadedBedTypes;
   const isBedTypesUnavailable =
-    isLoadingBedTypes || Boolean(bedTypesError) || (Boolean(isValidatingBedTypes) && !availableBedTypes.length);
+    isLoadingBedTypes || hasBedTypesLoadError || (Boolean(isValidatingBedTypes) && hasNoLoadedBedTypes);
 
   const getRetiredBedTypeError = useCallback(
     (bedType: string) =>
@@ -410,7 +412,7 @@ const BedFormWorkspace: React.FC<Workspace2DefinitionProps<BedFormWorkspaceConfi
 
                     return (
                       <Select
-                        disabled={isBedTypesUnavailable || !availableBedTypes.length}
+                        disabled={isBedTypesUnavailable || hasNoLoadedBedTypes}
                         id="bedType"
                         invalid={Boolean(errors.bedType?.message) || isRetiredBedType}
                         invalidText={
@@ -432,7 +434,7 @@ const BedFormWorkspace: React.FC<Workspace2DefinitionProps<BedFormWorkspaceConfi
                     );
                   }}
                 />
-                {bedTypesError && (
+                {hasBedTypesLoadError && (
                   <ActionableNotification
                     actionButtonLabel={t('retry', 'Retry')}
                     className={styles.bedTypesErrorNotification}

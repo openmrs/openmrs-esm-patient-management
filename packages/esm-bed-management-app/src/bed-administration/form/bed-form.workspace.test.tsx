@@ -547,6 +547,44 @@ describe('BedFormWorkspace', () => {
     });
   });
 
+  it('keeps cached bed types usable and allows saving when a background revalidation fails', async () => {
+    const user = userEvent.setup();
+    mockEditBed.mockResolvedValue({ data: { uuid: 'bed-uuid-123' } } as any);
+
+    mockUseBedType.mockReturnValue({
+      bedTypes: mockBedTypes as any,
+      isLoading: false,
+      isValidating: false,
+      error: new Error('Background revalidation failed'),
+      mutate: vi.fn(),
+    });
+
+    renderBedFormWorkspace({ bed: mockBedData });
+
+    const bedTypeSelect = screen.getByRole('combobox', { name: 'Bed Type' });
+    expect(bedTypeSelect).toBeEnabled();
+    expect(bedTypeSelect).toHaveValue('Standard');
+    expect(bedTypeSelect).not.toBeInvalid();
+    expect(screen.queryByText('Error loading bed types')).not.toBeInTheDocument();
+
+    const bedNumberInput = screen.getByLabelText(/bed number/i);
+    await user.clear(bedNumberInput);
+    await user.type(bedNumberInput, 'BED-203');
+    await submitForm(user);
+
+    await waitFor(() => {
+      expect(mockEditBed).toHaveBeenCalledWith(
+        expect.objectContaining({
+          bedUuid: 'bed-uuid-123',
+          bedPayload: expect.objectContaining({
+            bedNumber: 'BED-203',
+            bedType: 'Standard',
+          }),
+        }),
+      );
+    });
+  });
+
   it('ignores HTML proxy error pages in responseBody and falls back to Error.message', async () => {
     const user = userEvent.setup();
     mockEditBed.mockRejectedValue({
