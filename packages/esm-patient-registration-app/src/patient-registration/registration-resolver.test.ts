@@ -123,7 +123,7 @@ describe('createRegistrationResolver', () => {
     expect(expected).toEqual({
       'identifiers.idCard.identifierValue': 'Only digits',
       'identifiers.openMrsId.identifierValue': 'Identifier value is required',
-      'relationships.0.relatedPersonUuid': 'Required',
+      'relationships.0.relatedPersonUuid': 'Related person is required',
     });
     expect(flatten(result.errors)).toEqual(expected);
   });

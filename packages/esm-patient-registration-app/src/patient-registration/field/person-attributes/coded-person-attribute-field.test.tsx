@@ -1,10 +1,11 @@
 import React from 'react';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import userEvent from '@testing-library/user-event';
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import { reportError } from '@openmrs/esm-framework';
 import { useConceptAnswers } from '../field.resource';
 import { CodedPersonAttributeField } from './coded-person-attribute-field.component';
+import { createPatternRuleRegistry, PatternRulesProvider } from '../../validation/pattern-rules';
 import { renderWithRegistrationForm } from '../../../test-utils/render-with-registration-form';
 import type { FormValues } from '../../patient-registration.types';
 
@@ -113,6 +114,55 @@ describe('CodedPersonAttributeField', () => {
       renderCodedPersonAttributeFieldInForm({}, { attributes: { [personAttributeType.uuid]: '2' } });
 
       expect((screen.getByRole('combobox', { name: /Referred by/i }) as HTMLSelectElement).value).toBe('2');
+    });
+
+    // For example, a saved answer after an implementation changes `customConceptAnswers`
+    it('keeps a saved answer that is not in the answers', async () => {
+      const { getValues } = renderCodedPersonAttributeFieldInForm(
+        {},
+        { attributes: { [personAttributeType.uuid]: 'removed-answer' } },
+      );
+
+      expect(screen.getByRole('combobox', { name: /Referred by/i })).toHaveValue('');
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      });
+      expect(getValues().attributes[personAttributeType.uuid]).toBe('removed-answer');
+    });
+
+    it('does not accept a saved answer that is not in the answers when the field is required', () => {
+      const registry = createPatternRuleRegistry();
+      renderWithRegistrationForm(
+        <PatternRulesProvider registry={registry}>
+          <CodedPersonAttributeField
+            id="attributeId"
+            personAttributeType={personAttributeType}
+            answerConceptSetUuid={answerConceptSetUuid}
+            label={personAttributeType.display}
+            customConceptAnswers={[]}
+            required
+          />
+        </PatternRulesProvider>,
+        { initialValues: { attributes: {} } },
+      );
+
+      const [rule] = registry.getRules();
+      expect(rule.message).toBe('Referred by is required');
+      expect('isValid' in rule && rule.isValid('removed-answer')).toBe(false);
+      expect('isValid' in rule && rule.isValid('')).toBe(false);
+      expect('isValid' in rule && rule.isValid('2')).toBe(true);
+    });
+
+    it('keeps a saved answer while the answers fail to load', async () => {
+      vi.mocked(reportError).mockImplementation(() => {});
+      mockUseConceptAnswers.mockReturnValue({ data: undefined, isLoading: false, error: new Error('Not found') });
+      const { getValues } = renderCodedPersonAttributeFieldInForm(
+        {},
+        { attributes: { [personAttributeType.uuid]: '2' } },
+      );
+
+      await waitFor(() => expect(reportError).toHaveBeenCalled());
+      expect(getValues().attributes[personAttributeType.uuid]).toBe('2');
     });
 
     it('stores an empty string when "Select an option" is chosen', async () => {
