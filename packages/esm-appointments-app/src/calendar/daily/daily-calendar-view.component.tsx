@@ -22,7 +22,6 @@ interface DailyCalendarViewProps {
   calendarSelectedDate: Dayjs;
   serviceColorMap?: Map<string, string>;
   filters?: AppointmentsCalendarFilters;
-  onOpenInTable?: (hour: number, appointments: Array<Appointment>) => void;
 }
 
 export interface PlacedAppointment {
@@ -194,12 +193,7 @@ function buildSegments(
   return segments;
 }
 
-const DailyCalendarView: React.FC<DailyCalendarViewProps> = ({
-  calendarSelectedDate,
-  serviceColorMap,
-  filters,
-  onOpenInTable,
-}) => {
+const DailyCalendarView: React.FC<DailyCalendarViewProps> = ({ calendarSelectedDate, serviceColorMap, filters }) => {
   const { t } = useTranslation();
   const isoDate = calendarSelectedDate.format('YYYY-MM-DD');
   const dayStartMs = calendarSelectedDate.startOf('day').valueOf();
@@ -329,9 +323,7 @@ const DailyCalendarView: React.FC<DailyCalendarViewProps> = ({
                   hour={slot.hour}
                   appointments={slot.appointments}
                   peakOverlapCount={slot.peakOverlapCount}
-                  isoDate={isoDate}
                   serviceColorMap={serviceColorMap}
-                  onOpenInTable={onOpenInTable}
                 />
               </div>
             </div>

@@ -1,16 +1,15 @@
 import React from 'react';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import dayjs from 'dayjs';
-import { type FetchResponse, launchWorkspace2, navigate, openmrsFetch } from '@openmrs/esm-framework';
+import { type FetchResponse, launchWorkspace2, openmrsFetch } from '@openmrs/esm-framework';
 import { renderWithSwr } from 'tools';
-import { appointmentDetailsWorkspace, spaHomePage } from '../../constants';
+import { appointmentDetailsWorkspace } from '../../constants';
 import { type Appointment, type AppointmentsCalendarFilters, AppointmentKind, AppointmentStatus } from '../../types';
 import DailyCalendarView, { layoutAppointments } from './daily-calendar-view.component';
 
 const mockOpenmrsFetch = vi.mocked(openmrsFetch);
-const mockNavigate = vi.mocked(navigate);
 const mockLaunchWorkspace2 = vi.mocked(launchWorkspace2);
 
 const defaultProps = {
@@ -56,7 +55,6 @@ const mockAppointment = (overrides: Partial<Appointment> = {}): Appointment => (
 describe('DailyCalendarView', () => {
   beforeEach(() => {
     mockOpenmrsFetch.mockReset();
-    mockNavigate.mockClear();
     mockLaunchWorkspace2.mockClear();
   });
 
@@ -687,7 +685,7 @@ describe('DailyCalendarView', () => {
         '5 overlap at once — over the legible limit. Narrow it down or open the full list.',
       ),
     ).toBeInTheDocument();
-    expect(within(summaryCard).getByRole('link', { name: /open in table/i })).toBeInTheDocument();
+    expect(within(summaryCard).queryByRole('link', { name: /open in table/i })).not.toBeInTheDocument();
 
     expect(within(summaryCard).getByTestId('summary-service-chip-svc-general-med')).toHaveTextContent(
       'General Medicine 2',
@@ -830,66 +828,6 @@ describe('DailyCalendarView', () => {
 
     // Summary cards appear in hour order (9 AM before 10 AM)
     expect(nineSummary.compareDocumentPosition(tenSummary) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  });
-
-  it('handles Open in table link click via callback or default navigation without errors', async () => {
-    const user = userEvent.setup();
-    const busyHourAppointments = [1, 2, 3, 4, 5].map((index) =>
-      mockAppointment({
-        uuid: `nav-${index}`,
-        patient: { identifier: `N-${index}`, name: `Nav Patient ${index}`, uuid: `pat-n-${index}` },
-        startDateTime: new Date('2026-06-09T09:00:00').getTime(),
-        endDateTime: new Date('2026-06-09T09:30:00').getTime(),
-      }),
-    );
-
-    mockOpenmrsFetch.mockResolvedValue({ data: busyHourAppointments } as FetchResponse);
-
-    const { rerender } = renderWithSwr(<DailyCalendarView {...defaultProps} />);
-
-    const link = await screen.findByRole('link', { name: /open in table/i });
-    expect(link).toHaveAttribute('href', `${spaHomePage}/appointments/2026-06-09`);
-
-    await user.click(link);
-    expect(mockNavigate).toHaveBeenCalledWith({ to: `${spaHomePage}/appointments/2026-06-09` });
-
-    const onOpenInTable = vi.fn();
-    rerender(<DailyCalendarView {...defaultProps} onOpenInTable={onOpenInTable} />);
-
-    await user.click(screen.getByRole('link', { name: /open in table/i }));
-    expect(onOpenInTable).toHaveBeenCalledTimes(1);
-    expect(onOpenInTable).toHaveBeenCalledWith(9, busyHourAppointments);
-  });
-
-  it('does not intercept modified or non-primary clicks on Open in table link', async () => {
-    const busyHourAppointments = [1, 2, 3, 4, 5].map((index) =>
-      mockAppointment({
-        uuid: `mod-${index}`,
-        patient: { identifier: `M-${index}`, name: `Mod Patient ${index}`, uuid: `pat-m-${index}` },
-        startDateTime: new Date('2026-06-09T09:00:00').getTime(),
-        endDateTime: new Date('2026-06-09T09:30:00').getTime(),
-      }),
-    );
-
-    mockOpenmrsFetch.mockResolvedValue({ data: busyHourAppointments } as FetchResponse);
-
-    const onOpenInTable = vi.fn();
-    renderWithSwr(<DailyCalendarView {...defaultProps} onOpenInTable={onOpenInTable} />);
-
-    const link = await screen.findByRole('link', { name: /open in table/i });
-
-    expect(fireEvent.click(link, { ctrlKey: true })).toBe(true);
-    expect(fireEvent.click(link, { metaKey: true })).toBe(true);
-    expect(fireEvent.click(link, { shiftKey: true })).toBe(true);
-    expect(fireEvent.click(link, { altKey: true })).toBe(true);
-    expect(fireEvent.click(link, { button: 1 })).toBe(true);
-    expect(mockNavigate).not.toHaveBeenCalled();
-    expect(onOpenInTable).not.toHaveBeenCalled();
-
-    // Unmodified primary left-click still calls preventDefault and handles navigation
-    expect(fireEvent.click(link, { button: 0 })).toBe(false);
-    expect(onOpenInTable).toHaveBeenCalledTimes(1);
-    expect(onOpenInTable).toHaveBeenCalledWith(9, busyHourAppointments);
   });
 
   it('passes active calendar filters to the appointments request and switches from summary card to individual cards when filtered down', async () => {

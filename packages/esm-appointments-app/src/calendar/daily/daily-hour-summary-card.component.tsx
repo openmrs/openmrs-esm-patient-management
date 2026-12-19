@@ -1,10 +1,8 @@
 import React, { useMemo } from 'react';
-import { Link, Tag } from '@carbon/react';
-import { ArrowRight } from '@carbon/react/icons';
-import { navigate } from '@openmrs/esm-framework';
+import { Tag } from '@carbon/react';
 import { useTranslation } from 'react-i18next';
-import { spaHomePage } from '../../constants';
 import { type Appointment } from '../../types';
+import ServiceColorSwatch from '../service-color-swatch.component';
 import { summarizeAppointmentsByService } from './daily-calendar-utils';
 import styles from './daily-calendar-view.scss';
 
@@ -12,18 +10,14 @@ interface DailyHourSummaryCardProps {
   hour: number;
   appointments: Array<Appointment>;
   peakOverlapCount: number;
-  isoDate: string;
   serviceColorMap?: Map<string, string>;
-  onOpenInTable?: (hour: number, appointments: Array<Appointment>) => void;
 }
 
 const DailyHourSummaryCard: React.FC<DailyHourSummaryCardProps> = ({
   hour,
   appointments,
   peakOverlapCount,
-  isoDate,
   serviceColorMap,
-  onOpenInTable,
 }) => {
   const { t } = useTranslation();
   const fallbackServiceName = t('unknownService', 'Unknown service');
@@ -33,45 +27,13 @@ const DailyHourSummaryCard: React.FC<DailyHourSummaryCardProps> = ({
     [appointments, fallbackServiceName, serviceColorMap],
   );
 
-  const tableHref = `${spaHomePage}/appointments/${isoDate}`;
-
-  const handleOpenInTable = (event: React.MouseEvent<HTMLAnchorElement>) => {
-    if (
-      event.defaultPrevented ||
-      event.button !== 0 ||
-      event.metaKey ||
-      event.altKey ||
-      event.ctrlKey ||
-      event.shiftKey
-    ) {
-      return;
-    }
-
-    event.preventDefault();
-    if (onOpenInTable) {
-      onOpenInTable(hour, appointments);
-    } else {
-      navigate({ to: tableHref });
-    }
-  };
-
   return (
     <div className={styles.summaryCard} data-testid={`hour-summary-card-${hour}`}>
-      <div className={styles.summaryHeader}>
-        <div className={styles.summaryTitle}>
-          {t('busyHourAppointmentCount', '{{count}} appointments', {
-            count: appointments.length,
-            defaultValue_one: '{{count}} appointment',
-          })}
-        </div>
-        <Link
-          href={tableHref}
-          size="sm"
-          renderIcon={ArrowRight}
-          className={styles.openInTableLink}
-          onClick={handleOpenInTable}>
-          {t('openInTable', 'Open in table')}
-        </Link>
+      <div className={styles.summaryTitle}>
+        {t('busyHourAppointmentCount', '{{count}} appointments', {
+          count: appointments.length,
+          defaultValue_one: '{{count}} appointment',
+        })}
       </div>
       <p className={styles.summaryNote}>
         {t(
@@ -91,15 +53,9 @@ const DailyHourSummaryCard: React.FC<DailyHourSummaryCardProps> = ({
             type="gray"
             size="sm"
             className={styles.serviceChip}
-            data-testid={`summary-service-chip-${service.key}`}
-            style={service.color ? ({ '--service-color': service.color } as React.CSSProperties) : undefined}>
+            data-testid={`summary-service-chip-${service.key}`}>
             <span className={styles.serviceChipContent}>
-              <span
-                className={styles.serviceSwatch}
-                style={service.color ? { backgroundColor: service.color } : undefined}
-                data-testid={`summary-service-swatch-${service.key}`}
-                aria-hidden="true"
-              />
+              <ServiceColorSwatch color={service.color} testId={`summary-service-swatch-${service.key}`} />
               <span className={styles.serviceChipName}>{service.name}</span>{' '}
               <span className={styles.serviceChipCount}>{service.count}</span>
             </span>
