@@ -100,7 +100,7 @@ const MoveQueueEntryModal: React.FC<MoveQueueEntryModalProps> = ({ queueEntry, c
       modalParams={{
         modalTitle: t('movePatient', 'Move {{patient}}', { patient: freshEntry.display }),
         submitButtonText: t('move', 'Move'),
-        submitSuccessTitle: t('queueStatusUpdated', 'Queue status updated'),
+        submitSuccessTitle: t('queueEntryUpdated', 'Queue entry updated'),
         submitSuccessText: t('queueEntryUpdatedSuccessfully', 'Queue entry updated successfully'),
         submitFailureTitle: t('queueEntryUpdateFailed', 'Error updating queue entry'),
         submitAction: (queueEntry, formState) => {
