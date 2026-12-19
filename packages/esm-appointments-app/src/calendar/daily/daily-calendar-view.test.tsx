@@ -230,11 +230,7 @@ describe('DailyCalendarView', () => {
 
     const summaryCard = await screen.findByTestId('hour-summary-card-10');
     expect(within(summaryCard).getByText('8 appointments')).toBeInTheDocument();
-    expect(
-      within(summaryCard).getByText(
-        '8 overlap at once — over the legible limit. Narrow it down or open the full list.',
-      ),
-    ).toBeInTheDocument();
+    expect(within(summaryCard).getByText('8 overlap at once — over the legible limit.')).toBeInTheDocument();
     expect(screen.queryByTestId('appointment-card-eight-0')).not.toBeInTheDocument();
   });
 
@@ -680,11 +676,7 @@ describe('DailyCalendarView', () => {
 
     const summaryCard = await screen.findByTestId('hour-summary-card-9');
     expect(within(summaryCard).getByText('5 appointments')).toBeInTheDocument();
-    expect(
-      within(summaryCard).getByText(
-        '5 overlap at once — over the legible limit. Narrow it down or open the full list.',
-      ),
-    ).toBeInTheDocument();
+    expect(within(summaryCard).getByText('5 overlap at once — over the legible limit.')).toBeInTheDocument();
     expect(within(summaryCard).queryByRole('link', { name: /open in table/i })).not.toBeInTheDocument();
 
     expect(within(summaryCard).getByTestId('summary-service-chip-svc-general-med')).toHaveTextContent(
@@ -809,11 +801,7 @@ describe('DailyCalendarView', () => {
     const tenSummary = await screen.findByTestId('hour-summary-card-10');
 
     expect(within(nineSummary).getByText('6 appointments')).toBeInTheDocument();
-    expect(
-      within(nineSummary).getByText(
-        '5 overlap at once — over the legible limit. Narrow it down or open the full list.',
-      ),
-    ).toBeInTheDocument();
+    expect(within(nineSummary).getByText('5 overlap at once — over the legible limit.')).toBeInTheDocument();
     expect(within(nineSummary).getByTestId('summary-service-chip-svc-general')).toHaveTextContent('General Medicine 3');
     expect(within(nineSummary).getByTestId('summary-service-chip-svc-hiv')).toHaveTextContent('HIV Clinic 3');
 

@@ -9,7 +9,12 @@ import { formatAMPM } from '../../helpers/functions';
 import { type Appointment, type AppointmentsCalendarFilters } from '../../types';
 import { useAppointmentsByDate } from '../../hooks/useAppointmentsByDate';
 import { CALENDAR_HOURS, formatHourLabel } from '../utils/calendar-colors';
-import { type DailyHourSlot, groupAppointmentsByHour } from './daily-calendar-utils';
+import {
+  type DailyHourSlot,
+  getAppointmentEndTime,
+  groupAppointmentsByHour,
+  toValidDate,
+} from './daily-calendar-utils';
 import DailyHourSummaryCard from './daily-hour-summary-card.component';
 import styles from './daily-calendar-view.scss';
 
@@ -72,11 +77,12 @@ export function layoutAppointments(
   const normalized: Array<PlacedAppointment> = [];
 
   for (const appointment of appointments) {
-    if (appointment.startDateTime == null) {
+    const startDate = toValidDate(appointment.startDateTime);
+    if (!startDate) {
       continue;
     }
-    const rawStartMs = appointment.startDateTime;
-    const rawEndMs = appointment.endDateTime ?? rawStartMs + (appointment.service?.durationMins ?? 15) * 60_000;
+    const rawStartMs = startDate.getTime();
+    const rawEndMs = getAppointmentEndTime(appointment, rawStartMs);
     if (rawStartMs >= dayEndMs || rawEndMs <= dayStartMs) {
       continue;
     }

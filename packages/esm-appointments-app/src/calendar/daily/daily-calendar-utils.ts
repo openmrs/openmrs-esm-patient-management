@@ -1,4 +1,3 @@
-import { parseDate } from '@openmrs/esm-framework';
 import { type Appointment } from '../../types';
 import { CALENDAR_HOURS } from '../utils/calendar-colors';
 
@@ -20,12 +19,26 @@ export interface DailyHourSlot {
   shouldSummarize: boolean;
 }
 
-export function toValidDate(value: number | string | null | undefined): Date | null {
+export function toValidDate(value: number | null | undefined): Date | null {
   if (value == null) {
     return null;
   }
-  const date = typeof value === 'string' ? parseDate(value) : new Date(value);
+  const date = new Date(value);
   return Number.isNaN(date.getTime()) ? null : date;
+}
+
+export function getAppointmentEndTime(appointment: Appointment, startMs: number): number {
+  const parsedEndDate = toValidDate(appointment.endDateTime);
+  const end = parsedEndDate?.getTime() ?? null;
+
+  if (end != null && end >= startMs) {
+    return end;
+  }
+
+  const durationMins = appointment.service?.durationMins;
+  return durationMins != null && durationMins > 0
+    ? startMs + durationMins * 60_000
+    : startMs + DEFAULT_APPOINTMENT_DURATION_MS;
 }
 
 export function getAppointmentInterval(appointment: Appointment): { start: number; end: number } | null {
@@ -35,16 +48,7 @@ export function getAppointmentInterval(appointment: Appointment): { start: numbe
   }
 
   const start = startDate.getTime();
-  const parsedEndDate = toValidDate(appointment.endDateTime);
-  let end = parsedEndDate?.getTime() ?? null;
-
-  if (end == null || end < start) {
-    const durationMins = appointment.service?.durationMins;
-    end =
-      durationMins != null && durationMins > 0
-        ? start + durationMins * 60_000
-        : start + DEFAULT_APPOINTMENT_DURATION_MS;
-  }
+  const end = getAppointmentEndTime(appointment, start);
 
   // Zero-duration appointments [t, t) do not strictly intersect other intervals.
   if (end <= start) {

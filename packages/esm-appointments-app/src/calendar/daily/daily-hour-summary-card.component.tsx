@@ -36,15 +36,10 @@ const DailyHourSummaryCard: React.FC<DailyHourSummaryCardProps> = ({
         })}
       </div>
       <p className={styles.summaryNote}>
-        {t(
-          'busyHourOverlapNote',
-          '{{count}} overlap at once — over the legible limit. Narrow it down or open the full list.',
-          {
-            count: peakOverlapCount,
-            defaultValue_one:
-              '{{count}} overlaps at once — over the legible limit. Narrow it down or open the full list.',
-          },
-        )}
+        {t('busyHourOverlapNote', '{{count}} overlap at once — over the legible limit.', {
+          count: peakOverlapCount,
+          defaultValue_one: '{{count}} overlaps at once — over the legible limit.',
+        })}
       </p>
       <div className={styles.serviceChips} data-testid={`hour-summary-services-${hour}`}>
         {serviceBreakdown.map((service) => (
