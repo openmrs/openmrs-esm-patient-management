@@ -84,3 +84,16 @@ export function voidQueueEntry(queueEntryUuid: string, abortController?: AbortCo
     signal: abortController?.signal,
   });
 }
+
+// Safely closes an active queue entry.The backend checks that the entry is still active and checks before update.
+export function closeQueueEntry(queueUuid: string, queueEntryUuid: string, endedAt: string = new Date().toISOString()) {
+  return openmrsFetch(`${restBaseUrl}/queue/${queueUuid}/entry/${queueEntryUuid}`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: {
+      endedAt,
+    },
+  });
+}

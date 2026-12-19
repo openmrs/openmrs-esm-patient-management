@@ -23,6 +23,7 @@ import { useQueueLocations } from '../hooks/useQueueLocations';
 import { useQueues } from '../../hooks/useQueues';
 import { getErrorMessage, isDuplicateQueueEntryError } from '../../modals/queue-entry-error.utils';
 import { useServiceQueuesStore } from '../../store/store';
+import { closeQueueEntry } from '../../modals/queue-entry-actions.resource';
 
 export interface QueueFieldsProps {
   patientUuid?: string;
@@ -117,7 +118,7 @@ const QueueFields = React.memo(({ patientUuid, setOnSubmit, defaultInitialServic
       const isFormValid = await trigger();
       if (!isFormValid) throw new Error('Form validation failed');
       const formValues = getValues();
-
+      const selectedQueueLocation = queueLocations.find((location) => location.id === formValues.queueLocation);
       return postQueueEntry(
         visit.uuid,
         formValues.queueService,
@@ -128,12 +129,41 @@ const QueueFields = React.memo(({ patientUuid, setOnSubmit, defaultInitialServic
         formValues.queueLocation,
         visitQueueNumberAttributeUuid,
       )
-        .then(() => {
+        .then((result) => {
+          const createdQueueEntryUuid = result.data?.uuid;
+
+          const undoOptions = createdQueueEntryUuid
+            ? {
+                actionButtonLabel: t('undo', 'Undo'),
+                timeoutInMs: 6000,
+                inline: true,
+                onActionButtonClick: () => {
+                  void closeQueueEntry(formValues.queueService, createdQueueEntryUuid)
+                    .then(() => {
+                      mutateQueueEntries();
+
+                      showSnackbar({
+                        kind: 'success',
+                        title: t('patientRemoved', 'Patient removed'),
+                        subtitle: t('patientRemovedSuccessfully', 'Patient removed from queue successfully'),
+                      });
+                    })
+                    .catch((error) => {
+                      showSnackbar({
+                        kind: 'error',
+                        title: t('patientRemovedFailed', 'Error removing patient from queue'),
+                        subtitle: getErrorMessage(error) || t('unknownError', 'An unknown error occurred'),
+                      });
+                    });
+                },
+              }
+            : {};
+          const queueLocationName = selectedQueueLocation?.name ?? t('serviceLocation', 'Service location');
           showSnackbar({
             kind: 'success',
             isLowContrast: true,
-            title: t('addedPatientToQueue', 'Added patient to queue'),
-            subtitle: t('queueEntryAddedSuccessfully', 'Queue entry added successfully'),
+            title: t('patientMovedToQueueLocation', 'Patient moved to {{queueLocationName}}', { queueLocationName }),
+            ...undoOptions,
           });
           mutateQueueEntries();
         })
@@ -158,7 +188,16 @@ const QueueFields = React.memo(({ patientUuid, setOnSubmit, defaultInitialServic
           throw error;
         });
     },
-    [defaultStatusConceptUuid, mutateQueueEntries, sortWeight, t, trigger, visitQueueNumberAttributeUuid, getValues],
+    [
+      defaultStatusConceptUuid,
+      mutateQueueEntries,
+      sortWeight,
+      t,
+      trigger,
+      visitQueueNumberAttributeUuid,
+      getValues,
+      queueLocations,
+    ],
   );
 
   useEffect(() => {

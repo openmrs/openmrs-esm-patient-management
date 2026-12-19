@@ -1,7 +1,7 @@
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import React from 'react';
 import userEvent from '@testing-library/user-event';
-import { render, screen } from '@testing-library/react';
+import { act, waitFor, render, screen } from '@testing-library/react';
 import {
   type FetchResponse,
   getDefaultsFromConfigSchema,
@@ -24,6 +24,7 @@ import { postQueueEntry } from './queue-fields.resource';
 import { useQueues } from '../../hooks/useQueues';
 import { useQueueEntries } from '../../hooks/useQueueEntries';
 import { useServiceQueuesStore } from '../../store/store';
+import { closeQueueEntry } from '../../modals/queue-entry-actions.resource';
 import QueueFields from './queue-fields.component';
 
 const mockUseConfig = vi.mocked(useConfig<ConfigObject>);
@@ -53,6 +54,12 @@ vi.mock('./queue-fields.resource', () => {
   return { postQueueEntry: vi.fn() };
 });
 
+const mockCloseQueueEntry = vi.fn();
+
+vi.mock('../../modals/queue-entry-actions.resource', () => ({
+  closeQueueEntry: (...args: unknown[]) => mockCloseQueueEntry(...args),
+}));
+
 const mockUseQueues = vi.mocked(useQueues);
 const mockUseServiceQueuesStore = vi.mocked(useServiceQueuesStore);
 const mockUseQueueEntries = vi.mocked(useQueueEntries);
@@ -60,6 +67,9 @@ const mockPostQueueEntry = vi.mocked(postQueueEntry).mockResolvedValue({} as Fet
 
 describe('QueueFields', () => {
   beforeEach(() => {
+    vi.clearAllMocks();
+    mockPostQueueEntry.mockResolvedValue({} as FetchResponse);
+    mockCloseQueueEntry.mockResolvedValue({} as FetchResponse);
     mockUseLayoutType.mockReturnValue('small-desktop');
     mockUseSession.mockReturnValue(mockSession.data);
     mockUseConfig.mockReturnValue({ ...getDefaultsFromConfigSchema(configSchema) });
@@ -237,5 +247,105 @@ describe('QueueFields', () => {
     render(<QueueFields patientUuid={mockVisitAlice.patient.uuid} setOnSubmit={vi.fn()} />);
 
     expect(screen.getByDisplayValue('Location 1')).toHaveValue('1');
+  });
+
+  it('closes the newly created queue entry when Undo is clicked', async () => {
+    const user = userEvent.setup();
+
+    const createdQueueEntryUuid = 'created-queue-entry-uuid';
+
+    mockPostQueueEntry.mockResolvedValueOnce({
+      data: {
+        uuid: createdQueueEntryUuid,
+      },
+    } as FetchResponse);
+
+    mockCloseQueueEntry.mockResolvedValueOnce({} as FetchResponse);
+
+    let onSubmit: (visit: Visit) => Promise<any>;
+
+    render(<QueueFields patientUuid={mockVisitAlice.patient.uuid} setOnSubmit={(callback) => (onSubmit = callback)} />);
+
+    // Select queue location
+    await user.selectOptions(screen.getByTitle(/select a queue location/i), '1');
+
+    // Select service
+    await user.selectOptions(screen.getByTitle(/select a queue service/i), mockQueueTriage.uuid);
+
+    // Submit the form
+    await onSubmit(mockVisitAlice);
+
+    // Find the success snackbar which contains Undo
+    const undoSnackbar = vi
+      .mocked(showSnackbar)
+      .mock.calls.map(([snackbar]) => snackbar)
+      .find((snackbar) => snackbar.actionButtonLabel === 'Undo');
+
+    expect(undoSnackbar).toBeDefined();
+    expect(undoSnackbar?.timeoutInMs).toBe(6000);
+
+    // Simulate clicking Undo
+    await act(async () => {
+      undoSnackbar?.onActionButtonClick?.();
+    });
+
+    // Verify the correct queue and newly created entry UUIDs are used
+    await waitFor(() => {
+      expect(mockCloseQueueEntry).toHaveBeenCalledWith(mockQueueTriage.uuid, createdQueueEntryUuid);
+    });
+
+    // Verify the successful Undo notification
+    await waitFor(() => {
+      expect(showSnackbar).toHaveBeenCalledWith(
+        expect.objectContaining({
+          kind: 'success',
+          title: 'Patient removed',
+        }),
+      );
+    });
+  });
+
+  it('shows an error notification when Undo fails after adding a patient', async () => {
+    const user = userEvent.setup();
+
+    const createdQueueEntryUuid = 'created-queue-entry-uuid';
+
+    mockPostQueueEntry.mockResolvedValueOnce({
+      data: {
+        uuid: createdQueueEntryUuid,
+      },
+    } as FetchResponse);
+
+    mockCloseQueueEntry.mockRejectedValueOnce(new Error('Undo failed'));
+
+    let onSubmit: (visit: Visit) => Promise<any>;
+
+    render(<QueueFields patientUuid={mockVisitAlice.patient.uuid} setOnSubmit={(callback) => (onSubmit = callback)} />);
+
+    await user.selectOptions(screen.getByTitle(/select a queue location/i), '1');
+
+    await user.selectOptions(screen.getByTitle(/select a queue service/i), mockQueueTriage.uuid);
+
+    await onSubmit(mockVisitAlice);
+
+    const undoSnackbar = vi
+      .mocked(showSnackbar)
+      .mock.calls.map(([snackbar]) => snackbar)
+      .find((snackbar) => snackbar.actionButtonLabel === 'Undo');
+
+    expect(undoSnackbar?.onActionButtonClick).toBeDefined();
+
+    await act(async () => {
+      undoSnackbar?.onActionButtonClick?.();
+    });
+
+    await waitFor(() => {
+      expect(showSnackbar).toHaveBeenCalledWith(
+        expect.objectContaining({
+          kind: 'error',
+          title: 'Error removing patient from queue',
+        }),
+      );
+    });
   });
 });
