@@ -51,8 +51,10 @@ const DailyHourSummaryCard: React.FC<DailyHourSummaryCardProps> = ({
             data-testid={`summary-service-chip-${service.key}`}>
             <span className={styles.serviceChipContent}>
               <ServiceColorSwatch color={service.color} testId={`summary-service-swatch-${service.key}`} />
-              <span className={styles.serviceChipName}>{service.name}</span>{' '}
-              <span className={styles.serviceChipCount}>{service.count}</span>
+              <span>
+                <span className={styles.serviceChipName}>{service.name}</span>{' '}
+                <span className={styles.serviceChipCount}>{service.count}</span>
+              </span>
             </span>
           </Tag>
         ))}
