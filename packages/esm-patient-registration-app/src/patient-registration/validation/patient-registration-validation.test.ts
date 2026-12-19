@@ -1,9 +1,9 @@
 import dayjs from 'dayjs';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
-import { type z } from 'zod';
 import { getConfig } from '@openmrs/esm-framework';
-import { type RegistrationConfig } from '../../config-schema';
 import { getValidationSchema } from './patient-registration-validation';
+import type { z } from 'zod';
+import type { RegistrationConfig } from '../../config-schema';
 
 const mockGetConfig = vi.mocked(getConfig);
 
@@ -265,6 +265,38 @@ describe('Patient registration validation', () => {
     };
     const validationError = await validateFormValues(invalidFormValues);
     expect(validationError.errors).toContain('Estimated years required');
+  });
+
+  it('should require monthsEstimated when yearsEstimated is 0 or empty, as the field marks it required', async () => {
+    for (const yearsEstimated of [0, undefined]) {
+      const validationError = await validateFormValues({
+        ...validFormValues,
+        birthdateEstimated: true,
+        yearsEstimated,
+      });
+      expect(validationError.errors).toContain('Estimated months required');
+    }
+  });
+
+  it('should not require monthsEstimated when yearsEstimated is above 0', async () => {
+    const validationError = await validateFormValues({
+      ...validFormValues,
+      birthdateEstimated: true,
+      yearsEstimated: 5,
+    });
+    expect(validationError).toBeFalsy();
+  });
+
+  it('should reject estimated years and months that are not whole numbers, as the number inputs did', async () => {
+    const validationError = await validateFormValues({
+      ...validFormValues,
+      birthdateEstimated: true,
+      yearsEstimated: 2.5,
+      monthsEstimated: 1.5,
+    });
+    expect(validationError.errors).toEqual(
+      expect.arrayContaining(['Estimated years must be a whole number', 'Estimated months must be a whole number']),
+    );
   });
 
   it('should throw an error when monthEstimated is negative', async () => {
