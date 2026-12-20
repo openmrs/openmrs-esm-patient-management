@@ -450,14 +450,14 @@ describe('Patient registration validation parity', () => {
     `);
   });
 
-  it('shows "Required" when both relationship fields are empty', async () => {
+  it('shows a required error for each empty relationship field', async () => {
     const values = { ...validValues, relationships: [{ relatedPersonUuid: '', relationshipType: '' }] };
     expect(await errorsFor(values)).toMatchInlineSnapshot(`
       {
         "relationships": [
           {
-            "relatedPersonUuid": "Required",
-            "relationshipType": "Required",
+            "relatedPersonUuid": "Related person is required",
+            "relationshipType": "Relationship type is required",
           },
         ],
       }
@@ -511,8 +511,8 @@ describe('Patient registration validation parity', () => {
         "nonCodedCauseOfDeath": "Non-coded cause of death is required",
         "relationships": [
           {
-            "relatedPersonUuid": "Required",
-            "relationshipType": "Required",
+            "relatedPersonUuid": "Related person is required",
+            "relationshipType": "Relationship type is required",
           },
         ],
       }

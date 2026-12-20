@@ -241,4 +241,18 @@ describe('LocationPersonAttributeField', () => {
       `person-attribute-${personAttributeType.uuid}`,
     );
   });
+
+  it('touches the field when its input loses focus, but not when focus moves to its own buttons', async () => {
+    const user = userEvent.setup();
+    const { getTouched } = renderField(null);
+    const combobox = screen.getByRole('combobox', { name: /health center/i });
+
+    await user.click(combobox);
+    // With the menu open, the toggle button is named "Close"
+    await user.click(await screen.findByRole('button', { name: 'Close' }));
+    expect(getTouched().attributes?.[personAttributeType.uuid]).toBeUndefined();
+
+    await user.click(screen.getByRole('button', { name: 'Next field' }));
+    await waitFor(() => expect(getTouched().attributes?.[personAttributeType.uuid]).toBe(true));
+  });
 });
