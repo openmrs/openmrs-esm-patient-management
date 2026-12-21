@@ -375,4 +375,22 @@ describe('Address hierarchy: required levels', () => {
     expect(country).toHaveAttribute('aria-invalid', 'true');
     expect(screen.queryByText('State/Province is required')).not.toBeInTheDocument();
   });
+
+  it('shows an inline error on an empty required field that is not in the hierarchy', async () => {
+    const user = userEvent.setup();
+    mockOpenmrsFetch.mockImplementation(((url: string) =>
+      Promise.resolve({
+        data: url.includes('getOrderedAddressHierarchyLevels')
+          ? [{ addressField: 'country' }, { addressField: 'stateProvince' }]
+          : [],
+      })) as unknown as typeof openmrsFetch);
+    renderAddress({}, { requiredElements: ['cityVillage'], withValidation: true });
+
+    const cityVillage = await screen.findByLabelText('City/Village');
+    await user.click(cityVillage);
+    await user.tab();
+
+    expect(await screen.findByText('City/Village is required')).toBeInTheDocument();
+    expect(cityVillage).toHaveAttribute('aria-invalid', 'true');
+  });
 });

@@ -3,10 +3,10 @@ import { get } from 'lodash-es';
 import { type FieldPath, useFormContext, useFormState, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { getMessage, useFieldHandlers, useFormHelpers } from '../../form-adapter';
-import { Input } from '../../input/basic-input/input/input.component';
 import ComboInput from '../../input/combo-input/combo-input.component';
 import { requiredRule, usePatternRule } from '../../validation/pattern-rules';
 import { useAddressEntries, useAddressEntryFetchConfig } from './address-hierarchy.resource';
+import { AddressInput } from './address-input.component';
 import type { FormValues } from '../../patient-registration.types';
 
 interface AddressComboBoxProps {
@@ -97,26 +97,16 @@ const AddressComboBox: React.FC<AddressComboBoxProps> = ({ attribute }) => {
   );
 };
 
-const AddressHierarchyLevels: React.FC<AddressHierarchyLevelsProps> = ({ orderedAddressFields, mappedFields }) => {
-  const { t } = useTranslation();
-
-  return (
-    <>
-      {orderedAddressFields.map((attribute) =>
-        mappedFields.includes(attribute.name) ? (
-          <AddressComboBox key={attribute.id} attribute={attribute} />
-        ) : (
-          <Input
-            key={attribute.id}
-            name={`address.${attribute.name}`}
-            labelText={t(attribute.label)}
-            id={attribute.name}
-            required={attribute.required}
-          />
-        ),
-      )}
-    </>
-  );
-};
+const AddressHierarchyLevels: React.FC<AddressHierarchyLevelsProps> = ({ orderedAddressFields, mappedFields }) => (
+  <>
+    {orderedAddressFields.map((attribute) =>
+      mappedFields.includes(attribute.name) ? (
+        <AddressComboBox key={attribute.id} attribute={attribute} />
+      ) : (
+        <AddressInput key={attribute.id} attributes={attribute} />
+      ),
+    )}
+  </>
+);
 
 export default AddressHierarchyLevels;
