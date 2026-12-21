@@ -608,4 +608,72 @@ describe('BedFormWorkspace', () => {
       );
     });
   });
+
+  it('shows fieldErrors messages instead of generic "Invalid Submission" error.message', async () => {
+    const user = userEvent.setup();
+    mockEditBed.mockRejectedValue({
+      message: 'Server responded with 400 (Bad Request) for url /openmrs/ws/rest/v1/bed/bed-uuid-123.',
+      responseBody: {
+        error: {
+          message: 'Invalid Submission',
+          globalErrors: [],
+          fieldErrors: {
+            bedNumber: [
+              { code: 'bedNumber.duplicate', message: 'Bed number already exists in this location' },
+              { code: 'bedNumber.duplicate', message: 'Bed number already exists in this location' },
+            ],
+            bedType: [{ code: 'bedType.retired', message: 'Bed type is retired' }],
+          },
+        },
+      },
+    });
+
+    renderBedFormWorkspace({ bed: mockBedData });
+
+    const bedNumberInput = screen.getByLabelText(/bed number/i);
+    await user.clear(bedNumberInput);
+    await user.type(bedNumberInput, 'BED-400');
+    await submitForm(user);
+
+    await waitFor(() => {
+      expect(mockShowSnackbar).toHaveBeenCalledWith(
+        expect.objectContaining({
+          kind: 'error',
+          subtitle: 'Bed number already exists in this location; Bed type is retired',
+        }),
+      );
+    });
+  });
+
+  it('falls back to error.message when globalErrors and fieldErrors contain no messages', async () => {
+    const user = userEvent.setup();
+    mockEditBed.mockRejectedValue({
+      message: 'Server responded with 400 (Bad Request)',
+      responseBody: {
+        error: {
+          message: 'Invalid bed type name',
+          globalErrors: [],
+          fieldErrors: {
+            bedType: [{ code: 'bedType.invalid', message: '   ' }],
+          },
+        },
+      },
+    });
+
+    renderBedFormWorkspace({ bed: mockBedData });
+
+    const bedNumberInput = screen.getByLabelText(/bed number/i);
+    await user.clear(bedNumberInput);
+    await user.type(bedNumberInput, 'BED-401');
+    await submitForm(user);
+
+    await waitFor(() => {
+      expect(mockShowSnackbar).toHaveBeenCalledWith(
+        expect.objectContaining({
+          kind: 'error',
+          subtitle: 'Invalid bed type name',
+        }),
+      );
+    });
+  });
 });

@@ -37,6 +37,20 @@ const OCCUPANCY_STATUSES = ['AVAILABLE', 'OCCUPIED'] as const;
 type OccupancyStatus = (typeof OCCUPANCY_STATUSES)[number];
 const MAX_PLAIN_TEXT_ERROR_LENGTH = 500;
 
+type RestErrorEntry = {
+  message?: string;
+};
+
+type RestErrorBody = {
+  message?: string;
+  error?: {
+    message?: string;
+    translatedMessage?: string;
+    globalErrors?: Array<RestErrorEntry>;
+    fieldErrors?: Record<string, Array<RestErrorEntry>>;
+  };
+};
+
 function getErrorMessage(error: unknown): string | undefined {
   if (!error || typeof error !== 'object') {
     return undefined;
@@ -44,15 +58,7 @@ function getErrorMessage(error: unknown): string | undefined {
 
   const fetchError = error as {
     message?: string;
-    responseBody?:
-      | string
-      | {
-          message?: string;
-          error?: {
-            message?: string;
-            globalErrors?: Array<{ message?: string }>;
-          };
-        };
+    responseBody?: string | RestErrorBody;
   };
 
   if (typeof fetchError.responseBody === 'string') {
@@ -63,10 +69,20 @@ function getErrorMessage(error: unknown): string | undefined {
   }
 
   if (fetchError.responseBody && typeof fetchError.responseBody === 'object') {
-    const bodyMessage =
-      fetchError.responseBody.error?.globalErrors?.[0]?.message ||
-      fetchError.responseBody.error?.message ||
-      fetchError.responseBody.message;
+    const restError = fetchError.responseBody.error;
+    const validationEntries = [
+      ...(Array.isArray(restError?.globalErrors) ? restError.globalErrors : []),
+      ...Object.values(restError?.fieldErrors ?? {}).flatMap((entries) => (Array.isArray(entries) ? entries : [])),
+    ];
+    const validationMessages = Array.from(
+      new Set(validationEntries.map((entry) => entry?.message?.trim()).filter((msg): msg is string => Boolean(msg))),
+    );
+
+    if (validationMessages.length > 0) {
+      return validationMessages.join('; ');
+    }
+
+    const bodyMessage = restError?.translatedMessage || restError?.message || fetchError.responseBody.message;
     if (bodyMessage) {
       return bodyMessage;
     }
