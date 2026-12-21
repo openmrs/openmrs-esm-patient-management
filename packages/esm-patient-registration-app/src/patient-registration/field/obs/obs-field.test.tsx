@@ -1,7 +1,7 @@
 import React from 'react';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import userEvent from '@testing-library/user-event';
-import { act, render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { act, render, screen, waitFor, within, fireEvent } from '@testing-library/react';
 import { get } from 'lodash-es';
 import { useFormState } from 'react-hook-form';
 import { getDefaultsFromConfigSchema, OpenmrsDatePicker, useConfig } from '@openmrs/esm-framework';
@@ -227,6 +227,25 @@ describe('ObsField', () => {
 
     const { container } = render(<ObsField fieldDefinition={textFieldDef} />);
     expect(container).toBeEmptyDOMElement();
+  });
+
+  // The config schema defaults `label` to an empty string
+  it.each([
+    { fieldDefinition: textFieldDef, conceptName: 'Chief Complaint' },
+    { fieldDefinition: numberFieldDef, conceptName: 'Weight (kg)' },
+    { fieldDefinition: dateFieldDef, conceptName: 'Vaccination Date' },
+    { fieldDefinition: codedFieldDef, conceptName: 'Nationality' },
+  ])('uses the concept name $conceptName when the label is empty', async ({ fieldDefinition, conceptName }) => {
+    const registry = createPatternRuleRegistry();
+    renderWithRegistrationForm(
+      <PatternRulesProvider registry={registry}>
+        <ObsField fieldDefinition={{ ...fieldDefinition, label: '', validation: { required: true, matches: null } }} />
+      </PatternRulesProvider>,
+      { initialValues: { obs: {} } },
+    );
+
+    expect(await screen.findByLabelText(conceptName, { exact: false })).toBeInTheDocument();
+    expect(registry.getRules().map((rule) => rule.message)).toContain(`${conceptName} is required`);
   });
 
   describe('Text obs field', () => {
@@ -457,23 +476,18 @@ describe('ObsField', () => {
       expect(vi.mocked(OpenmrsDatePicker).mock.lastCall[0].value).toBeUndefined();
     });
 
-    it("touches the blurred element's name, else its id, through the date picker's onBlur", async () => {
+    it("touches the date obs on the date picker's onBlur, whatever element lost focus", async () => {
       const { getTouched } = renderObsFieldInForm(dateFieldDef);
 
+      // In the browser the blurred element is a date segment, whose id is not a form path
       act(() =>
         vi
           .mocked(OpenmrsDatePicker)
-          .mock.lastCall[0].onBlur({ target: { name: 'obs.vaccination-date-uuid' } } as unknown as React.FocusEvent),
+          .mock.lastCall[0].onBlur({ target: { id: 'react-aria-segment-1' } } as unknown as React.FocusEvent),
       );
-      await waitFor(() => expect(getTouched().obs?.['vaccination-date-uuid']).toBe(true));
 
-      // A target with an id only touches that id.
-      act(() =>
-        vi
-          .mocked(OpenmrsDatePicker)
-          .mock.lastCall[0].onBlur({ target: { id: 'obs.other-uuid' } } as unknown as React.FocusEvent),
-      );
-      await waitFor(() => expect(getTouched().obs?.['other-uuid']).toBe(true));
+      await waitFor(() => expect(getTouched().obs?.['vaccination-date-uuid']).toBe(true));
+      expect(getTouched()['react-aria-segment-1']).toBeUndefined();
     });
 
     it('renders as required when configured', () => {
@@ -540,6 +554,80 @@ describe('ObsField', () => {
       renderObsFieldInForm(codedFieldDef, { obs: { 'nationality-uuid': 'mex' } as FormValues['obs'] });
 
       expect(screen.getByRole('combobox', { name: 'Nationality' })).toHaveValue('mex');
+    });
+
+    // For example, a saved answer after an implementation changes `customConceptAnswers`
+    it('keeps a saved answer that is not in the answers', async () => {
+      const { getValues } = renderObsFieldInForm(codedFieldDef, {
+        obs: { 'nationality-uuid': 'removed-answer' } as FormValues['obs'],
+      });
+
+      expect(screen.getByRole('combobox', { name: 'Nationality' })).toHaveValue('');
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      });
+      expect(getValues().obs['nationality-uuid']).toBe('removed-answer');
+    });
+
+    it('does not accept a saved answer that is not in the answers when the field is required', () => {
+      const registry = createPatternRuleRegistry();
+      renderWithRegistrationForm(
+        <PatternRulesProvider registry={registry}>
+          <ObsField fieldDefinition={{ ...codedFieldDef, validation: { required: true, matches: null } }} />
+        </PatternRulesProvider>,
+        { initialValues: { obs: {} } },
+      );
+
+      const [rule] = registry.getRules();
+      expect(rule.message).toBe('Nationality is required');
+      expect('isValid' in rule && rule.isValid('removed-answer')).toBe(false);
+      expect('isValid' in rule && rule.isValid('')).toBe(false);
+      expect('isValid' in rule && rule.isValid('mex')).toBe(true);
+    });
+
+    // For example, after all the answers are retired
+    it('does not accept a saved answer when the answers load as an empty list and the field is required', () => {
+      mockUseConceptAnswers.mockReturnValue({ data: [], isLoading: false, error: undefined });
+      const registry = createPatternRuleRegistry();
+      renderWithRegistrationForm(
+        <PatternRulesProvider registry={registry}>
+          <ObsField fieldDefinition={{ ...codedFieldDef, validation: { required: true, matches: null } }} />
+        </PatternRulesProvider>,
+        { initialValues: { obs: {} } },
+      );
+
+      const [rule] = registry.getRules();
+      expect('isValid' in rule && rule.isValid('mex')).toBe(false);
+    });
+
+    it('accepts a saved answer when the answers fail to load and the field is required', () => {
+      mockUseConceptAnswers.mockReturnValue({ data: undefined, isLoading: false, error: new Error('Not found') });
+      const registry = createPatternRuleRegistry();
+      renderWithRegistrationForm(
+        <PatternRulesProvider registry={registry}>
+          <ObsField fieldDefinition={{ ...codedFieldDef, validation: { required: true, matches: null } }} />
+        </PatternRulesProvider>,
+        { initialValues: { obs: {} } },
+      );
+
+      const [rule] = registry.getRules();
+      expect('isValid' in rule && rule.isValid('mex')).toBe(true);
+      expect('isValid' in rule && rule.isValid('')).toBe(false);
+    });
+
+    it('renders the select without answers and keeps the saved answer when the answers fail to load', async () => {
+      mockUseConceptAnswers.mockReturnValue({ data: undefined, isLoading: false, error: new Error('Not found') });
+      const { getValues } = renderObsFieldInForm(codedFieldDef, {
+        obs: { 'nationality-uuid': 'mex' } as FormValues['obs'],
+      });
+
+      const select = screen.getByRole('combobox', { name: 'Nationality' });
+      expect(
+        within(select)
+          .getAllByRole('option')
+          .map((option) => option.textContent),
+      ).toEqual(['Select an option']);
+      expect(getValues().obs['nationality-uuid']).toBe('mex');
     });
 
     it('uses answerConceptSetUuid for answers when provided', () => {

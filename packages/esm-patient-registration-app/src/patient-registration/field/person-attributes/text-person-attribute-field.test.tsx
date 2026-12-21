@@ -96,6 +96,19 @@ describe('TextPersonAttributeField', () => {
     expect(screen.getByRole('textbox', { name: /referred by \(optional\)/i })).toBeInTheDocument();
   });
 
+  // The config schema defaults `label` to an empty string
+  it('uses the attribute type name in the label and the required error when the label is empty', () => {
+    const registry = createPatternRuleRegistry();
+    renderWithRegistrationForm(
+      <PatternRulesProvider registry={registry}>
+        <TextPersonAttributeField id="attributeId" personAttributeType={mockPersonAttributeType} label="" required />
+      </PatternRulesProvider>,
+    );
+
+    expect(screen.getByRole('textbox', { name: /referred by/i })).toBeInTheDocument();
+    expect(registry.getRules().map((rule) => rule.message)).toEqual(['Referred by is required']);
+  });
+
   describe('Pattern rule', () => {
     it('registers the regex rule for the attribute', () => {
       const registry = createPatternRuleRegistry();
