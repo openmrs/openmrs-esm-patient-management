@@ -185,6 +185,7 @@
     {
       "name": "service-queues-patient-encounter",
       "group": "service-queues-patient-context",
+      "width": "extra-wide",
       "canMaximize": true
     }
   ],

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useCallback } from 'react';
 import dayjs from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import { Button, DataTableSkeleton, DefinitionTooltip, Tag } from '@carbon/react';
@@ -106,6 +106,14 @@ const CurrentVisit: React.FC<CurrentVisitProps> = ({ patientUuid, visitUuid }) =
     hasAppointmentsToday,
   } = useTodaysAppointments(patientUuid, appointmentStatuses);
 
+  // The encounter workspace picks the form to host from `workspaceType`, which the apps owning the forms match on.
+  // This spares us from reading the encounter types from their configs, which only load once those apps have started.
+  // The chart's forms already invalidate every `/visit/<uuid>` SWR key when they save, which includes our `useVisit` key.
+  // We still revalidate explicitly through `onEncounterSaved`, so the summary doesn't depend on that key pattern, and so
+  // that it also refreshes after forms that don't invalidate visits. SWR's `mutate` treats an argument as the new cache
+  // data, so the encounter argument must not reach it.
+  const onEncounterSaved = useCallback(() => mutate(), [mutate]);
+
   if (!visitUuid) {
     return <p className={styles.bodyLong01}>{t('noActiveVisit', 'No active visit')}</p>;
   }
@@ -133,14 +141,6 @@ const CurrentVisit: React.FC<CurrentVisitProps> = ({ patientUuid, visitUuid }) =
     !isLoadingAppointments &&
     !appointmentsError &&
     (appointments.length > 0 || !hasAppointmentsToday);
-
-  // The encounter workspace picks the form to host from `workspaceType`, which the apps owning the forms match on.
-  // This spares us from reading the encounter types from their configs, which only load once those apps have started.
-  // The chart's forms already invalidate every `/visit/<uuid>` SWR key when they save, which includes our `useVisit` key.
-  // We still revalidate explicitly through `onEncounterSaved`, so the summary doesn't depend on that key pattern, and so
-  // that it also refreshes after forms that don't invalidate visits. SWR's `mutate` treats an argument as the new cache
-  // data, so the encounter argument must not reach it.
-  const onEncounterSaved = () => mutate();
 
   const launchCreateEncounterWorkspace = (workspaceType: 'vitals' | 'visit-note') =>
     launchWorkspace2(

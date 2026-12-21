@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StructuredListSkeleton } from '@carbon/react';
 import { attach, ExtensionSlot, parseDate, formatDatetime, usePatient } from '@openmrs/esm-framework';
@@ -18,6 +18,7 @@ const PastVisit: React.FC<PastVisitProps> = ({ patientUuid, currentVisitUuid }) 
   const { t } = useTranslation();
   const { visits, isLoading, mutate } = usePastVisits(patientUuid, currentVisitUuid);
   const { patient } = usePatient(patientUuid);
+  const onEncounterSaved = useCallback(() => mutate(), [mutate]);
 
   if (isLoading) {
     return (
@@ -44,7 +45,7 @@ const PastVisit: React.FC<PastVisitProps> = ({ patientUuid, currentVisitUuid }) 
             patientUuid,
             patient,
             encounterWorkspaceName: serviceQueuesPatientEncounterWorkspace,
-            onEncounterSaved: () => mutate(),
+            onEncounterSaved,
           }}
         />
       </div>

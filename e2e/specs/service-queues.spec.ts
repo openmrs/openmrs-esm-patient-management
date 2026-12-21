@@ -63,7 +63,7 @@ test('Add patient with visit to queue', async ({ api, page, patient }) => {
       .getByLabel('')
       .selectOption(process.env.E2E_LOGIN_DEFAULT_LOCATION_UUID);
     await page.getByRole('group', { name: 'Service' }).getByLabel('').selectOption({ label: queue.name });
-    await workspace.getByRole('radio', { name: queue.priority.display }).check();
+    await workspace.getByRole('radio', { name: queue.priority.display, exact: true }).check();
     await workspace.getByRole('button', { name: 'Add patient to queue' }).click();
   });
 
