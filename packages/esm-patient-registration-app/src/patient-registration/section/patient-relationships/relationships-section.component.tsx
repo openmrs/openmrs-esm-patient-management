@@ -90,7 +90,7 @@ const RelationshipView: React.FC<RelationshipViewProps> = ({
             iconDescription={t('deleteRelationshipTooltipText', 'Delete')}
             hasIconOnly
             onClick={deleteRelationship}>
-            <TrashCan size={16} className={styles.trashCan} />
+            <TrashCan size={16} />
           </Button>
         </div>
         <div>
