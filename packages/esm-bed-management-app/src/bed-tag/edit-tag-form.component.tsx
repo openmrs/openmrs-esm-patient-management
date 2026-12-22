@@ -36,6 +36,7 @@ const EditBedTagForm: React.FC<EditBedTagFormProps> = ({ editData, mutate, close
             }),
           });
           mutate();
+          closeModal();
         })
         .catch((error) => {
           showSnackbar({
@@ -43,8 +44,7 @@ const EditBedTagForm: React.FC<EditBedTagFormProps> = ({ editData, mutate, close
             title: t('errorCreatingBedTag', 'Error creating bed tag'),
             subtitle: error?.message,
           });
-        })
-        .finally(closeModal);
+        });
     },
     [editData.uuid, closeModal, t, mutate],
   );
