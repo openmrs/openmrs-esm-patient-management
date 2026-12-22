@@ -64,7 +64,7 @@ interface QueueRoomWorkspaceProps {
     uuid: string;
     name: string;
     description?: string;
-    queue: { uuid: string; display: string };
+    queue: { uuid: string; display: string; location?: { uuid: string; display: string } };
   };
 }
 
@@ -88,13 +88,13 @@ const QueueRoomForm: React.FC<Workspace2DefinitionProps<QueueRoomWorkspaceProps>
     defaultValues: {
       queueRoomName: queueRoomToEdit?.name || '',
       queueRoomService: queueRoomToEdit?.queue?.uuid || '',
-      queueLocation: '',
+      queueLocation: queueRoomToEdit?.queue?.location?.uuid || '',
       description: queueRoomToEdit?.description || '',
     },
   });
 
   const watchedQueueLocationId = watch('queueLocation');
-  const { queues } = useQueues(isEditMode ? undefined : watchedQueueLocationId);
+  const { queues } = useQueues(watchedQueueLocationId);
   const { queueLocations } = useQueueLocations();
 
   const handleSaveQueueRoom = async (data: QueueRoomFormData) => {
