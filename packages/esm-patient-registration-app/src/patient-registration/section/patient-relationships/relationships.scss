@@ -17,15 +17,12 @@
 .relationshipHeader {
   display: flex;
   align-items: center;
+  gap: layout.$spacing-05;
 }
 
 .productiveHeading {
   @include type.type-style('heading-compact-02');
   color: $text-02;
-}
-
-.trashCan {
-  fill: $danger !important;
 }
 
 :global(.omrs-breakpoint-lt-desktop) {
