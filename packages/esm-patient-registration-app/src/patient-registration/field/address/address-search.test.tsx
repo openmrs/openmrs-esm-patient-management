@@ -40,6 +40,7 @@ allFields.sort((existingField1, existingField2) => orderMap[existingField1.name]
 async function renderAddressSearchInForm(
   initialValues: Partial<FormValues> = {},
   addressTemplate = mockedAddressTemplate,
+  onSubmit?: () => void,
 ) {
   const defaultValues = {
     address: {},
@@ -51,9 +52,11 @@ async function renderAddressSearchInForm(
   return await renderWithRegistrationForm(
     <ResourcesContextProvider value={mockResourcesContextValue}>
       <AddressSearchComponent addressLayout={allFields} />
+      <button type="button">Next field</button>
     </ResourcesContextProvider>,
     {
       initialValues: defaultValues,
+      onSubmit,
       contextValues: { setFieldTouched: vi.fn().mockResolvedValue(undefined) },
     },
   );
@@ -92,7 +95,7 @@ describe('Testing address search bar', () => {
     const searchbox = screen.getByRole('searchbox', { name: /search address/i });
     expect(searchbox).toBeInTheDocument();
 
-    const ul = screen.queryByRole('list');
+    const ul = screen.queryByRole('listbox');
     expect(ul).not.toBeInTheDocument();
   });
 
@@ -110,11 +113,11 @@ describe('Testing address search bar', () => {
     await user.type(searchbox, 'nea');
 
     await waitFor(() => {
-      expect(screen.getByRole('list')).toBeInTheDocument();
+      expect(screen.getByRole('listbox')).toBeInTheDocument();
     });
 
     await waitFor(() => {
-      expect(screen.getAllByRole('listitem').length).toBeGreaterThan(0);
+      expect(screen.getAllByRole('option').length).toBeGreaterThan(0);
     });
   });
 
@@ -133,11 +136,11 @@ describe('Testing address search bar', () => {
 
     // Wait for results to appear
     await waitFor(() => {
-      expect(screen.getByRole('list')).toBeInTheDocument();
+      expect(screen.getByRole('listbox')).toBeInTheDocument();
     });
 
     // Find and click an address option
-    const addressOptions = screen.getAllByRole('listitem');
+    const addressOptions = screen.getAllByRole('option');
     const firstOption = addressOptions[0];
     const addressText = firstOption.textContent || '';
 
@@ -194,7 +197,7 @@ describe('Testing address search bar', () => {
     await user.type(searchbox, 'nea');
 
     await waitFor(() => {
-      expect(screen.getByRole('list')).toBeInTheDocument();
+      expect(screen.getByRole('listbox')).toBeInTheDocument();
     });
 
     // Mock empty addresses when searchString is cleared
@@ -208,7 +211,7 @@ describe('Testing address search bar', () => {
     fireEvent.mouseDown(document.body);
 
     await waitFor(() => {
-      expect(screen.queryByRole('list')).not.toBeInTheDocument();
+      expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
     });
   });
 
@@ -226,16 +229,107 @@ describe('Testing address search bar', () => {
     await user.type(searchbox, 'nea');
 
     await waitFor(() => {
-      expect(screen.getByRole('list')).toBeInTheDocument();
+      expect(screen.getByRole('listbox')).toBeInTheDocument();
     });
 
-    const addressOptions = screen.getAllByRole('listitem');
+    const addressOptions = screen.getAllByRole('option');
     await user.click(addressOptions[0]);
 
     // Search input should be cleared
     await waitFor(() => {
       expect(searchbox.value).toBe('');
     });
+  });
+
+  it('selects an address with the arrow keys and Enter', async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    mockUseAddressHierarchy.mockReturnValue({
+      addresses: mockedAddressOptions,
+      error: null,
+      isLoading: false,
+    });
+
+    const { getValues } = await renderAddressSearchInForm({}, mockedAddressTemplate, onSubmit);
+
+    const searchbox = screen.getByRole('searchbox', { name: /search address/i });
+    await user.type(searchbox, 'nea');
+    const [firstOption, secondOption] = screen.getAllByRole('option');
+    const selectedParts = secondOption.textContent.split(' > ');
+    expect(searchbox).not.toHaveAttribute('aria-activedescendant');
+
+    await user.keyboard('{ArrowDown}');
+    expect(searchbox).toHaveAttribute('aria-activedescendant', firstOption.id);
+    expect(firstOption).toHaveAttribute('aria-selected', 'true');
+
+    await user.keyboard('{ArrowDown}');
+    expect(searchbox).toHaveAttribute('aria-activedescendant', secondOption.id);
+    expect(firstOption).toHaveAttribute('aria-selected', 'false');
+    expect(searchbox).toHaveFocus();
+
+    await user.keyboard('{Enter}');
+    expect(getValues().address).toEqual(
+      Object.fromEntries(allFields.map(({ name }, index) => [name, selectedParts[index] ?? ''])),
+    );
+    expect(searchbox).toHaveValue('');
+    expect(searchbox).toHaveFocus();
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it('keeps the highlight within the results and clears it when the search changes', async () => {
+    const user = userEvent.setup();
+    mockUseAddressHierarchy.mockReturnValue({
+      addresses: mockedAddressOptions,
+      error: null,
+      isLoading: false,
+    });
+
+    const { getValues } = await renderAddressSearchInForm();
+
+    const searchbox = screen.getByRole('searchbox', { name: /search address/i });
+    await user.type(searchbox, 'ne');
+    const options = screen.getAllByRole('option');
+
+    await user.keyboard(`{ArrowDown>${options.length + 1}/}`);
+    expect(searchbox).toHaveAttribute('aria-activedescendant', options[options.length - 1].id);
+
+    await user.keyboard(`{ArrowUp>${options.length + 1}/}`);
+    expect(searchbox).not.toHaveAttribute('aria-activedescendant');
+
+    await user.keyboard('{ArrowDown}');
+    expect(searchbox).toHaveAttribute('aria-activedescendant', options[0].id);
+    await user.keyboard('a');
+    expect(searchbox).not.toHaveAttribute('aria-activedescendant');
+
+    await user.keyboard('{Enter}');
+    expect(getValues().address).toEqual({});
+    expect(searchbox).toHaveValue('nea');
+  });
+
+  it('closes the results on Escape and when focus leaves the search', async () => {
+    const user = userEvent.setup();
+    mockUseAddressHierarchy.mockReturnValue({
+      addresses: mockedAddressOptions,
+      error: null,
+      isLoading: false,
+    });
+
+    await renderAddressSearchInForm();
+
+    const searchbox = screen.getByRole('searchbox', { name: /search address/i });
+    await user.type(searchbox, 'nea');
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+
+    await user.type(searchbox, 'nea');
+    await user.tab();
+    expect(screen.getByRole('button', { name: /clear search input/i })).toHaveFocus();
+    expect(screen.getByRole('listbox')).toBeInTheDocument();
+
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Next field' })).toHaveFocus();
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
   });
 
   it('shows a loading message while search results are being fetched', async () => {
