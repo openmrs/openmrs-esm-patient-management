@@ -18,12 +18,17 @@ const ScheduledAppointments: React.FC<{}> = () => {
   const selectedDate = useSelectedDate();
 
   const {
-    appointmentList: appointmentForSelectedDateFilteredByServiceTypes,
+    appointmentList: appointmentsForSelectedDate,
     isLoading,
     error,
   } = useAppointmentList(selectedDate, {
     serviceUuids: appointmentServiceTypes,
   });
+
+  const appointmentForSelectedDateFilteredByServiceTypes =
+    appointmentServiceTypes.length > 0
+      ? appointmentsForSelectedDate.filter(({ service }) => appointmentServiceTypes.includes(service.uuid))
+      : appointmentsForSelectedDate;
 
   useDefineAppContext<AppointmentsAppContext>('appointments', {
     appointmentForSelectedDateFilteredByServiceTypes,

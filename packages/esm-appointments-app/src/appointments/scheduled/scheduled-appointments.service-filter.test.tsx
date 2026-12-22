@@ -31,24 +31,49 @@ vi.mock('../common-components/appointments-table.component', () => ({
   ),
 }));
 
-describe('ScheduledAppointments server-side service filtering', () => {
+const allServiceAppointments = [
+  { uuid: 'appt-1', service: { uuid: 'service-a' } },
+  { uuid: 'appt-2', service: { uuid: 'service-b' } },
+  { uuid: 'appt-3', service: { uuid: 'service-c' } },
+] as unknown as Array<Appointment>;
+
+describe('ScheduledAppointments server-side and fallback client-side service filtering', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockUseSelectedDate.mockReturnValue('2026-06-09');
   });
 
-  it('passes selected serviceUuids to useAppointmentList and forwards server-returned appointments directly to table and app context', () => {
-    const serverAppointments = [
-      { uuid: 'appt-1', service: { uuid: 'service-a' } },
-      { uuid: 'appt-2', service: { uuid: 'service-b' } },
-    ] as unknown as Array<Appointment>;
+  it('displays all returned appointments when no services are selected', () => {
+    mockUseAppointmentsStore.mockReturnValue({
+      appointmentServiceTypes: [],
+    } as ReturnType<typeof useAppointmentsStore>);
 
+    mockUseAppointmentList.mockReturnValue({
+      appointmentList: allServiceAppointments,
+      isLoading: false,
+      error: undefined,
+    } as ReturnType<typeof useAppointmentList>);
+
+    render(<ScheduledAppointments />);
+
+    expect(mockUseAppointmentList).toHaveBeenCalledWith('2026-06-09', {
+      serviceUuids: [],
+    });
+    expect(screen.getByTestId('appointments-table')).toHaveTextContent('appt-1,appt-2,appt-3');
+    expect(mockUseDefineAppContext).toHaveBeenCalledWith('appointments', {
+      appointmentForSelectedDateFilteredByServiceTypes: allServiceAppointments,
+      isLoading: false,
+      error: undefined,
+    });
+  });
+
+  it('filters out unselected services when an older backend ignores serviceUuids (single service)', () => {
     mockUseAppointmentsStore.mockReturnValue({
       appointmentServiceTypes: ['service-a'],
     } as ReturnType<typeof useAppointmentsStore>);
 
     mockUseAppointmentList.mockReturnValue({
-      appointmentList: serverAppointments,
+      appointmentList: allServiceAppointments,
       isLoading: false,
       error: undefined,
     } as ReturnType<typeof useAppointmentList>);
@@ -58,9 +83,83 @@ describe('ScheduledAppointments server-side service filtering', () => {
     expect(mockUseAppointmentList).toHaveBeenCalledWith('2026-06-09', {
       serviceUuids: ['service-a'],
     });
-    expect(screen.getByTestId('appointments-table')).toHaveTextContent('appt-1,appt-2');
+    expect(screen.getByTestId('appointments-table')).toHaveTextContent('appt-1');
     expect(mockUseDefineAppContext).toHaveBeenCalledWith('appointments', {
-      appointmentForSelectedDateFilteredByServiceTypes: serverAppointments,
+      appointmentForSelectedDateFilteredByServiceTypes: [allServiceAppointments[0]],
+      isLoading: false,
+      error: undefined,
+    });
+  });
+
+  it('displays appointments belonging to any of multiple selected services when backend returns unfiltered results', () => {
+    mockUseAppointmentsStore.mockReturnValue({
+      appointmentServiceTypes: ['service-a', 'service-c'],
+    } as ReturnType<typeof useAppointmentsStore>);
+
+    mockUseAppointmentList.mockReturnValue({
+      appointmentList: allServiceAppointments,
+      isLoading: false,
+      error: undefined,
+    } as ReturnType<typeof useAppointmentList>);
+
+    render(<ScheduledAppointments />);
+
+    expect(mockUseAppointmentList).toHaveBeenCalledWith('2026-06-09', {
+      serviceUuids: ['service-a', 'service-c'],
+    });
+    expect(screen.getByTestId('appointments-table')).toHaveTextContent('appt-1,appt-3');
+    expect(mockUseDefineAppContext).toHaveBeenCalledWith('appointments', {
+      appointmentForSelectedDateFilteredByServiceTypes: [allServiceAppointments[0], allServiceAppointments[2]],
+      isLoading: false,
+      error: undefined,
+    });
+  });
+
+  it('preserves server-filtered results when a newer backend already filters by serviceUuids', () => {
+    const serverFiltered = [allServiceAppointments[0]] as unknown as Array<Appointment>;
+
+    mockUseAppointmentsStore.mockReturnValue({
+      appointmentServiceTypes: ['service-a'],
+    } as ReturnType<typeof useAppointmentsStore>);
+
+    mockUseAppointmentList.mockReturnValue({
+      appointmentList: serverFiltered,
+      isLoading: false,
+      error: undefined,
+    } as ReturnType<typeof useAppointmentList>);
+
+    render(<ScheduledAppointments />);
+
+    expect(screen.getByTestId('appointments-table')).toHaveTextContent('appt-1');
+    expect(mockUseDefineAppContext).toHaveBeenCalledWith('appointments', {
+      appointmentForSelectedDateFilteredByServiceTypes: serverFiltered,
+      isLoading: false,
+      error: undefined,
+    });
+  });
+
+  it('restores all appointments when service selections are cleared', () => {
+    mockUseAppointmentsStore.mockReturnValue({
+      appointmentServiceTypes: ['service-a'],
+    } as ReturnType<typeof useAppointmentsStore>);
+
+    mockUseAppointmentList.mockReturnValue({
+      appointmentList: allServiceAppointments,
+      isLoading: false,
+      error: undefined,
+    } as ReturnType<typeof useAppointmentList>);
+
+    const { rerender } = render(<ScheduledAppointments />);
+    expect(screen.getByTestId('appointments-table')).toHaveTextContent('appt-1');
+
+    mockUseAppointmentsStore.mockReturnValue({
+      appointmentServiceTypes: [],
+    } as ReturnType<typeof useAppointmentsStore>);
+
+    rerender(<ScheduledAppointments />);
+    expect(screen.getByTestId('appointments-table')).toHaveTextContent('appt-1,appt-2,appt-3');
+    expect(mockUseDefineAppContext).toHaveBeenLastCalledWith('appointments', {
+      appointmentForSelectedDateFilteredByServiceTypes: allServiceAppointments,
       isLoading: false,
       error: undefined,
     });
