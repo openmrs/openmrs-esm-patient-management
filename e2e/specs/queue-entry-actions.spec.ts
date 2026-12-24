@@ -1,7 +1,7 @@
 import dayjs from 'dayjs';
 import { expect, type Page } from '@playwright/test';
+import { type Visit } from '@openmrs/esm-framework';
 import { addQueueEntry, endVisit, startVisit } from '../commands';
-import { type Visit } from '../commands/types';
 import { test } from '../core';
 import { ServiceQueuesPage } from '../pages';
 
@@ -13,15 +13,20 @@ async function openWaitingListFor(page: Page, patientName: string) {
   await page.getByRole('searchbox', { name: /filter table/i }).fill(patientName);
 }
 
+// The In Service section is next to the waiting list table, whose rows also have a link and an actions menu.
+function getInServiceSection(page: Page) {
+  return page
+    .getByRole('tabpanel', { name: 'Waiting list' })
+    .locator('> div')
+    .filter({ has: page.getByRole('heading', { name: 'In Service' }) });
+}
+
 // The In Service section shows only three cards until "View all" is clicked.
 async function showAllInServiceCards(page: Page) {
-  const viewAllButton = page.getByRole('button', { name: 'View all' });
+  const inServiceSection = getInServiceSection(page);
+  const viewAllButton = inServiceSection.getByRole('button', { name: 'View all' });
   // Wait until the cards have loaded, so "View all" is there if it is needed.
-  await page
-    .getByRole('tabpanel', { name: 'Waiting list' })
-    .getByRole('button', { name: 'Actions menu' })
-    .first()
-    .waitFor();
+  await inServiceSection.getByRole('button', { name: 'Actions menu' }).first().waitFor();
   if (await viewAllButton.isVisible()) {
     await viewAllButton.click();
   }
@@ -36,6 +41,7 @@ test.afterEach(async ({ api, patient }) => {
   // Calling a patient creates a new entry. Explicitly end every open entry for this patient
   // as a safeguard before ending the visit, which also closes its open queue entries.
   const response = await api.get(`queue-entry?patient=${patient.uuid}&isEnded=false`);
+  expect(response.ok()).toBeTruthy();
   const { results } = await response.json();
   for (const entry of results) {
     await api.post(`queue-entry/${entry.uuid}`, { data: { endedAt: dayjs().format('YYYY-MM-DDTHH:mm:ss.SSSZZ') } });
@@ -48,8 +54,7 @@ test.afterEach(async ({ api, patient }) => {
 test('Call a waiting patient, then undo the call', async ({ page, patient }) => {
   const patientName = patient.person.display;
   const patientRow = page.getByRole('row').filter({ has: page.getByRole('link', { name: patientName }) });
-  const inServiceCard = page
-    .getByRole('tabpanel', { name: 'Waiting list' })
+  const inServiceCard = getInServiceSection(page)
     .locator('div')
     .filter({ has: page.getByRole('link', { name: new RegExp(patientName) }) })
     .filter({ has: page.getByRole('button', { name: 'Actions menu' }) })
