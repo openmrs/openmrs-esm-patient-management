@@ -58,7 +58,7 @@ const ControlledInput: React.FC<InputProps & { controller: UseControllerReturn<F
     t('nonCodedCauseOfDeathRequiredWhenSelected', 'Non-coded cause of death is required')
   */
 
-  const value = (fieldValue as any) || '';
+  const value = (fieldValue as any) ?? '';
   const invalidText = error?.message || '';
   const warnText = useMemo(() => {
     if (!invalidText && typeof checkWarning === 'function') {

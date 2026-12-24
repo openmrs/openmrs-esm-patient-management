@@ -52,21 +52,36 @@ const hierarchy: Record<string, Array<string>> = {
   'Kenya|Nairobi': ['Westlands', 'Kibera'],
 };
 
+const validationConfig = {
+  freeTextFieldConceptUuid: 'free-text-uuid',
+  fieldConfigurations: { gender: [{ label: 'M', value: 'male' }], identifier: { allowPreferredSelection: false } },
+} as unknown as RegistrationConfig;
+
 let getValues: () => FormValues;
 
 function getAddressValues() {
   return getValues().address;
 }
 
-function renderAddress(initialAddress: Partial<FormValues['address']> = {}) {
+function renderAddress(
+  initialAddress: Partial<FormValues['address']> = {},
+  {
+    requiredElements = [],
+    withValidation = false,
+  }: { requiredElements?: Array<string>; withValidation?: boolean } = {},
+) {
   const utils = renderWithRegistrationForm(
     // A fresh SWR cache per render, so hierarchy responses do not leak between tests.
     <SWRConfig value={{ provider: () => new Map() }}>
-      <ResourcesContextProvider value={resources}>
+      <ResourcesContextProvider value={{ ...resources, addressTemplate: { ...addressTemplate, requiredElements } }}>
         <AddressComponent />
       </ResourcesContextProvider>
     </SWRConfig>,
-    { initialValues: { address: initialAddress as FormValues['address'] } },
+    {
+      initialValues: { address: initialAddress as FormValues['address'] },
+      withValidation,
+      config: withValidation ? validationConfig : undefined,
+    },
   );
   getValues = utils.getValues;
   return utils;
@@ -318,5 +333,34 @@ describe('Address hierarchy: clearing dependent fields', () => {
     await user.click(await screen.findByText('Kenya'));
 
     await waitFor(() => expect(getValues().address.country).toBe('Kenya'));
+  });
+});
+
+describe('Address hierarchy: required levels', () => {
+  beforeEach(() => {
+    mockUseConfig.mockReturnValue({
+      ...getDefaultsFromConfigSchema(esmPatientRegistrationSchema),
+      fieldConfigurations: {
+        address: { useAddressHierarchy: { enabled: true, useQuickSearch: false, searchAddressByLevel: true } },
+      } as RegistrationConfig['fieldConfigurations'],
+      fieldDefinitions: [],
+    });
+    mockOpenmrsFetch.mockImplementation(((url: string) =>
+      Promise.resolve({
+        data: url.includes('getOrderedAddressHierarchyLevels') ? levels.map((addressField) => ({ addressField })) : [],
+      })) as unknown as typeof openmrsFetch);
+  });
+
+  it('shows an inline error on an empty required level once it loses focus', async () => {
+    const user = userEvent.setup();
+    renderAddress({}, { requiredElements: ['country'], withValidation: true });
+
+    const country = await screen.findByLabelText('Country');
+    await user.click(country);
+    await user.tab();
+
+    expect(await screen.findByText('Country is required')).toBeInTheDocument();
+    expect(country).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.queryByText('State/Province is required')).not.toBeInTheDocument();
   });
 });

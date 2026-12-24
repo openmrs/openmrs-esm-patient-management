@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Layer, Select, SelectItem } from '@carbon/react';
 import { reportError } from '@openmrs/esm-framework';
 import { useConceptAnswers } from '../field.resource';
+import { hasValue, usePatternRule } from '../../validation/pattern-rules';
 import type { FieldPath } from 'react-hook-form';
 import type { FormValues, PersonAttributeTypeResponse } from '../../patient-registration.types';
 import styles from './../field.scss';
@@ -34,8 +35,10 @@ export function CodedPersonAttributeField({
   const fieldName = `attributes.${personAttributeType.uuid}`;
   const {
     field: { value, onChange, onBlur, ref },
+    fieldState: { error: fieldError, isTouched },
   } = useController<FormValues>({ name: fieldName as FieldPath<FormValues> });
   const [error, setError] = useState(false);
+  const labelText = label || personAttributeType?.display;
 
   useEffect(() => {
     if (!answerConceptSetUuid && !customConceptAnswers.length) {
@@ -89,6 +92,22 @@ export function CodedPersonAttributeField({
           .sort((a, b) => a.label.localeCompare(b.label));
   }, [customConceptAnswers, conceptAnswers, isLoadingConceptAnswers]);
 
+  // Registered only while the select is shown, so the save is never blocked by a field the user cannot see. A saved
+  // answer that is not in the answers, for example after `customConceptAnswers` changes, shows "Select an option", so
+  // it does not count as a value.
+  usePatternRule(
+    required && !error && !isLoadingConceptAnswers
+      ? {
+          path: fieldName,
+          message: t('fieldRequired', '{{fieldName}} is required', {
+            fieldName: labelText,
+            interpolation: { escapeValue: false },
+          }),
+          isValid: (value) => hasValue(value) && answers.some((answer) => answer.uuid === value),
+        }
+      : null,
+  );
+
   if (error) {
     return null;
   }
@@ -99,8 +118,10 @@ export function CodedPersonAttributeField({
         <Layer>
           <Select
             id={id}
-            labelText={label ?? personAttributeType?.display}
+            labelText={labelText}
             required={required}
+            invalid={!!(isTouched && fieldError)}
+            invalidText={fieldError?.message}
             name={fieldName}
             value={value as string}
             onChange={onChange}

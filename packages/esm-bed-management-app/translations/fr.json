@@ -10,7 +10,6 @@
   "bedCreateError": "Erreur lors de la création du lit",
   "bedId": "Identifiant du Lit",
   "bedManagement": "Gestion de lits",
-  "bedManagementLeftPanel": "Panneau gauche de gestion du lit",
   "bedName": "Nom du lit",
   "bedNamePlaceholder": "Nom de ce lit",
   "bedNumber": "Numéro du lit",

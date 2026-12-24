@@ -5,13 +5,13 @@
 - [ ] My work includes tests or is validated by existing tests.
 
 ## Summary
-<!-- Please describe what problems your PR addresses. -->
+<!-- Please describe what problems your PR addresses. Keep the summary short; do no simply repeat what the code does, but explain why the code does what it does. -->
 
 ## Screenshots
 <!-- Required if you are making UI changes. -->
 
 ## Related Issue
-<!-- Paste the link to the Jira ticket here if one exists. -->
+<!-- Paste the link to the Jira ticket here. -->
 <!-- https://issues.openmrs.org/browse/O3- -->
 
 ## Other
