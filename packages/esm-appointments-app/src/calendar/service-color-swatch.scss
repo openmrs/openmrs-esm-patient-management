@@ -2,10 +2,8 @@
 
 .swatch {
   display: inline-block;
-  width: 0.5rem;
-  height: 0.5rem;
-  min-width: 0.5rem;
-  min-height: 0.5rem;
+  width: 10px;
+  height: 10px;
   border-radius: 0.125rem;
   background-color: colors.$gray-50;
   flex-shrink: 0;

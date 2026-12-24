@@ -2,8 +2,9 @@ import { describe, it, expect } from 'vitest';
 import { type Appointment, AppointmentKind, AppointmentStatus } from '../../types';
 import {
   getAppointmentInterval,
-  getMaxConcurrentOverlaps,
+  getPeakConcurrentCount,
   groupAppointmentsByHour,
+  splitSummarizedAppointments,
   summarizeAppointmentsByService,
 } from './daily-calendar-utils';
 
@@ -52,14 +53,14 @@ function makeAppointment(
 }
 
 describe('daily-calendar-utils', () => {
-  describe('getMaxConcurrentOverlaps', () => {
+  describe('getPeakConcurrentCount', () => {
     it('does not count back-to-back appointments touching at boundaries as overlapping', () => {
       const appointments = [
         makeAppointment('1', '2026-06-09T09:00:00', '2026-06-09T09:30:00'),
         makeAppointment('2', '2026-06-09T09:30:00', '2026-06-09T10:00:00'),
       ];
 
-      expect(getMaxConcurrentOverlaps(appointments)).toBe(1);
+      expect(getPeakConcurrentCount(appointments)).toBe(1);
     });
 
     it('counts strictly intersecting intervals accurately across 4 vs 5 threshold', () => {
@@ -69,10 +70,10 @@ describe('daily-calendar-utils', () => {
         makeAppointment('3', '2026-06-09T09:10:00', '2026-06-09T09:40:00'),
         makeAppointment('4', '2026-06-09T09:15:00', '2026-06-09T09:45:00'),
       ];
-      expect(getMaxConcurrentOverlaps(fourOverlapping)).toBe(4);
+      expect(getPeakConcurrentCount(fourOverlapping)).toBe(4);
 
       const fiveOverlapping = [...fourOverlapping, makeAppointment('5', '2026-06-09T09:20:00', '2026-06-09T09:50:00')];
-      expect(getMaxConcurrentOverlaps(fiveOverlapping)).toBe(5);
+      expect(getPeakConcurrentCount(fiveOverlapping)).toBe(5);
     });
 
     it('handles two back-to-back waves of four appointments without exceeding 4 concurrent overlaps', () => {
@@ -87,7 +88,7 @@ describe('daily-calendar-utils', () => {
         makeAppointment('8', '2026-06-09T09:30:00', '2026-06-09T10:00:00'),
       ];
 
-      expect(getMaxConcurrentOverlaps(appointments)).toBe(4);
+      expect(getPeakConcurrentCount(appointments)).toBe(4);
     });
 
     it('treats zero-duration appointments as non-overlapping and falls back when endDateTime is null', () => {
@@ -116,10 +117,10 @@ describe('daily-calendar-utils', () => {
       const slots = groupAppointmentsByHour([multiHour, ...nineAmAppts]);
 
       expect(slots).toHaveLength(2);
-      expect(slots[0]).toMatchObject({ hour: 8, peakOverlapCount: 1, shouldSummarize: false });
+      expect(slots[0]).toMatchObject({ hour: 8, peakConcurrentCount: 1, shouldSummarize: false });
       expect(slots[0].appointments.map((a) => a.uuid)).toEqual(['multi']);
 
-      expect(slots[1]).toMatchObject({ hour: 9, peakOverlapCount: 4, shouldSummarize: false });
+      expect(slots[1]).toMatchObject({ hour: 9, peakConcurrentCount: 4, shouldSummarize: false });
       expect(slots[1].appointments.map((a) => a.uuid)).toEqual(['a', 'b', 'c', 'd']);
     });
 
@@ -142,9 +143,9 @@ describe('daily-calendar-utils', () => {
 
       const slots = groupAppointmentsByHour(appointments);
       expect(slots).toHaveLength(2);
-      expect(slots[0]).toMatchObject({ hour: 9, peakOverlapCount: 5, shouldSummarize: true });
+      expect(slots[0]).toMatchObject({ hour: 9, peakConcurrentCount: 5, shouldSummarize: true });
       expect(slots[0].appointments).toHaveLength(6);
-      expect(slots[1]).toMatchObject({ hour: 10, peakOverlapCount: 5, shouldSummarize: true });
+      expect(slots[1]).toMatchObject({ hour: 10, peakConcurrentCount: 5, shouldSummarize: true });
       expect(slots[1].appointments).toHaveLength(5);
     });
   });
@@ -182,6 +183,36 @@ describe('daily-calendar-utils', () => {
         { key: 'svc-hiv', uuid: 'svc-hiv', name: 'HIV Clinic', count: 1, color: '#1990DC' },
         { key: 'svc-tb', uuid: 'svc-tb', name: 'TB Clinic', count: 1, color: '#925FA2' },
       ]);
+    });
+  });
+
+  describe('splitSummarizedAppointments', () => {
+    it('returns an empty summary map and all appointments when no hour is summarized', () => {
+      const appointments = [
+        makeAppointment('1', '2026-06-09T09:00:00', '2026-06-09T09:30:00'),
+        makeAppointment('2', '2026-06-09T10:00:00', '2026-06-09T10:30:00'),
+      ];
+      const hourSlots = groupAppointmentsByHour(appointments);
+
+      const { summarizedSlotByHour, timelineAppointments } = splitSummarizedAppointments(hourSlots, appointments);
+
+      expect(summarizedSlotByHour.size).toBe(0);
+      expect(timelineAppointments).toEqual(appointments);
+    });
+
+    it('separates summarized slots by hour and excludes their appointments from timelineAppointments', () => {
+      const busyAppointments = [1, 2, 3, 4, 5].map((index) =>
+        makeAppointment(`9-${index}`, '2026-06-09T09:00:00', '2026-06-09T09:30:00'),
+      );
+      const normalAppointment = makeAppointment('10-1', '2026-06-09T10:00:00', '2026-06-09T10:30:00');
+      const appointments = [...busyAppointments, normalAppointment];
+      const hourSlots = groupAppointmentsByHour(appointments);
+
+      const { summarizedSlotByHour, timelineAppointments } = splitSummarizedAppointments(hourSlots, appointments);
+
+      expect(Array.from(summarizedSlotByHour.keys())).toEqual([9]);
+      expect(summarizedSlotByHour.get(9)?.peakConcurrentCount).toBe(5);
+      expect(timelineAppointments).toEqual([normalAppointment]);
     });
   });
 });

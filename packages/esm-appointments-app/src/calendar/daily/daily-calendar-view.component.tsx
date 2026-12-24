@@ -13,6 +13,7 @@ import {
   type DailyHourSlot,
   getAppointmentEndTime,
   groupAppointmentsByHour,
+  splitSummarizedAppointments,
   toValidDate,
 } from './daily-calendar-utils';
 import DailyHourSummaryCard from './daily-hour-summary-card.component';
@@ -221,22 +222,7 @@ const DailyCalendarView: React.FC<DailyCalendarViewProps> = ({ calendarSelectedD
   );
 
   const segments = useMemo(() => {
-    const summarizedSlotByHour = new Map<number, DailyHourSlot>();
-    const summarizedAppointments = new Set<Appointment>();
-    for (const slot of hourSlots) {
-      if (slot.shouldSummarize) {
-        summarizedSlotByHour.set(slot.hour, slot);
-        for (const appointment of slot.appointments) {
-          summarizedAppointments.add(appointment);
-        }
-      }
-    }
-
-    const timelineAppointments =
-      summarizedAppointments.size > 0
-        ? appointments.filter((appointment) => !summarizedAppointments.has(appointment))
-        : appointments;
-
+    const { summarizedSlotByHour, timelineAppointments } = splitSummarizedAppointments(hourSlots, appointments);
     const placed = layoutAppointments(timelineAppointments, dayStartMs, dayEndMs);
     return buildSegments(placed, summarizedSlotByHour);
   }, [appointments, dayStartMs, dayEndMs, hourSlots]);
@@ -328,7 +314,7 @@ const DailyCalendarView: React.FC<DailyCalendarViewProps> = ({ calendarSelectedD
                 <DailyHourSummaryCard
                   hour={slot.hour}
                   appointments={slot.appointments}
-                  peakOverlapCount={slot.peakOverlapCount}
+                  peakConcurrentCount={slot.peakConcurrentCount}
                   serviceColorMap={serviceColorMap}
                 />
               </div>

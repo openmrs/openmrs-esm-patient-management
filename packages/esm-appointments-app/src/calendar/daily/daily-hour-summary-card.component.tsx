@@ -9,14 +9,14 @@ import styles from './daily-calendar-view.scss';
 interface DailyHourSummaryCardProps {
   hour: number;
   appointments: Array<Appointment>;
-  peakOverlapCount: number;
+  peakConcurrentCount: number;
   serviceColorMap?: Map<string, string>;
 }
 
 const DailyHourSummaryCard: React.FC<DailyHourSummaryCardProps> = ({
   hour,
   appointments,
-  peakOverlapCount,
+  peakConcurrentCount,
   serviceColorMap,
 }) => {
   const { t } = useTranslation();
@@ -37,7 +37,7 @@ const DailyHourSummaryCard: React.FC<DailyHourSummaryCardProps> = ({
       </div>
       <p className={styles.summaryNote}>
         {t('busyHourOverlapNote', '{{count}} overlap at once — over the legible limit.', {
-          count: peakOverlapCount,
+          count: peakConcurrentCount,
           defaultValue_one: '{{count}} overlaps at once — over the legible limit.',
         })}
       </p>

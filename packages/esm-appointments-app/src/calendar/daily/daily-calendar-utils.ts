@@ -15,7 +15,7 @@ export interface ServiceSummaryItem {
 export interface DailyHourSlot {
   hour: number;
   appointments: Array<Appointment>;
-  peakOverlapCount: number;
+  peakConcurrentCount: number;
   shouldSummarize: boolean;
 }
 
@@ -59,11 +59,11 @@ export function getAppointmentInterval(appointment: Appointment): { start: numbe
 }
 
 /**
- * Computes the peak number of strictly overlapping appointments at any instant.
+ * Computes the peak number of appointments running concurrently at any instant.
  * Back-to-back appointments touching at a boundary (endA <= startB) do not overlap
  * because end events (-1) are processed before start events (+1) at equal timestamps.
  */
-export function getMaxConcurrentOverlaps(appointments: ReadonlyArray<Appointment>): number {
+export function getPeakConcurrentCount(appointments: ReadonlyArray<Appointment>): number {
   const events: Array<{ time: number; delta: -1 | 1 }> = [];
 
   for (const appointment of appointments) {
@@ -78,21 +78,21 @@ export function getMaxConcurrentOverlaps(appointments: ReadonlyArray<Appointment
   events.sort((a, b) => a.time - b.time || a.delta - b.delta);
 
   let active = 0;
-  let maxOverlap = 0;
+  let peakCount = 0;
 
   for (const event of events) {
     active += event.delta;
-    if (active > maxOverlap) {
-      maxOverlap = active;
+    if (active > peakCount) {
+      peakCount = active;
     }
   }
 
-  return maxOverlap;
+  return peakCount;
 }
 
 /**
  * Groups appointments by their start hour so each appointment belongs to exactly one hour slot,
- * and flags hours whose peak concurrent overlap exceeds the legible limit.
+ * and flags hours whose peak concurrent count exceeds the legible limit.
  */
 export function groupAppointmentsByHour(
   appointments: ReadonlyArray<Appointment>,
@@ -124,15 +124,42 @@ export function groupAppointmentsByHour(
     if (!hourAppointments || hourAppointments.length === 0) {
       return slots;
     }
-    const peakOverlapCount = getMaxConcurrentOverlaps(hourAppointments);
+    const peakConcurrentCount = getPeakConcurrentCount(hourAppointments);
     slots.push({
       hour,
       appointments: hourAppointments,
-      peakOverlapCount,
-      shouldSummarize: peakOverlapCount > MAX_LEGIBLE_OVERLAPPING_APPOINTMENTS,
+      peakConcurrentCount,
+      shouldSummarize: peakConcurrentCount > MAX_LEGIBLE_OVERLAPPING_APPOINTMENTS,
     });
     return slots;
   }, []);
+}
+
+/**
+ * Separates summarized busy hour slots from the remaining appointments that render on the timeline.
+ */
+export function splitSummarizedAppointments(
+  hourSlots: ReadonlyArray<DailyHourSlot>,
+  appointments: ReadonlyArray<Appointment>,
+): {
+  summarizedSlotByHour: Map<number, DailyHourSlot>;
+  timelineAppointments: Array<Appointment>;
+} {
+  const summarizedSlotByHour = new Map<number, DailyHourSlot>();
+  const summarizedAppointments = new Set<Appointment>();
+
+  for (const slot of hourSlots) {
+    if (slot.shouldSummarize) {
+      summarizedSlotByHour.set(slot.hour, slot);
+      for (const appointment of slot.appointments) {
+        summarizedAppointments.add(appointment);
+      }
+    }
+  }
+
+  const timelineAppointments = appointments.filter((appointment) => !summarizedAppointments.has(appointment));
+
+  return { summarizedSlotByHour, timelineAppointments };
 }
 
 /**
