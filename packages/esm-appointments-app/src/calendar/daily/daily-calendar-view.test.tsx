@@ -792,8 +792,12 @@ describe('DailyCalendarView', () => {
 
     renderWithSwr(<DailyCalendarView {...defaultProps} />);
 
-    // 8 AM remains individual card
-    await screen.findByText('Multi Hour Eight');
+    // 8 AM remains individual card, clamped cleanly before the 9 AM summary row
+    const multiEightCard = await screen.findByTestId('appointment-card-multi-8am');
+    expect(multiEightCard).toHaveTextContent('Multi Hour Eight');
+    expect(multiEightCard).toHaveAttribute('data-compact', 'true');
+    expect(multiEightCard).toHaveStyle({ top: '30px', height: '30px' });
+    expect(screen.getByTestId('timeline-track-8')).toHaveStyle({ height: '60px' });
     expect(screen.queryByTestId('hour-summary-card-8')).not.toBeInTheDocument();
 
     // 9 AM and 10 AM render stacked summary cards with accurate total + peak overlap + service counts
@@ -871,5 +875,34 @@ describe('DailyCalendarView', () => {
     expect(filteredUrl).toContain('providerUuids=prov-1');
     expect(filteredUrl).toContain('serviceUuids=svc-hiv');
     expect(filteredUrl).toContain('locationUuids=loc-1');
+  });
+
+  it('expands the timeline track height to fit a clamped min-height card before a summary row', async () => {
+    const clampedShortCard = mockAppointment({
+      uuid: 'late-8am',
+      patient: { identifier: 'L-8', name: 'Late Eight', uuid: 'pat-l8' },
+      startDateTime: new Date('2026-06-09T08:50:00').getTime(),
+      endDateTime: new Date('2026-06-09T09:30:00').getTime(),
+    });
+    const busyNine = [1, 2, 3, 4, 5].map((index) =>
+      mockAppointment({
+        uuid: `busy-9-${index}`,
+        patient: { identifier: `B-${index}`, name: `Busy ${index}`, uuid: `pat-b-${index}` },
+        startDateTime: new Date('2026-06-09T09:00:00').getTime(),
+        endDateTime: new Date('2026-06-09T09:30:00').getTime(),
+      }),
+    );
+
+    mockOpenmrsFetch.mockResolvedValue({
+      data: [clampedShortCard, ...busyNine],
+    } as FetchResponse);
+
+    renderWithSwr(<DailyCalendarView {...defaultProps} />);
+
+    const card = await screen.findByTestId('appointment-card-late-8am');
+    expect(card).toHaveAttribute('data-compact', 'true');
+    expect(card).toHaveStyle({ top: '50px', height: '24px' });
+    expect(screen.getByTestId('timeline-track-8')).toHaveStyle({ height: '74px' });
+    expect(await screen.findByTestId('hour-summary-card-9')).toBeInTheDocument();
   });
 });
