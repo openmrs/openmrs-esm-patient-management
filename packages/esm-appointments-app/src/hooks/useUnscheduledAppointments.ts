@@ -1,8 +1,7 @@
 import useSWR from 'swr';
-import { openmrsFetch, restBaseUrl } from '@openmrs/esm-framework';
+import { openmrsFetch, restBaseUrl, useConfig } from '@openmrs/esm-framework';
 import { type Identifier } from '../types';
-import { configSchema } from '../config-schema';
-import { useAppointmentsStore } from '../store';
+import { type ConfigObject } from '../config-schema';
 import { useSelectedDate } from './useSelectedDate';
 
 interface UnscheduledAppointment {
@@ -25,23 +24,36 @@ interface UnscheduledAppointment {
  */
 export function useUnscheduledAppointments() {
   const selectedDate = useSelectedDate();
+  const { patientIdentifierType } = useConfig<ConfigObject>();
   // TODO/NOTE: this endpoint is not implemented in main Bahmni Appointments backend
   const url = `${restBaseUrl}/appointment/unScheduledAppointment?forDate=${selectedDate}`;
   const { data, error, isLoading } = useSWR<{ data: Array<UnscheduledAppointment> }>(url, openmrsFetch, {
     errorRetryCount: 2,
   });
-  const appointments = data?.data?.map((appointment) => toAppointmentObject(appointment));
+  const appointments = data?.data?.map((appointment) => toAppointmentObject(appointment, patientIdentifierType));
 
   return { isLoading, data: appointments ?? [], error };
 }
 
-function toAppointmentObject(appointment: UnscheduledAppointment) {
+/**
+ * Picks the identifier of the configured type. Falls back to the patient's first identifier when no type is
+ * configured (the default) or when the patient has none of that type, rather than assuming the patient has one.
+ */
+function selectIdentifier(identifiers: Array<Identifier> | undefined, patientIdentifierType: string) {
+  if (!identifiers?.length) {
+    return undefined;
+  }
+  const preferred = patientIdentifierType
+    ? identifiers.find((identifier) => identifier.identifierName === patientIdentifierType)
+    : undefined;
+  return (preferred ?? identifiers[0]).identifier;
+}
+
+function toAppointmentObject(appointment: UnscheduledAppointment, patientIdentifierType: string) {
   return {
     name: appointment.name,
-    identifier: appointment?.identifiers?.find(
-      (identifier) => identifier.identifierName === configSchema.patientIdentifierType._default,
-    ).identifier,
-    dateTime: appointment?.visit.startDateTime,
+    identifier: selectIdentifier(appointment?.identifiers, patientIdentifierType),
+    dateTime: appointment?.visit?.startDateTime,
     gender: appointment.gender,
     phoneNumber: appointment.phoneNumber,
     age: appointment.age,

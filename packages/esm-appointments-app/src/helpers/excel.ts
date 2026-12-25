@@ -4,6 +4,25 @@ import { type UnscheduledAppointment, type Appointment } from '../types';
 import { type ConfigObject } from '../config-schema';
 import { moduleName } from '../constants';
 
+/**
+ * Maps an OpenMRS gender code to a label for the spreadsheet. Anything other than `M` and `F` used to be
+ * exported as "Male".
+ */
+function formatGenderForExport(gender: string | undefined): string {
+  switch (gender) {
+    case 'M':
+      return 'Male';
+    case 'F':
+      return 'Female';
+    case 'O':
+      return 'Other';
+    case 'U':
+      return 'Unknown';
+    default:
+      return gender ?? '--';
+  }
+}
+
 type RowData = {
   id: string; // Corresponds to the UUID of an appointment
   identifier?: string; // Optional identifier property
@@ -36,7 +55,7 @@ export async function exportAppointmentsToSpreadsheet(
 
       return {
         'Patient name': appointment.patient.name,
-        Gender: appointment.patient.gender === 'F' ? 'Female' : 'Male',
+        Gender: formatGenderForExport(appointment.patient.gender),
         Age: appointment.patient.age,
         Identifier: identifier,
         'Appointment type': appointment.service?.name,
@@ -62,7 +81,7 @@ export function exportUnscheduledAppointmentsToSpreadsheet(
 ) {
   const appointmentsJSON = unscheduledAppointments?.map((appointment) => ({
     'Patient name': appointment.name,
-    Gender: appointment.gender === 'F' ? 'Female' : 'Male',
+    Gender: formatGenderForExport(appointment.gender),
     Age: appointment.age,
     'Phone Number': appointment.phoneNumber ?? '--',
     Identifier: appointment.identifier ?? '--',

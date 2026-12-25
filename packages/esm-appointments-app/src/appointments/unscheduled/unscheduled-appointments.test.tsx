@@ -116,6 +116,49 @@ describe('UnscheduledAppointments', () => {
     expect(phoneNumber).toBeInTheDocument();
   });
 
+  it('renders the translated gender for genders other than male and female', async () => {
+    mockUseUnscheduledAppointments.mockReturnValue({
+      isLoading: false,
+      data: [
+        { ...mockUnscheduledAppointments[0], gender: 'O', name: 'Other Patient', uuid: 'other' },
+        { ...mockUnscheduledAppointments[0], gender: 'U', name: 'Unknown Patient', uuid: 'unknown' },
+      ],
+      error: null,
+    });
+
+    render(<UnscheduledAppointments />);
+
+    expect(await screen.findByText('Other')).toBeInTheDocument();
+    expect(screen.getByText('Unknown')).toBeInTheDocument();
+    expect(screen.queryByText('Male')).not.toBeInTheDocument();
+  });
+
+  it('renders a placeholder when the patient has no identifier', async () => {
+    mockUseUnscheduledAppointments.mockReturnValue({
+      isLoading: false,
+      data: [{ ...mockUnscheduledAppointments[0], identifier: undefined }],
+      error: null,
+    });
+
+    render(<UnscheduledAppointments />);
+
+    expect(await screen.findByText('Test Patient')).toBeInTheDocument();
+    expect(screen.getAllByText('--').length).toBeGreaterThan(0);
+  });
+
+  it('counts only the matching rows once the user searches', async () => {
+    const user = userEvent.setup();
+
+    render(<UnscheduledAppointments />);
+
+    expect(await screen.findByText('Total 2')).toBeInTheDocument();
+
+    await user.type(await screen.findByRole('searchbox'), 'Another');
+
+    expect(await screen.findByText('Total 1')).toBeInTheDocument();
+    expect(screen.getByText(/1–1 of 1 item/)).toBeInTheDocument();
+  });
+
   it('allows the user to download a list of unscheduled appointments', async () => {
     const user = userEvent.setup();
 
