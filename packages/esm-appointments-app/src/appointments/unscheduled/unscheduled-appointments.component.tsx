@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Button,
@@ -53,16 +53,6 @@ const UnscheduledAppointments: React.FC = () => {
   ];
 
   const { results, currentPage, goTo } = usePagination(searchResults, pageSize);
-  // Carbon needs at least one page size to render its page-size selector, and a search that matches nothing
-  // leaves getPageSizes with none.
-  const pageSizes = getPageSizes(searchResults, pageSize);
-  const availablePageSizes = pageSizes.length > 0 ? pageSizes : [pageSize];
-
-  // Narrowing the results with the search box can leave the user on a page that no longer exists, which renders
-  // an empty table.
-  useEffect(() => {
-    goTo(1);
-  }, [goTo, searchString]);
 
   const rowData = results?.map((visit) => ({
     id: `${visit.uuid}`,
@@ -141,13 +131,14 @@ const UnscheduledAppointments: React.FC = () => {
         backwardText={t('previousPage', 'Previous page')}
         forwardText={t('nextPage', 'Next page')}
         page={currentPage}
+        itemsPerPageText={t('itemsPerPage', 'Items per page') + ':'}
         pageNumberText={t('pageNumber', 'Page number')}
         pageSize={pageSize}
         onChange={({ page, pageSize }) => {
           goTo(page);
           setPageSize(pageSize);
         }}
-        pageSizes={availablePageSizes}
+        pageSizes={getPageSizes(searchResults, pageSize) ?? []}
         totalItems={searchResults.length ?? 0}
       />
     </div>
