@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import useSWR from 'swr';
-import { type FetchResponse, openmrsFetch, restBaseUrl } from '@openmrs/esm-framework';
-import { type BedPostPayload, type BedTag, type BedTagMap } from '../../types';
+import { type FetchResponse, openmrsFetch, openmrsFetchAll, restBaseUrl } from '@openmrs/esm-framework';
+import { type BedPostPayload, type BedTag, type BedTagMap, type BedType } from '../../types';
 
 interface BedForm {
   bedNumber: string;
@@ -163,22 +163,27 @@ export function useBedTagMappings(bedUuid?: string) {
   };
 }
 
+const fetchAllBedTypes = (url: string) => openmrsFetchAll<BedType>(url);
+
 export function useBedType() {
-  const locationsUrl = `${restBaseUrl}/bedtype`;
-  const { data, error, isLoading } = useSWR<{ data }>(locationsUrl, openmrsFetch);
+  const bedTypesUrl = `${restBaseUrl}/bedtype`;
+  const { data, error, isLoading, isValidating, mutate } = useSWR<Awaited<ReturnType<typeof fetchAllBedTypes>>, Error>(
+    bedTypesUrl,
+    fetchAllBedTypes,
+  );
 
   const bedTypes = useMemo(() => {
     const rawData = data?.data?.results ?? [];
-    const uniqueBedTypes = [];
+    const uniqueBedTypes: Array<BedType> = [];
 
-    rawData.forEach((response) => {
-      if (!uniqueBedTypes.some((bedType) => bedType.name === response.name)) {
-        uniqueBedTypes.push(response);
+    rawData.forEach((bedType) => {
+      if (!uniqueBedTypes.some((existing) => existing.name === bedType.name)) {
+        uniqueBedTypes.push(bedType);
       }
     });
 
     return uniqueBedTypes;
   }, [data?.data?.results]);
 
-  return { bedTypes: bedTypes ?? [], isLoading, error };
+  return { bedTypes, isLoading, isValidating, error, mutate };
 }
