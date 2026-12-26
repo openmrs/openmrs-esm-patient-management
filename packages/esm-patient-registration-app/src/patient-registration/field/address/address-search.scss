@@ -32,7 +32,8 @@
   border-bottom: none;
 }
 
-.suggestions li:hover {
+.suggestions li:hover,
+.suggestions li.highlighted {
   background-color: #e5e5e5;
   color: #161616;
   cursor: pointer;
