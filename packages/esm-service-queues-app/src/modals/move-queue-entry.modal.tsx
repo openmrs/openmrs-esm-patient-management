@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Button, DropdownSkeleton, InlineNotification, ModalBody, ModalFooter, ModalHeader } from '@carbon/react';
 import { getCoreTranslation } from '@openmrs/esm-framework';
 import { convertTime12to24 } from './time-helpers';
-import { transitionQueueEntry } from './queue-entry-actions.resource';
+import { transitionQueueEntry, undoTransition } from './queue-entry-actions.resource';
 import { useMutateQueueEntries } from '../hooks/useQueueEntries';
 import { useQueueEntry } from '../hooks/useQueueEntry';
 import { type QueueEntry } from '../types';
@@ -124,6 +124,10 @@ const MoveQueueEntryModal: React.FC<MoveQueueEntryModalProps> = ({ queueEntry, c
         isEdit: false,
         showQueuePicker: true,
         showStatusPicker: true,
+        undoAction: (createdQueueEntry) =>
+          undoTransition({
+            queueEntry: createdQueueEntry.uuid,
+          }),
       }}
     />
   );

@@ -1,8 +1,8 @@
 import React from 'react';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
-import { screen } from '@testing-library/react';
+import { act, waitFor, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { getDefaultsFromConfigSchema, useConfig } from '@openmrs/esm-framework';
+import { showSnackbar, getDefaultsFromConfigSchema, useConfig } from '@openmrs/esm-framework';
 import { mockPriorityNonUrgent, mockQueueEntryAlice, mockQueues, mockStatusWaiting } from '__mocks__';
 import { renderWithSwr } from 'tools';
 import { type ConfigObject, configSchema } from '../config-schema';
@@ -12,8 +12,11 @@ const mockMutateQueueEntries = vi.fn();
 const mockUseConfig = vi.mocked(useConfig<ConfigObject>);
 
 const mockTransitionQueueEntry = vi.fn();
+const mockUndoTransition = vi.fn();
+
 vi.mock('./queue-entry-actions.resource', () => ({
   transitionQueueEntry: (...args: unknown[]) => mockTransitionQueueEntry(...args),
+  undoTransition: (...args: unknown[]) => mockUndoTransition(...args),
 }));
 
 vi.mock('../hooks/useQueues', () => ({
@@ -35,6 +38,7 @@ describe('MoveQueueEntryModal', () => {
   const closeModal = vi.fn();
 
   beforeEach(() => {
+    vi.clearAllMocks();
     mockUseConfig.mockReturnValue({
       ...getDefaultsFromConfigSchema(configSchema),
       priorityConfigs: [
@@ -182,5 +186,111 @@ describe('MoveQueueEntryModal', () => {
       }),
     );
     expect(closeModal).toHaveBeenCalled();
+  });
+  it('undoes a successful queue transition when the Undo action is clicked', async () => {
+    const user = userEvent.setup();
+
+    const createdQueueEntryUuid = 'new-queue-entry-uuid';
+
+    mockTransitionQueueEntry.mockResolvedValueOnce({
+      status: 200,
+      data: {
+        uuid: createdQueueEntryUuid,
+      },
+    });
+
+    mockUndoTransition.mockResolvedValueOnce({
+      status: 200,
+    });
+
+    mockUseQueueEntry.mockReturnValue({
+      queueEntry: mockQueueEntryAlice,
+      error: null,
+      isLoading: false,
+    });
+
+    renderWithSwr(<MoveQueueEntryModal queueEntry={mockQueueEntryAlice} closeModal={closeModal} />);
+
+    // Change the status to enable the Move button
+    await user.click(screen.getByRole('radio', { name: 'Waiting' }));
+
+    await user.click(screen.getByRole('button', { name: 'Move' }));
+
+    // Find the snackbar that contains Undo
+    const undoSnackbar = vi
+      .mocked(showSnackbar)
+      .mock.calls.map(([snackbar]) => snackbar)
+      .find((snackbar) => snackbar.actionButtonLabel === 'Undo');
+
+    expect(undoSnackbar).toBeDefined();
+    expect(undoSnackbar?.timeoutInMs).toBe(6000);
+
+    // Simulate clicking Undo
+    await act(async () => {
+      undoSnackbar?.onActionButtonClick?.();
+    });
+
+    // Verify undoTransition receives the newly created entry UUID
+    await waitFor(() => {
+      expect(mockUndoTransition).toHaveBeenCalledWith({
+        queueEntry: createdQueueEntryUuid,
+      });
+    });
+
+    // Verify successful Undo notification
+    await waitFor(() => {
+      expect(showSnackbar).toHaveBeenCalledWith(
+        expect.objectContaining({
+          kind: 'success',
+          title: 'Undo transition success',
+        }),
+      );
+    });
+  });
+  it('shows an error notification when undoing a queue transition fails', async () => {
+    const user = userEvent.setup();
+
+    const createdQueueEntryUuid = 'new-queue-entry-uuid';
+
+    mockTransitionQueueEntry.mockResolvedValueOnce({
+      status: 200,
+      data: {
+        uuid: createdQueueEntryUuid,
+      },
+    });
+
+    mockUndoTransition.mockRejectedValueOnce(new Error('Undo transition failed'));
+
+    mockUseQueueEntry.mockReturnValue({
+      queueEntry: mockQueueEntryAlice,
+      error: null,
+      isLoading: false,
+    });
+
+    renderWithSwr(<MoveQueueEntryModal queueEntry={mockQueueEntryAlice} closeModal={closeModal} />);
+
+    await user.click(screen.getByRole('radio', { name: 'Waiting' }));
+
+    await user.click(screen.getByRole('button', { name: 'Move' }));
+
+    const undoSnackbar = vi
+      .mocked(showSnackbar)
+      .mock.calls.map(([snackbar]) => snackbar)
+      .find((snackbar) => snackbar.actionButtonLabel === 'Undo');
+
+    expect(undoSnackbar?.onActionButtonClick).toBeDefined();
+
+    await act(async () => {
+      undoSnackbar?.onActionButtonClick?.();
+    });
+
+    await waitFor(() => {
+      expect(showSnackbar).toHaveBeenCalledWith(
+        expect.objectContaining({
+          kind: 'error',
+          title: 'Error undoing transition',
+        }),
+      );
+    });
   });
 });
