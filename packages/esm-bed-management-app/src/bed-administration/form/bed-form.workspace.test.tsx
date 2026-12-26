@@ -283,6 +283,72 @@ describe('BedFormWorkspace', () => {
     expect(mockSaveBed).not.toHaveBeenCalled();
   });
 
+  it('treats a bed number of only spaces as missing', async () => {
+    const user = userEvent.setup();
+    renderBedFormWorkspace();
+
+    await fillBedForm(user, '   ');
+    await submitForm(user);
+
+    expect(await screen.findByText('Bed number is required')).toBeInTheDocument();
+    expect(mockSaveBed).not.toHaveBeenCalled();
+  });
+
+  it('saves the bed number without surrounding spaces', async () => {
+    const user = userEvent.setup();
+    mockSaveBed.mockResolvedValue({ data: { uuid: 'new-bed-uuid' } } as any);
+    renderBedFormWorkspace();
+
+    await fillBedForm(user, ' BED-002 ');
+    await submitForm(user);
+
+    await waitFor(() =>
+      expect(mockSaveBed).toHaveBeenCalledWith({
+        bedPayload: expect.objectContaining({ bedNumber: 'BED-002' }),
+      }),
+    );
+  });
+
+  it.each([
+    ['row', /bed row/i],
+    ['column', /bed column/i],
+  ])('rejects a bed %s that is not a whole number', async (_, label) => {
+    const user = userEvent.setup();
+    renderBedFormWorkspace();
+
+    await fillBedForm(user, 'BED-003');
+    const input = screen.getByLabelText(label);
+    await user.clear(input);
+    await user.type(input, '2.7');
+    await submitForm(user);
+
+    expect(await screen.findByText('Please enter a valid number')).toBeInTheDocument();
+    expect(mockSaveBed).not.toHaveBeenCalled();
+  });
+
+  it('saves whole-number row and column values', async () => {
+    const user = userEvent.setup();
+    mockSaveBed.mockResolvedValue({ data: { uuid: 'new-bed-uuid' } } as any);
+    renderBedFormWorkspace();
+
+    await fillBedForm(user, 'BED-004');
+    for (const [label, value] of [
+      [/bed row/i, '2'],
+      [/bed column/i, '3'],
+    ] as const) {
+      const input = screen.getByLabelText(label);
+      await user.clear(input);
+      await user.type(input, value);
+    }
+    await submitForm(user);
+
+    await waitFor(() =>
+      expect(mockSaveBed).toHaveBeenCalledWith({
+        bedPayload: expect.objectContaining({ row: 2, column: 3 }),
+      }),
+    );
+  });
+
   it('shows success message and refreshes data after creating bed', async () => {
     const user = userEvent.setup();
     mockSaveBed.mockResolvedValue({ data: { uuid: 'new-bed-uuid' } } as any);

@@ -50,8 +50,8 @@ const BedFormWorkspace: React.FC<Workspace2DefinitionProps<BedFormWorkspaceConfi
   const { bedTagMappings, isLoading: isLoadingBedTags } = useBedTagMappings(isEditing ? bed?.uuid : undefined);
 
   const numberInString = z.string().transform((val, ctx) => {
-    const parsed = parseInt(val);
-    if (isNaN(parsed) || parsed < 1) {
+    const isWholeNumber = /^\d+$/.test(val.trim());
+    if (!isWholeNumber || Number(val) < 1) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         message: t('validNumberRequired', 'Please enter a valid number'),
@@ -64,6 +64,7 @@ const BedFormWorkspace: React.FC<Workspace2DefinitionProps<BedFormWorkspaceConfi
   const bedFormSchema = z.object({
     bedNumber: z
       .string()
+      .trim()
       .min(1, t('bedNumberRequired', 'Bed number is required'))
       .max(10, t('bedNumberMaxLength', 'Bed number must not exceed 10 characters')),
     bedRow: numberInString,
