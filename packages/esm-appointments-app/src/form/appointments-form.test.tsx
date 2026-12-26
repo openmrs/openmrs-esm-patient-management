@@ -742,7 +742,7 @@ describe('AppointmentForm', () => {
       const saveButton = screen.getByRole('button', { name: /save and close/i });
       await user.click(saveButton);
 
-      expect(screen.getByText('recurringPatternPeriodErrorMessage')).toBeInTheDocument();
+      expect(screen.getByText('Must be at least 1')).toBeInTheDocument();
       expect(mockSaveRecurringAppointments).not.toHaveBeenCalled();
 
       await user.type(repeatEvery, '3');
