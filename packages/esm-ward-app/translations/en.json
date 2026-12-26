@@ -23,6 +23,7 @@
   "cancelAdmissionRequest": "Cancel admission request",
   "chooseAnOption": "Choose an option",
   "clinicalForms": "Clinical forms",
+  "clinicalNoteErrorMessage": "Clinical note is required",
   "clinicalNoteLabel": "Write your notes",
   "clinicalNotes": "Clinical notes",
   "confirmDischarge": "Confirm discharge",

@@ -75,6 +75,17 @@ describe('<WardPatientNotesWorkspace>', () => {
     expect(screen.getByRole('button', { name: /Save/i })).toBeInTheDocument();
   });
 
+  test('shows a translated error and does not save when the note is empty', async () => {
+    const user = userEvent.setup();
+
+    renderWardPatientNotesForm();
+
+    await user.click(screen.getByRole('button', { name: /Save/i }));
+
+    expect(screen.getByText('Clinical note is required')).toBeInTheDocument();
+    expect(mockCreatePatientNote).not.toHaveBeenCalled();
+  });
+
   test('renders a success snackbar upon successfully recording a visit note', async () => {
     const user = userEvent.setup();
     const successPayload = {
