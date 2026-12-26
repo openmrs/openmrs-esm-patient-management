@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
-import { Tag } from '@carbon/react';
+import { Button, Tag } from '@carbon/react';
+import { ArrowRight } from '@carbon/react/icons';
 import { useTranslation } from 'react-i18next';
 import { type Appointment } from '../../types';
 import ServiceColorSwatch from '../service-color-swatch.component';
@@ -11,6 +12,8 @@ interface DailyHourSummaryCardProps {
   appointments: Array<Appointment>;
   peakConcurrentCount: number;
   serviceColorMap?: Map<string, string>;
+  onOpenInTable?: (hour: number) => void;
+  openInTableRef?: React.Ref<HTMLButtonElement>;
 }
 
 const DailyHourSummaryCard: React.FC<DailyHourSummaryCardProps> = ({
@@ -18,6 +21,8 @@ const DailyHourSummaryCard: React.FC<DailyHourSummaryCardProps> = ({
   appointments,
   peakConcurrentCount,
   serviceColorMap,
+  onOpenInTable,
+  openInTableRef,
 }) => {
   const { t } = useTranslation();
   const fallbackServiceName = t('unknownService', 'Unknown service');
@@ -59,6 +64,15 @@ const DailyHourSummaryCard: React.FC<DailyHourSummaryCardProps> = ({
           </Tag>
         ))}
       </div>
+      <Button
+        ref={openInTableRef}
+        kind="ghost"
+        size="sm"
+        renderIcon={ArrowRight}
+        className={styles.openInTableButton}
+        onClick={() => onOpenInTable?.(hour)}>
+        {t('openInTable', 'Open in table')}
+      </Button>
     </div>
   );
 };
