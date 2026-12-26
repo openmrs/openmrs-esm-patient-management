@@ -6,22 +6,8 @@ import dayjs from 'dayjs';
 import { type FetchResponse, launchWorkspace2, openmrsFetch } from '@openmrs/esm-framework';
 import { renderWithSwr } from 'tools';
 import { appointmentDetailsWorkspace } from '../../constants';
-import { type Appointment, AppointmentStatus, AppointmentKind } from '../../types';
-import DailyCalendarView from './daily-calendar-view.component';
-
-vi.mock('react-i18next', () => ({
-  useTranslation: () => ({
-    t: (key: string, fallback?: string, options?: Record<string, string>) => {
-      let text = fallback ?? key;
-      if (options) {
-        for (const [k, v] of Object.entries(options)) {
-          text = text.replace(`{{${k}}}`, v);
-        }
-      }
-      return text;
-    },
-  }),
-}));
+import { type Appointment, type AppointmentsCalendarFilters, AppointmentKind, AppointmentStatus } from '../../types';
+import DailyCalendarView, { layoutAppointments } from './daily-calendar-view.component';
 
 const mockOpenmrsFetch = vi.mocked(openmrsFetch);
 const mockLaunchWorkspace2 = vi.mocked(launchWorkspace2);
@@ -208,59 +194,44 @@ describe('DailyCalendarView', () => {
     });
   });
 
-  it('places 5 simultaneous appointments side by side without dropping or overlapping any', async () => {
-    mockOpenmrsFetch.mockResolvedValue({
-      data: Array.from({ length: 5 }, (_, idx) =>
-        mockAppointment({
-          uuid: `five-${idx}`,
-          patient: { identifier: `${idx}`, name: `Patient ${idx + 1}`, uuid: `p-${idx}` },
-          startDateTime: new Date('2026-06-09T10:00:00').getTime(),
-          endDateTime: new Date('2026-06-09T11:00:00').getTime(),
-        }),
-      ),
-    } as FetchResponse);
+  it('computes equal-width columns for 5 and 8 simultaneous appointments in layoutAppointments and collapses them into a summary card in day view', async () => {
+    const fiveAppointments = Array.from({ length: 5 }, (_, idx) =>
+      mockAppointment({
+        uuid: `five-${idx}`,
+        patient: { identifier: `${idx}`, name: `Patient ${idx + 1}`, uuid: `p-${idx}` },
+        startDateTime: new Date('2026-06-09T10:00:00').getTime(),
+        endDateTime: new Date('2026-06-09T11:00:00').getTime(),
+      }),
+    );
+    const dayStartMs = dayjs('2026-06-09').startOf('day').valueOf();
+    const dayEndMs = dayjs('2026-06-09').add(1, 'day').startOf('day').valueOf();
+
+    const placedFive = layoutAppointments(fiveAppointments, dayStartMs, dayEndMs);
+    expect(placedFive).toHaveLength(5);
+    expect(new Set(placedFive.map((item) => item.col))).toEqual(new Set([0, 1, 2, 3, 4]));
+    placedFive.forEach((item) => expect(item.totalCols).toBe(5));
+
+    const eightAppointments = Array.from({ length: 8 }, (_, idx) =>
+      mockAppointment({
+        uuid: `eight-${idx}`,
+        patient: { identifier: `${idx}`, name: `Patient ${idx + 1}`, uuid: `p-${idx}` },
+        startDateTime: new Date('2026-06-09T10:00:00').getTime(),
+        endDateTime: new Date('2026-06-09T11:00:00').getTime(),
+      }),
+    );
+    const placedEight = layoutAppointments(eightAppointments, dayStartMs, dayEndMs);
+    expect(placedEight).toHaveLength(8);
+    expect(new Set(placedEight.map((item) => item.col))).toEqual(new Set([0, 1, 2, 3, 4, 5, 6, 7]));
+    placedEight.forEach((item) => expect(item.totalCols).toBe(8));
+
+    mockOpenmrsFetch.mockResolvedValue({ data: eightAppointments } as FetchResponse);
 
     renderWithSwr(<DailyCalendarView {...defaultProps} />);
 
-    const cards = await Promise.all(
-      Array.from({ length: 5 }, (_, idx) => screen.findByTestId(`appointment-card-five-${idx}`)),
-    );
-
-    expect(new Set(cards.map((c) => c.style.left))).toEqual(
-      new Set(['calc(0% + 2px)', 'calc(20% + 2px)', 'calc(40% + 2px)', 'calc(60% + 2px)', 'calc(80% + 2px)']),
-    );
-    cards.forEach((c) => {
-      expect(c).toHaveStyle({ width: 'calc(20% - 4px)' });
-    });
-  });
-
-  it('places 8 simultaneous appointments in distinct equal-width columns with accessible labels and tooltips', async () => {
-    mockOpenmrsFetch.mockResolvedValue({
-      data: Array.from({ length: 8 }, (_, idx) =>
-        mockAppointment({
-          uuid: `eight-${idx}`,
-          patient: { identifier: `${idx}`, name: `Patient ${idx + 1}`, uuid: `p-${idx}` },
-          startDateTime: new Date('2026-06-09T10:00:00').getTime(),
-          endDateTime: new Date('2026-06-09T11:00:00').getTime(),
-        }),
-      ),
-    } as FetchResponse);
-
-    renderWithSwr(<DailyCalendarView {...defaultProps} />);
-
-    const cards = await Promise.all(
-      Array.from({ length: 8 }, (_, idx) => screen.findByTestId(`appointment-card-eight-${idx}`)),
-    );
-
-    expect(new Set(cards.map((c) => c.style.left))).toEqual(
-      new Set(Array.from({ length: 8 }, (_, idx) => `calc(${idx * 12.5}% + 2px)`)),
-    );
-    cards.forEach((c, idx) => {
-      expect(c).toHaveStyle({ width: 'calc(12.5% - 4px)' });
-      const cardButton = within(c).getByRole('button');
-      expect(cardButton).toHaveAttribute('aria-labelledby');
-      expect(screen.getByText(`Patient ${idx + 1}, 10:00 AM – 11:00 AM, Dr. James Cook`)).toBeInTheDocument();
-    });
+    const summaryCard = await screen.findByTestId('hour-summary-card-10');
+    expect(within(summaryCard).getByText('8 appointments')).toBeInTheDocument();
+    expect(within(summaryCard).getByText('8 overlap at once — over the legible limit.')).toBeInTheDocument();
+    expect(screen.queryByTestId('appointment-card-eight-0')).not.toBeInTheDocument();
   });
 
   it('folds stretches of empty hours around appointments and supports Expand/Collapse', async () => {
@@ -616,5 +587,322 @@ describe('DailyCalendarView', () => {
     await screen.findByText('John Wilson');
     const card = screen.getByTestId('appointment-card-appt-missing-fields');
     expect(within(card).getByRole('button')).toBeInTheDocument();
+  });
+
+  it('renders individual cards when 4 appointments overlap within an hour', async () => {
+    mockOpenmrsFetch.mockResolvedValue({
+      data: [1, 2, 3, 4].map((index) =>
+        mockAppointment({
+          uuid: `9am-overlap-${index}`,
+          patient: { identifier: `ID-${index}`, name: `Patient ${index}`, uuid: `pat-${index}` },
+          startDateTime: new Date('2026-06-09T09:00:00').getTime(),
+          endDateTime: new Date('2026-06-09T09:30:00').getTime(),
+        }),
+      ),
+    } as FetchResponse);
+
+    renderWithSwr(<DailyCalendarView {...defaultProps} />);
+
+    await screen.findByText('Patient 1');
+    expect(screen.getByText('Patient 2')).toBeInTheDocument();
+    expect(screen.getByText('Patient 3')).toBeInTheDocument();
+    expect(screen.getByText('Patient 4')).toBeInTheDocument();
+    expect(screen.queryByTestId('hour-summary-card-9')).not.toBeInTheDocument();
+  });
+
+  it('replaces individual cards with a summary card when 5 appointments overlap within an hour', async () => {
+    const generalMedService = {
+      ...mockAppointment().service,
+      uuid: 'svc-general-med',
+      name: 'General Medicine',
+    };
+    const hivClinicService = {
+      ...mockAppointment().service,
+      uuid: 'svc-hiv-clinic',
+      name: 'HIV Clinic',
+    };
+    const tbClinicService = {
+      ...mockAppointment().service,
+      uuid: 'svc-tb-clinic',
+      name: 'TB Clinic',
+    };
+    const serviceColorMap = new Map([
+      ['svc-general-med', '#73A947'],
+      ['svc-hiv-clinic', '#1990DC'],
+      ['svc-tb-clinic', '#925FA2'],
+    ]);
+
+    mockOpenmrsFetch.mockResolvedValue({
+      data: [
+        mockAppointment({
+          uuid: 'busy-1',
+          patient: { identifier: 'ID-1', name: 'Alice One', uuid: 'pat-1' },
+          service: generalMedService,
+          startDateTime: new Date('2026-06-09T09:00:00').getTime(),
+          endDateTime: new Date('2026-06-09T09:30:00').getTime(),
+        }),
+        mockAppointment({
+          uuid: 'busy-2',
+          patient: { identifier: 'ID-2', name: 'Bob Two', uuid: 'pat-2' },
+          service: generalMedService,
+          startDateTime: new Date('2026-06-09T09:05:00').getTime(),
+          endDateTime: new Date('2026-06-09T09:35:00').getTime(),
+        }),
+        mockAppointment({
+          uuid: 'busy-3',
+          patient: { identifier: 'ID-3', name: 'Carol Three', uuid: 'pat-3' },
+          service: hivClinicService,
+          startDateTime: new Date('2026-06-09T09:10:00').getTime(),
+          endDateTime: new Date('2026-06-09T09:40:00').getTime(),
+        }),
+        mockAppointment({
+          uuid: 'busy-4',
+          patient: { identifier: 'ID-4', name: 'Dan Four', uuid: 'pat-4' },
+          service: hivClinicService,
+          startDateTime: new Date('2026-06-09T09:15:00').getTime(),
+          endDateTime: new Date('2026-06-09T09:45:00').getTime(),
+        }),
+        mockAppointment({
+          uuid: 'busy-5',
+          patient: { identifier: 'ID-5', name: 'Eve Five', uuid: 'pat-5' },
+          service: tbClinicService,
+          startDateTime: new Date('2026-06-09T09:20:00').getTime(),
+          endDateTime: new Date('2026-06-09T09:50:00').getTime(),
+        }),
+      ],
+    } as FetchResponse);
+
+    renderWithSwr(<DailyCalendarView {...defaultProps} serviceColorMap={serviceColorMap} />);
+
+    const summaryCard = await screen.findByTestId('hour-summary-card-9');
+    expect(within(summaryCard).getByText('5 appointments')).toBeInTheDocument();
+    expect(within(summaryCard).getByText('5 overlap at once — over the legible limit.')).toBeInTheDocument();
+    expect(within(summaryCard).queryByRole('link', { name: /open in table/i })).not.toBeInTheDocument();
+
+    expect(within(summaryCard).getByTestId('summary-service-chip-svc-general-med')).toHaveTextContent(
+      'General Medicine 2',
+    );
+    expect(within(summaryCard).getByTestId('summary-service-chip-svc-hiv-clinic')).toHaveTextContent('HIV Clinic 2');
+    expect(within(summaryCard).getByTestId('summary-service-chip-svc-tb-clinic')).toHaveTextContent('TB Clinic 1');
+    expect(within(summaryCard).getByTestId('summary-service-swatch-svc-general-med')).toHaveStyle({
+      backgroundColor: '#73A947',
+    });
+
+    // Individual patient cards for that hour are replaced
+    expect(screen.queryByText('Alice One')).not.toBeInTheDocument();
+    expect(screen.queryByText('Eve Five')).not.toBeInTheDocument();
+  });
+
+  it('does not treat back-to-back appointments touching at boundaries as overlapping', async () => {
+    const waveOne = [1, 2, 3, 4].map((index) =>
+      mockAppointment({
+        uuid: `wave1-${index}`,
+        patient: { identifier: `W1-${index}`, name: `Wave One ${index}`, uuid: `w1-${index}` },
+        startDateTime: new Date('2026-06-09T09:00:00').getTime(),
+        endDateTime: new Date('2026-06-09T09:30:00').getTime(),
+      }),
+    );
+    const waveTwo = [1, 2, 3, 4].map((index) =>
+      mockAppointment({
+        uuid: `wave2-${index}`,
+        patient: { identifier: `W2-${index}`, name: `Wave Two ${index}`, uuid: `w2-${index}` },
+        startDateTime: new Date('2026-06-09T09:30:00').getTime(),
+        endDateTime: new Date('2026-06-09T10:00:00').getTime(),
+      }),
+    );
+
+    mockOpenmrsFetch.mockResolvedValue({
+      data: [...waveOne, ...waveTwo],
+    } as FetchResponse);
+
+    renderWithSwr(<DailyCalendarView {...defaultProps} />);
+
+    await screen.findByText('Wave One 1');
+    expect(screen.getByText('Wave Two 4')).toBeInTheDocument();
+    expect(screen.queryByTestId('hour-summary-card-9')).not.toBeInTheDocument();
+  });
+
+  it('renders separate stacked summary cards for consecutive busy hours and counts multi-hour appointments only in start hour', async () => {
+    const generalMed = { ...mockAppointment().service, uuid: 'svc-general', name: 'General Medicine' };
+    const hivClinic = { ...mockAppointment().service, uuid: 'svc-hiv', name: 'HIV Clinic' };
+
+    // 8 AM: 1 multi-hour appointment running 08:30 -> 10:30 (must only be counted in 8 AM)
+    const multiHourAtEight = mockAppointment({
+      uuid: 'multi-8am',
+      patient: { identifier: 'M-8', name: 'Multi Hour Eight', uuid: 'pat-m8' },
+      service: generalMed,
+      startDateTime: new Date('2026-06-09T08:30:00').getTime(),
+      endDateTime: new Date('2026-06-09T10:30:00').getTime(),
+    });
+
+    // 9 AM: 5 overlapping + 1 non-overlapping later in 9 AM = 6 total, peak 5 overlap
+    const nineAmBusy = [
+      ...[1, 2, 3, 4, 5].map((index) =>
+        mockAppointment({
+          uuid: `9am-${index}`,
+          patient: { identifier: `9-${index}`, name: `Nine ${index}`, uuid: `pat-9-${index}` },
+          service: index <= 3 ? generalMed : hivClinic,
+          startDateTime: new Date('2026-06-09T09:00:00').getTime(),
+          endDateTime: new Date('2026-06-09T09:30:00').getTime(),
+        }),
+      ),
+      mockAppointment({
+        uuid: '9am-6',
+        patient: { identifier: '9-6', name: 'Nine Six', uuid: 'pat-9-6' },
+        service: hivClinic,
+        startDateTime: new Date('2026-06-09T09:30:00').getTime(),
+        endDateTime: new Date('2026-06-09T10:00:00').getTime(),
+      }),
+    ];
+
+    // 10 AM: 5 overlapping appointments (including a multi-hour 10:00 -> 12:00)
+    const tenAmBusy = [
+      mockAppointment({
+        uuid: '10am-multi',
+        patient: { identifier: '10-1', name: 'Ten Multi', uuid: 'pat-10-1' },
+        service: hivClinic,
+        startDateTime: new Date('2026-06-09T10:00:00').getTime(),
+        endDateTime: new Date('2026-06-09T12:00:00').getTime(),
+      }),
+      ...[2, 3, 4, 5].map((index) =>
+        mockAppointment({
+          uuid: `10am-${index}`,
+          patient: { identifier: `10-${index}`, name: `Ten ${index}`, uuid: `pat-10-${index}` },
+          service: generalMed,
+          startDateTime: new Date('2026-06-09T10:00:00').getTime(),
+          endDateTime: new Date('2026-06-09T10:45:00').getTime(),
+        }),
+      ),
+    ];
+
+    // 11 AM: only 2 appointments (10am-multi must NOT be counted in 11 AM)
+    const elevenAmLight = [1, 2].map((index) =>
+      mockAppointment({
+        uuid: `11am-${index}`,
+        patient: { identifier: `11-${index}`, name: `Eleven ${index}`, uuid: `pat-11-${index}` },
+        service: generalMed,
+        startDateTime: new Date('2026-06-09T11:00:00').getTime(),
+        endDateTime: new Date('2026-06-09T11:30:00').getTime(),
+      }),
+    );
+
+    mockOpenmrsFetch.mockResolvedValue({
+      data: [multiHourAtEight, ...nineAmBusy, ...tenAmBusy, ...elevenAmLight],
+    } as FetchResponse);
+
+    renderWithSwr(<DailyCalendarView {...defaultProps} />);
+
+    // 8 AM remains individual card, clamped cleanly before the 9 AM summary row
+    const multiEightCard = await screen.findByTestId('appointment-card-multi-8am');
+    expect(multiEightCard).toHaveTextContent('Multi Hour Eight');
+    expect(multiEightCard).toHaveAttribute('data-compact', 'true');
+    expect(multiEightCard).toHaveStyle({ top: '30px', height: '30px' });
+    expect(screen.getByTestId('timeline-track-8')).toHaveStyle({ height: '60px' });
+    expect(screen.queryByTestId('hour-summary-card-8')).not.toBeInTheDocument();
+
+    // 9 AM and 10 AM render stacked summary cards with accurate total + peak overlap + service counts
+    const nineSummary = await screen.findByTestId('hour-summary-card-9');
+    const tenSummary = await screen.findByTestId('hour-summary-card-10');
+
+    expect(within(nineSummary).getByText('6 appointments')).toBeInTheDocument();
+    expect(within(nineSummary).getByText('5 overlap at once — over the legible limit.')).toBeInTheDocument();
+    expect(within(nineSummary).getByTestId('summary-service-chip-svc-general')).toHaveTextContent('General Medicine 3');
+    expect(within(nineSummary).getByTestId('summary-service-chip-svc-hiv')).toHaveTextContent('HIV Clinic 3');
+
+    expect(within(tenSummary).getByText('5 appointments')).toBeInTheDocument();
+    expect(within(tenSummary).getByTestId('summary-service-chip-svc-general')).toHaveTextContent('General Medicine 4');
+    expect(within(tenSummary).getByTestId('summary-service-chip-svc-hiv')).toHaveTextContent('HIV Clinic 1');
+
+    // 11 AM renders individual cards
+    expect(screen.getByText('Eleven 1')).toBeInTheDocument();
+    expect(screen.getByText('Eleven 2')).toBeInTheDocument();
+    expect(screen.queryByTestId('hour-summary-card-11')).not.toBeInTheDocument();
+
+    // Summary cards appear in hour order (9 AM before 10 AM)
+    expect(nineSummary.compareDocumentPosition(tenSummary) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('passes active calendar filters to the appointments request and switches from summary card to individual cards when filtered down', async () => {
+    const generalMed = { ...mockAppointment().service, uuid: 'svc-general', name: 'General Medicine' };
+    const hivClinic = { ...mockAppointment().service, uuid: 'svc-hiv', name: 'HIV Clinic' };
+    const allAppointments = [
+      ...[1, 2, 3].map((index) =>
+        mockAppointment({
+          uuid: `gen-${index}`,
+          patient: { identifier: `G-${index}`, name: `General Patient ${index}`, uuid: `pat-g-${index}` },
+          service: generalMed,
+          startDateTime: new Date('2026-06-09T09:00:00').getTime(),
+          endDateTime: new Date('2026-06-09T09:30:00').getTime(),
+        }),
+      ),
+      ...[1, 2].map((index) =>
+        mockAppointment({
+          uuid: `hiv-${index}`,
+          patient: { identifier: `H-${index}`, name: `HIV Patient ${index}`, uuid: `pat-h-${index}` },
+          service: hivClinic,
+          startDateTime: new Date('2026-06-09T09:00:00').getTime(),
+          endDateTime: new Date('2026-06-09T09:30:00').getTime(),
+        }),
+      ),
+    ];
+
+    mockOpenmrsFetch.mockImplementation((url) => {
+      const requestUrl = String(url);
+      if (requestUrl.includes('serviceUuids=svc-hiv')) {
+        return Promise.resolve({ data: allAppointments.slice(3) } as FetchResponse);
+      }
+      return Promise.resolve({ data: allAppointments } as FetchResponse);
+    });
+
+    const { rerender } = renderWithSwr(
+      <DailyCalendarView {...defaultProps} filters={{ providerUuids: [], serviceUuids: [], locationUuids: [] }} />,
+    );
+
+    await screen.findByTestId('hour-summary-card-9');
+
+    const activeFilters: AppointmentsCalendarFilters = {
+      providerUuids: ['prov-1'],
+      serviceUuids: ['svc-hiv'],
+      locationUuids: ['loc-1'],
+    };
+    rerender(<DailyCalendarView {...defaultProps} filters={activeFilters} />);
+
+    await screen.findByText('HIV Patient 1');
+    expect(screen.getByText('HIV Patient 2')).toBeInTheDocument();
+    expect(screen.queryByTestId('hour-summary-card-9')).not.toBeInTheDocument();
+
+    const filteredUrl = String(mockOpenmrsFetch.mock.calls.at(-1)?.[0]);
+    expect(filteredUrl).toContain('providerUuids=prov-1');
+    expect(filteredUrl).toContain('serviceUuids=svc-hiv');
+    expect(filteredUrl).toContain('locationUuids=loc-1');
+  });
+
+  it('expands the timeline track height to fit a clamped min-height card before a summary row', async () => {
+    const clampedShortCard = mockAppointment({
+      uuid: 'late-8am',
+      patient: { identifier: 'L-8', name: 'Late Eight', uuid: 'pat-l8' },
+      startDateTime: new Date('2026-06-09T08:50:00').getTime(),
+      endDateTime: new Date('2026-06-09T09:30:00').getTime(),
+    });
+    const busyNine = [1, 2, 3, 4, 5].map((index) =>
+      mockAppointment({
+        uuid: `busy-9-${index}`,
+        patient: { identifier: `B-${index}`, name: `Busy ${index}`, uuid: `pat-b-${index}` },
+        startDateTime: new Date('2026-06-09T09:00:00').getTime(),
+        endDateTime: new Date('2026-06-09T09:30:00').getTime(),
+      }),
+    );
+
+    mockOpenmrsFetch.mockResolvedValue({
+      data: [clampedShortCard, ...busyNine],
+    } as FetchResponse);
+
+    renderWithSwr(<DailyCalendarView {...defaultProps} />);
+
+    const card = await screen.findByTestId('appointment-card-late-8am');
+    expect(card).toHaveAttribute('data-compact', 'true');
+    expect(card).toHaveStyle({ top: '50px', height: '24px' });
+    expect(screen.getByTestId('timeline-track-8')).toHaveStyle({ height: '74px' });
+    expect(await screen.findByTestId('hour-summary-card-9')).toBeInTheDocument();
   });
 });
