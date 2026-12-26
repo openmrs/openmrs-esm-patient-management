@@ -5,7 +5,8 @@ import { type QueueRoom, type Queue } from '../types';
 
 const queuesCustomRepresentation =
   'custom:(uuid,display,name,description,service:(uuid,display),allowedPriorities:(uuid,display),allowedStatuses:(uuid,display),location:(uuid,display))';
-const queueRoomsCustomRepresentation = 'custom:(uuid,display,name,description,queue:(uuid,display))';
+const queueRoomsCustomRepresentation =
+  'custom:(uuid,display,name,description,queue:(uuid,display,location:(uuid,display)))';
 
 export const queuesMutationKey = `${restBaseUrl}/queue?v=${queuesCustomRepresentation}`;
 export const queueRoomsMutationKey = `${restBaseUrl}/queue-room?v=${queueRoomsCustomRepresentation}`;
