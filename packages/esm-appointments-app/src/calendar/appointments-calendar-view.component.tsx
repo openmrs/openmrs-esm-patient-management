@@ -8,7 +8,7 @@ import { useAppointmentsCalendar } from '../hooks/useAppointmentsCalendar';
 import { useAppointmentServices } from '../hooks/useAppointmentService';
 import AppointmentsHeader from '../header/appointments-header.component';
 import { useSelectedDate } from '../hooks/useSelectedDate';
-import { useAppointmentsStore } from '../store';
+import { useCalendarFiltersStore } from '../store';
 import { type AppointmentsCalendarFilters, type CalendarViewMode } from '../types';
 import { addCalendarMonths, getCalendarFormat } from './calendar-utils';
 import CalendarHeader from './header/calendar-header.component';
@@ -23,21 +23,11 @@ const AppointmentsCalendarView: React.FC = () => {
   const selectedDate = useSelectedDate();
   const [viewMode, setViewMode] = useState<CalendarViewMode>('monthly');
   const [calendarSelectedDate, setCalendarSelectedDate] = useState<Dayjs>(dayjs(selectedDate));
-  const {
-    calendarProviderUuids,
-    setCalendarProviderUuids,
-    calendarServiceUuids,
-    setCalendarServiceUuids,
-    calendarLocationUuids,
-    setCalendarLocationUuids,
-  } = useAppointmentsStore();
+  const { providerUuids, setProviderUuids, serviceUuids, setServiceUuids, locationUuids, setLocationUuids } =
+    useCalendarFiltersStore();
   const filters = useMemo<AppointmentsCalendarFilters>(
-    () => ({
-      providerUuids: calendarProviderUuids,
-      serviceUuids: calendarServiceUuids,
-      locationUuids: calendarLocationUuids,
-    }),
-    [calendarProviderUuids, calendarServiceUuids, calendarLocationUuids],
+    () => ({ providerUuids, serviceUuids, locationUuids }),
+    [providerUuids, serviceUuids, locationUuids],
   );
   const { calendarEvents, isLoading, error } = useAppointmentsCalendar(
     calendarSelectedDate.toISOString(),
@@ -112,12 +102,12 @@ const AppointmentsCalendarView: React.FC = () => {
       <AppointmentsHeader
         title={t('calendar', 'Calendar')}
         isCalendarView
-        selectedProviderUuids={calendarProviderUuids}
-        onProviderFilterChange={setCalendarProviderUuids}
-        selectedServiceUuids={calendarServiceUuids}
-        onServiceFilterChange={setCalendarServiceUuids}
-        selectedLocationUuids={calendarLocationUuids}
-        onLocationFilterChange={setCalendarLocationUuids}
+        selectedProviderUuids={providerUuids}
+        onProviderFilterChange={setProviderUuids}
+        selectedServiceUuids={serviceUuids}
+        onServiceFilterChange={setServiceUuids}
+        selectedLocationUuids={locationUuids}
+        onLocationFilterChange={setLocationUuids}
       />
       <div className={styles.calendarContent}>
         <CalendarHeader
