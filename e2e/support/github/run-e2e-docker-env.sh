@@ -39,6 +39,7 @@ jq -n \
     "@openmrs/esm-patient-chart-app": "next",
     "@openmrs/esm-patient-forms-app": "next",
     "@openmrs/esm-patient-notes-app": "next",
+    "@openmrs/esm-patient-vitals-app": "next",
     "@openmrs/esm-primary-navigation-app": "next",
   } + (
     ($apps | split("\n")) as $apps | ($app_names | split(" ") | map("/app/" + .)) as $app_files
