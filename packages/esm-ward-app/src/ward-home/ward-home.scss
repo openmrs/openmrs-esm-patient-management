@@ -1,0 +1,36 @@
+@use '@carbon/layout';
+
+.wardHome {
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - var(--omrs-topnav-height));
+}
+
+.wardHeader {
+  flex: none;
+  padding: 0 layout.$spacing-05;
+}
+
+.wardHome :global(.cds--tab-content) {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.tabList {
+  flex: none;
+  padding: 0;
+}
+
+.tab {
+  min-width: 8.875rem;
+}
+
+.tabPanel {
+  height: 100%;
+  padding: layout.$spacing-05 0 0;
+}
+
+.tabPanel > *:first-child {
+  margin-top: 0;
+}
