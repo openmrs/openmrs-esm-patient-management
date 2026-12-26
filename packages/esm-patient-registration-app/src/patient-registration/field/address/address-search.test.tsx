@@ -143,18 +143,20 @@ describe('Testing address search bar', () => {
 
     await user.click(firstOption);
 
-    // Verify form values were updated
+    // Verify hierarchy fields were updated by their level index
     const addressValues = addressText.split(' > ');
-    for (let index = 0; index < allFields.length; index++) {
-      const { name } = allFields[index];
-      await waitFor(() => {
-        const formValues = getValues();
-        expect(formValues.address[name]).toBe(addressValues[index] || '');
-      });
+    for (const { name } of allFields) {
+      const levelIndex = mockedOrderedFields.indexOf(name);
+      if (levelIndex !== -1) {
+        await waitFor(() => {
+          const formValues = getValues();
+          expect(formValues.address[name]).toBe(addressValues[levelIndex] || '');
+        });
+      }
     }
   });
 
-  it('overwrites the remaining address levels with empty strings when the selected result has fewer parts than the layout', async () => {
+  it('overwrites remaining hierarchy levels with empty strings while keeping fields outside the hierarchy', async () => {
     const user = userEvent.setup();
     mockUseAddressHierarchy.mockReturnValue({
       addresses: mockedAddressOptions,
@@ -172,10 +174,14 @@ describe('Testing address search bar', () => {
     await user.click(option);
 
     const selectedParts = ['Cambodia', 'Banteay Meanchey', 'Mongkol Borei', 'Banteay Neang'];
-    expect(allFields.length).toBeGreaterThan(selectedParts.length);
     await waitFor(() => {
       expect(getValues().address).toEqual(
-        Object.fromEntries(allFields.map(({ name }, index) => [name, selectedParts[index] ?? ''])),
+        Object.fromEntries(
+          allFields.map(({ name }) => {
+            const levelIndex = mockedOrderedFields.indexOf(name);
+            return [name, levelIndex === -1 ? `Old ${name}` : (selectedParts[levelIndex] ?? '')];
+          }),
+        ),
       );
     });
   });

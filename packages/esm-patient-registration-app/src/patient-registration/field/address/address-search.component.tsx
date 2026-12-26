@@ -3,7 +3,7 @@ import { useFormContext } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { Search } from '@carbon/react';
 import { useFormHelpers } from '../../form-adapter';
-import { useAddressHierarchy } from './address-hierarchy.resource';
+import { useAddressHierarchy, useOrderedAddressHierarchyLevels } from './address-hierarchy.resource';
 import type { FormValues } from '../../patient-registration.types';
 import styles from './address-search.scss';
 
@@ -19,6 +19,7 @@ const AddressSearchComponent: React.FC<AddressSearchComponentProps> = ({ address
   const [searchString, setSearchString] = useState('');
 
   const { addresses, isLoading, error } = useAddressHierarchy(searchString, separator);
+  const { orderedFields } = useOrderedAddressHierarchyLevels();
 
   const addressOptions: Array<string> = useMemo(() => {
     const options: Set<string> = new Set();
@@ -43,9 +44,13 @@ const AddressSearchComponent: React.FC<AddressSearchComponentProps> = ({ address
   const handleChange = (address) => {
     if (address) {
       const values = address.split(separator);
+      // Only fill fields that belong to the hierarchy so fields outside it stay untouched.
       // One validation for all the levels of the address.
-      addressLayout.map(({ name }, index) => {
-        setFieldValue(`address.${name}`, values?.[index] ?? '', false);
+      addressLayout.forEach(({ name }) => {
+        const levelIndex = orderedFields.indexOf(name);
+        if (levelIndex !== -1) {
+          setFieldValue(`address.${name}`, values[levelIndex] ?? '', false);
+        }
       });
       trigger();
       setSearchString('');

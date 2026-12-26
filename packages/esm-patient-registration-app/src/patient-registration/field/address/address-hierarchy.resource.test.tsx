@@ -3,8 +3,10 @@ import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
 import { SWRConfig } from 'swr';
 import { type FetchResponse, openmrsFetch } from '@openmrs/esm-framework';
+import { FormProvider, useForm } from 'react-hook-form';
 import {
   useAddressEntries,
+  useAddressEntryFetchConfig,
   useAddressHierarchy,
   useAddressHierarchyWithParentSearch,
   useOrderedAddressHierarchyLevels,
@@ -166,5 +168,61 @@ describe('useAddressHierarchyWithParentSearch', () => {
 
     await waitFor(() => expect(result.current.error).toBeInstanceOf(Error));
     expect(result.current.addresses).toEqual([]);
+  });
+});
+
+describe('useAddressEntryFetchConfig', () => {
+  it('does not fetch entries or clear hierarchy fields for a field outside the hierarchy', async () => {
+    mockOpenmrsFetch.mockResolvedValue(
+      mockResponse([{ addressField: 'country' }, { addressField: 'stateProvince' }, { addressField: 'cityVillage' }]),
+    );
+
+    let getFormValues: () => { address: Record<string, string> };
+    const FormWrapper = ({ children }: { children: React.ReactNode }) => {
+      const methods = useForm({
+        defaultValues: {
+          address: {
+            country: 'Kenya',
+            stateProvince: 'Nairobi County',
+            cityVillage: 'Westlands',
+            address1: '123 Main St',
+          },
+        },
+      });
+      getFormValues = methods.getValues;
+      return (
+        <SWRConfig
+          value={{
+            dedupingInterval: 0,
+            provider: () => new Map(),
+            revalidateOnFocus: false,
+            shouldRetryOnError: false,
+          }}>
+          <FormProvider {...methods}>{children}</FormProvider>
+        </SWRConfig>
+      );
+    };
+
+    const { result } = renderHook(
+      () => ({
+        levels: useOrderedAddressHierarchyLevels(),
+        config: useAddressEntryFetchConfig('address1'),
+      }),
+      { wrapper: FormWrapper },
+    );
+
+    await waitFor(() => expect(result.current.levels.isLoadingFieldOrder).toBe(false));
+    expect(result.current.levels.orderedFields).toEqual(['country', 'stateProvince', 'cityVillage']);
+    expect(result.current.config.fetchEntriesForField).toBe(false);
+    expect(result.current.config.searchString).toBe('');
+
+    result.current.config.updateChildElements();
+
+    expect(getFormValues().address).toEqual({
+      country: 'Kenya',
+      stateProvince: 'Nairobi County',
+      cityVillage: 'Westlands',
+      address1: '123 Main St',
+    });
   });
 });
