@@ -78,7 +78,7 @@ export function ObsField({ fieldDefinition }: ObsFieldProps) {
       );
     default:
       return (
-        <InlineNotification kind="error" title="Error">
+        <InlineNotification kind="error" title={t('error', 'Error')}>
           {t(
             'obsFieldUnknownDatatype',
             `Concept for obs field '{{fieldDefinitionId}}' has unknown datatype '{{datatypeName}}'`,

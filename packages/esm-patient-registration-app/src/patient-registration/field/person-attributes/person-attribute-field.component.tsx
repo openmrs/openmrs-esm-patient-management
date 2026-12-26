@@ -67,7 +67,7 @@ export function PersonAttributeField({ fieldDefinition }: PersonAttributeFieldPr
         );
       default:
         return (
-          <InlineNotification kind="error" title="Error">
+          <InlineNotification kind="error" title={t('error', 'Error')}>
             {t(
               'unknownPatientAttributeType',
               'Patient attribute type has unknown format {{personAttributeTypeFormat}}',
