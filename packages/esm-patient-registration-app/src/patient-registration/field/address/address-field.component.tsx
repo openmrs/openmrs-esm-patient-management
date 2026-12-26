@@ -6,10 +6,9 @@ import { useConfig } from '@openmrs/esm-framework';
 import { useResourcesContext } from '../../../resources-context';
 import { useFormHelpers } from '../../form-adapter';
 import { usePatientRegistrationContext } from '../../patient-registration-context';
-import { Input } from '../../input/basic-input/input/input.component';
-import { requiredRule, usePatternRule } from '../../validation/pattern-rules';
 import { useOrderedAddressHierarchyLevels } from './address-hierarchy.resource';
 import AddressHierarchyLevels from './address-hierarchy-levels.component';
+import { AddressInput } from './address-input.component';
 import AddressSearchComponent from './address-search.component';
 import type { FormValues } from '../../patient-registration.types';
 import styles from '../field.scss';
@@ -126,7 +125,7 @@ export const AddressComponent: React.FC = () => {
     <AddressComponentContainer>
       {useQuickSearch && <AddressSearchComponent addressLayout={orderedAddressFields} />}
       {searchAddressByLevel ? (
-        <AddressHierarchyLevels orderedAddressFields={orderedAddressFields} />
+        <AddressHierarchyLevels orderedAddressFields={orderedAddressFields} mappedFields={orderedFields} />
       ) : (
         orderedAddressFields.map((attributes, index) => (
           <AddressInput key={`combo_input_${index}`} attributes={attributes} value={selected} />
@@ -134,24 +133,6 @@ export const AddressComponent: React.FC = () => {
       )}
     </AddressComponentContainer>
   );
-};
-
-const AddressInput: React.FC<{
-  attributes: { name: string; label: string; required: boolean };
-  value: string;
-}> = ({ attributes, value }) => {
-  const { t } = useTranslation();
-  const name = `address.${attributes.name}`;
-  const labelText = t(attributes.label);
-  usePatternRule(
-    requiredRule(
-      name,
-      attributes.required,
-      t('fieldRequired', '{{fieldName}} is required', { fieldName: labelText, interpolation: { escapeValue: false } }),
-    ),
-  );
-
-  return <Input name={name} labelText={labelText} id={attributes.name} value={value} required={attributes.required} />;
 };
 
 const AddressComponentContainer = ({ children }) => {
