@@ -311,7 +311,7 @@ test('Add and edit an appointment from appointments dashboard', async ({ page, p
   });
 
   await test.step("When I filter the appointments table by 'Missed' status", async () => {
-    await page.getByText('Filter appointments by status').click();
+    await page.getByRole('combobox', { name: 'Filter appointments by status' }).click();
     await page.getByRole('option', { name: 'Missed' }).locator('label').click();
   });
 
@@ -325,7 +325,7 @@ test('Add and edit an appointment from appointments dashboard', async ({ page, p
   });
 
   await test.step("Then the status filter should still be 'Missed'", async () => {
-    await page.getByText('Filter appointments by status').click();
+    await page.getByRole('combobox', { name: 'Filter appointments by status' }).click();
     await expect(page.getByRole('option', { name: 'Missed' }).getByRole('checkbox')).toBeChecked();
   });
 
