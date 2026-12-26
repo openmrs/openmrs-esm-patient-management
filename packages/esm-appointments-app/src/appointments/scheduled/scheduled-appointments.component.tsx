@@ -17,7 +17,13 @@ const ScheduledAppointments: React.FC<{}> = () => {
   const { appointmentServiceTypes } = useAppointmentsStore();
   const selectedDate = useSelectedDate();
 
-  const { appointmentList: appointmentsForSelectedDate, isLoading, error } = useAppointmentList(selectedDate);
+  const {
+    appointmentList: appointmentsForSelectedDate,
+    isLoading,
+    error,
+  } = useAppointmentList(selectedDate, {
+    serviceUuids: appointmentServiceTypes,
+  });
 
   const appointmentForSelectedDateFilteredByServiceTypes =
     appointmentServiceTypes.length > 0
