@@ -94,7 +94,6 @@ vi.mock('../hooks/useProviders', async () => ({
 
 vi.mock('../workload/workload.resource', async () => ({
   ...((await vi.importActual('../workload/workload.resource')) as object),
-  useMonthlyCalendarDistribution: vi.fn().mockReturnValue([]),
   useMonthlyAppointmentSummary: vi.fn().mockReturnValue([]),
 }));
 
