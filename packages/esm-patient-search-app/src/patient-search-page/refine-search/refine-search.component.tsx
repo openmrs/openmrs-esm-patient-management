@@ -20,7 +20,7 @@ export const initialFilters: AdvancedPatientSearchState = {
   monthOfBirth: 0,
   yearOfBirth: 0,
   postcode: '',
-  age: 0,
+  age: null,
   attributes: {},
 };
 
@@ -43,7 +43,7 @@ const RefineSearch: React.FC<RefineSearchProps> = ({ setFilters, inTabletOrOverl
       dateOfBirth: 0,
       monthOfBirth: 0,
       yearOfBirth: 0,
-      age: 0,
+      age: null,
       postcode: '',
       attributes: {},
     },

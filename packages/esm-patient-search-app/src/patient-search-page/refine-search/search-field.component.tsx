@@ -129,8 +129,11 @@ export const SearchField: React.FC<SearchFieldProps> = ({ field, control, inTabl
             render={({ field: { onChange, value } }) => (
               <NumberInput
                 id={field.name}
-                value={value || ''}
-                onChange={(e) => onChange(parseInt((e.target as HTMLInputElement).value) || 0)}
+                value={value ?? ''}
+                onChange={(e) => {
+                  const input = (e.target as HTMLInputElement).value;
+                  onChange(input === '' ? null : parseInt(input, 10));
+                }}
                 type="number"
                 label={t('age', 'Age')}
                 min={field.min}

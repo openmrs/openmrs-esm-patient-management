@@ -136,8 +136,8 @@ const AdvancedPatientSearchComponent: React.FC<AdvancedPatientSearchProps> = ({
         }
 
         // Age filter
-        if (filters.age) {
-          if (Number(patient.person.age) !== Number(filters.age)) {
+        if (filters.age !== null) {
+          if (patient.person.age == null || Number(patient.person.age) !== filters.age) {
             return false;
           }
         }

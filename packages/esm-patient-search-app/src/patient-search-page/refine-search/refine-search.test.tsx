@@ -97,7 +97,7 @@ describe('RefineSearch', () => {
       monthOfBirth: 0,
       yearOfBirth: 0,
       postcode: '',
-      age: 0,
+      age: null,
       attributes: {},
     });
   });
