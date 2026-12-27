@@ -55,6 +55,7 @@ const queueOptions = () =>
 describe('QueueRoomForm in edit mode', () => {
   beforeEach(() => {
     vi.mocked(useLayoutType).mockReturnValue('tablet');
+    vi.mocked(updateQueueRoom).mockClear();
   });
 
   it("shows the location of the room's queue and only that location's queues", () => {
@@ -83,6 +84,20 @@ describe('QueueRoomForm in edit mode', () => {
     await user.click(screen.getByText('Save'));
 
     await waitFor(() => expect(updateQueueRoom).toHaveBeenCalledWith('room-uuid', 'Room 1', '', 'queue-b'));
+  });
+
+  it('clears the queue when the location changes, so the old queue is not saved', async () => {
+    const user = userEvent.setup();
+    renderEditForm();
+
+    await user.selectOptions(screen.getByLabelText('Queue location'), 'location-b');
+
+    expect(screen.getByLabelText(/^queue$/i)).toHaveValue('');
+
+    await user.click(screen.getByText('Save'));
+
+    expect(await screen.findByText('Queue is required')).toBeInTheDocument();
+    expect(updateQueueRoom).not.toHaveBeenCalled();
   });
 
   it("lists every queue when the room's queue has no location", () => {
