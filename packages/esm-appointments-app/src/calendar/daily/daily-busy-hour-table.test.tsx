@@ -278,4 +278,42 @@ describe('DailyBusyHourTable', () => {
     expect(timeHeader).toHaveAttribute('aria-sort', 'ascending');
     expect(getOrderedPatientNames()).toEqual(['Early Patient', 'Middle Patient', 'Late Patient']);
   });
+
+  it('calls onSelectAppointment when a row is clicked or activated with Enter or Space', async () => {
+    const user = userEvent.setup();
+    const onSelectAppointment = vi.fn();
+    const first = makeAppointment({
+      uuid: 'row-1',
+      patient: { identifier: 'ID-1', name: 'Alice One', uuid: 'pat-1' },
+      startDateTime: new Date('2026-06-30T08:05:00').getTime(),
+      endDateTime: new Date('2026-06-30T08:25:00').getTime(),
+    });
+    const second = makeAppointment({
+      uuid: 'row-2',
+      patient: { identifier: 'ID-2', name: 'Bob Two', uuid: 'pat-2' },
+      startDateTime: new Date('2026-06-30T08:15:00').getTime(),
+      endDateTime: new Date('2026-06-30T08:35:00').getTime(),
+    });
+
+    render(
+      <DailyBusyHourTable
+        calendarSelectedDate={dayjs('2026-06-30')}
+        hour={8}
+        appointments={[first, second]}
+        onSelectAppointment={onSelectAppointment}
+        onBackToDay={vi.fn()}
+      />,
+    );
+
+    const rows = screen.getAllByRole('row');
+    await user.click(rows[1]);
+    expect(onSelectAppointment).toHaveBeenNthCalledWith(1, first);
+
+    rows[2].focus();
+    await user.keyboard('{Enter}');
+    expect(onSelectAppointment).toHaveBeenNthCalledWith(2, second);
+
+    await user.keyboard(' ');
+    expect(onSelectAppointment).toHaveBeenNthCalledWith(3, second);
+  });
 });

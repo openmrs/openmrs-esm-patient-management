@@ -325,6 +325,19 @@
   overflow-x: auto;
 }
 
+.busyHourRow {
+  cursor: pointer;
+
+  &:hover td {
+    background: colors.$gray-20;
+  }
+
+  &:focus-visible {
+    outline: 2px solid colors.$blue-60;
+    outline-offset: -2px;
+  }
+}
+
 .serviceCell {
   display: inline-flex;
   align-items: center;

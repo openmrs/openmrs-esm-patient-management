@@ -17,11 +17,11 @@ import { isDesktop, useLayoutType } from '@openmrs/esm-framework';
 import { AppointmentStatus, type Appointment } from '../../types';
 import { formatInCalendar, getCalendarFormat } from '../calendar-utils';
 import ServiceColorSwatch from '../service-color-swatch.component';
-import { DEFAULT_STATUS_TAG_TYPE, STATUS_TAG_TYPES } from '../utils/calendar-colors';
+import { DEFAULT_STATUS_TAG_TYPE, STATUS_TAG_TYPES, formatHourLabel } from '../utils/calendar-colors';
 import {
   type SortDirection,
   formatActiveProviders,
-  formatAppointmentTimeRange,
+  getTimeRange,
   resolveServiceColor,
   sortAppointmentsByTime,
 } from './daily-calendar-utils';
@@ -32,6 +32,7 @@ interface DailyBusyHourTableProps {
   hour: number;
   appointments: Array<Appointment>;
   serviceColorMap?: Map<string, string>;
+  onSelectAppointment?: (appointment: Appointment) => void;
   onBackToDay: () => void;
 }
 
@@ -40,6 +41,7 @@ const DailyBusyHourTable: React.FC<DailyBusyHourTableProps> = ({
   hour,
   appointments,
   serviceColorMap,
+  onSelectAppointment,
   onBackToDay,
 }) => {
   const { t } = useTranslation();
@@ -63,21 +65,8 @@ const DailyBusyHourTable: React.FC<DailyBusyHourTableProps> = ({
       locale,
       calendar,
     );
-    const startHourDate = new Date(
-      calendarSelectedDate.year(),
-      calendarSelectedDate.month(),
-      calendarSelectedDate.date(),
-      hour,
-    );
-    const endHourDate = new Date(
-      calendarSelectedDate.year(),
-      calendarSelectedDate.month(),
-      calendarSelectedDate.date(),
-      hour + 1,
-    );
-    const hourFormatter = new Intl.DateTimeFormat(locale, { hour: 'numeric' });
-    const formattedStartHour = hourFormatter.format(startHourDate);
-    const formattedEndHour = hourFormatter.format(endHourDate);
+    const formattedStartHour = formatHourLabel(hour);
+    const formattedEndHour = formatHourLabel((hour + 1) % 24);
 
     return t('busyHourTableHeader', '{{date}} · {{startHour}} – {{endHour}} · {{count}} appointments', {
       date: formattedDate,
@@ -86,7 +75,7 @@ const DailyBusyHourTable: React.FC<DailyBusyHourTableProps> = ({
       count: appointments.length,
       defaultValue_one: '{{date}} · {{startHour}} – {{endHour}} · {{count}} appointment',
     });
-  }, [appointments.length, calendar, calendarSelectedDate, hour, isoDate, locale, t]);
+  }, [appointments.length, calendar, hour, isoDate, locale, t]);
 
   const statusLabels: Record<string, string> = useMemo(
     () => ({
@@ -165,9 +154,23 @@ const DailyBusyHourTable: React.FC<DailyBusyHourTableProps> = ({
                   : DEFAULT_STATUS_TAG_TYPE;
 
                 return (
-                  <TableRow key={appointment.uuid || `busy-hour-row-${index}`}>
+                  <TableRow
+                    key={appointment.uuid || `busy-hour-row-${index}`}
+                    className={onSelectAppointment ? styles.busyHourRow : undefined}
+                    tabIndex={onSelectAppointment ? 0 : undefined}
+                    onClick={onSelectAppointment ? () => onSelectAppointment(appointment) : undefined}
+                    onKeyDown={
+                      onSelectAppointment
+                        ? (event) => {
+                            if (event.key === 'Enter' || event.key === ' ') {
+                              event.preventDefault();
+                              onSelectAppointment(appointment);
+                            }
+                          }
+                        : undefined
+                    }>
                     <TableCell>{patientName}</TableCell>
-                    <TableCell>{formatAppointmentTimeRange(appointment, locale)}</TableCell>
+                    <TableCell>{getTimeRange(appointment)}</TableCell>
                     <TableCell>{formatActiveProviders(appointment.providers)}</TableCell>
                     <TableCell>
                       <span className={styles.serviceCell}>

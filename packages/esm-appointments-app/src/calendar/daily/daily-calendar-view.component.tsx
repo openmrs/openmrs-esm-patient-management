@@ -5,13 +5,13 @@ import { type Dayjs } from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import { launchWorkspace2 } from '@openmrs/esm-framework';
 import { appointmentDetailsWorkspace } from '../../constants';
-import { formatAMPM } from '../../helpers/functions';
 import { type Appointment, type AppointmentsCalendarFilters } from '../../types';
 import { useAppointmentsByDate } from '../../hooks/useAppointmentsByDate';
 import { CALENDAR_HOURS, formatHourLabel } from '../utils/calendar-colors';
 import {
   type DailyHourSlot,
   getAppointmentEndTime,
+  getTimeRange,
   groupAppointmentsByHour,
   splitSummarizedAppointments,
   toValidDate,
@@ -102,17 +102,6 @@ function restoreElementViewportTop(element: HTMLElement, targetTop: number, boun
 
 function getProviderName(appointment: Appointment): string {
   return appointment.providers?.[0]?.name ?? '—';
-}
-
-function getTimeRange(appointment: Appointment): string {
-  if (appointment.startDateTime == null) {
-    return '—';
-  }
-  const start = formatAMPM(new Date(appointment.startDateTime));
-  if (appointment.endDateTime == null) {
-    return start;
-  }
-  return `${start} – ${formatAMPM(new Date(appointment.endDateTime))}`;
 }
 
 function toMinuteOfDay(ms: number, dayStartMs: number, dayEndMs: number): number {
@@ -408,6 +397,7 @@ const DailyCalendarView: React.FC<DailyCalendarViewProps> = ({ calendarSelectedD
           hour={selectedBusyHour}
           appointments={selectedBusyHourAppointments}
           serviceColorMap={serviceColorMap}
+          onSelectAppointment={handleSelectAppointment}
           onBackToDay={handleBackToDay}
         />
       ) : (

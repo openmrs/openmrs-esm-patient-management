@@ -1040,6 +1040,13 @@ describe('DailyCalendarView', () => {
     await user.click(timeSortButton);
     expect(getOrderedPatients()).toEqual(['Nine 1', 'Nine 2', 'Nine 3', 'Nine 4', 'Nine 5', 'Nine Late']);
 
+    // Clicking a row opens the appointment details workspace for that appointment
+    await user.click(screen.getAllByRole('row')[1]);
+    expect(mockLaunchWorkspace2).toHaveBeenCalledTimes(1);
+    expect(mockLaunchWorkspace2).toHaveBeenCalledWith(appointmentDetailsWorkspace, {
+      appointment: nineAmAppointments[1],
+    });
+
     // Back to day restores the timeline on the same day
     await user.click(screen.getByRole('button', { name: /back to day/i }));
     expect(await screen.findByTestId('hour-summary-card-9')).toBeInTheDocument();
