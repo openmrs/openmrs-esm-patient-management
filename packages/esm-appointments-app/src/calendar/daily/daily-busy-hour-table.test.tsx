@@ -69,6 +69,7 @@ describe('DailyBusyHourTable', () => {
         calendarSelectedDate={dayjs('2026-06-30')}
         hour={8}
         appointments={appointments}
+        onSelectAppointment={vi.fn()}
         onBackToDay={onBackToDay}
       />,
     );
@@ -85,6 +86,7 @@ describe('DailyBusyHourTable', () => {
         calendarSelectedDate={dayjs('2026-06-30')}
         hour={23}
         appointments={[appointments[0]]}
+        onSelectAppointment={vi.fn()}
         onBackToDay={onBackToDay}
       />,
     );
@@ -157,6 +159,7 @@ describe('DailyBusyHourTable', () => {
         hour={8}
         appointments={appointments}
         serviceColorMap={serviceColorMap}
+        onSelectAppointment={vi.fn()}
         onBackToDay={vi.fn()}
       />,
     );
@@ -212,6 +215,7 @@ describe('DailyBusyHourTable', () => {
         calendarSelectedDate={dayjs('2026-06-30')}
         hour={13}
         appointments={[afternoonAppointment]}
+        onSelectAppointment={vi.fn()}
         onBackToDay={vi.fn()}
       />,
     );
@@ -250,6 +254,7 @@ describe('DailyBusyHourTable', () => {
         calendarSelectedDate={dayjs('2026-06-30')}
         hour={8}
         appointments={appointments}
+        onSelectAppointment={vi.fn()}
         onBackToDay={vi.fn()}
       />,
     );
@@ -323,6 +328,7 @@ describe('DailyBusyHourTable', () => {
         calendarSelectedDate={dayjs('2026-06-30')}
         hour={8}
         appointments={[]}
+        onSelectAppointment={vi.fn()}
         onBackToDay={vi.fn()}
       />,
     );

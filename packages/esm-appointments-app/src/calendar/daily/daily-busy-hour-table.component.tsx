@@ -32,7 +32,7 @@ interface DailyBusyHourTableProps {
   hour: number;
   appointments: Array<Appointment>;
   serviceColorMap?: Map<string, string>;
-  onSelectAppointment?: (appointment: Appointment) => void;
+  onSelectAppointment: (appointment: Appointment) => void;
   onBackToDay: () => void;
 }
 
@@ -161,19 +161,15 @@ const DailyBusyHourTable: React.FC<DailyBusyHourTableProps> = ({
                 return (
                   <TableRow
                     key={appointment.uuid || `busy-hour-row-${index}`}
-                    className={onSelectAppointment ? styles.busyHourRow : undefined}
-                    tabIndex={onSelectAppointment ? 0 : undefined}
-                    onClick={onSelectAppointment ? () => onSelectAppointment(appointment) : undefined}
-                    onKeyDown={
-                      onSelectAppointment
-                        ? (event) => {
-                            if (event.key === 'Enter' || event.key === ' ') {
-                              event.preventDefault();
-                              onSelectAppointment(appointment);
-                            }
-                          }
-                        : undefined
-                    }>
+                    className={styles.busyHourRow}
+                    tabIndex={0}
+                    onClick={() => onSelectAppointment(appointment)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        onSelectAppointment(appointment);
+                      }
+                    }}>
                     <TableCell>{patientName}</TableCell>
                     <TableCell>{getTimeRange(appointment)}</TableCell>
                     <TableCell>{formatActiveProviders(appointment.providers)}</TableCell>
