@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Button } from '@carbon/react';
 import { useTranslation } from 'react-i18next';
 import { type Appointment } from '../../types';
@@ -21,10 +21,13 @@ const CheckInButton: React.FC<CheckInButtonProps> = ({ appointment, patientUuid,
   const { checkInButton } = useConfig<ConfigObject>();
   const { t } = useTranslation();
   const { mutateAppointments } = useMutateAppointments();
+  const [isCheckingIn, setIsCheckingIn] = useState(false);
 
   // Sets the appointment status to CheckedIn and surfaces the outcome to the user.
-  const checkIn = (successSubtitle: string) =>
-    changeAppointmentStatus('CheckedIn', appointment.uuid)
+  const checkIn = (successSubtitle: string) => {
+    // Stays true after success so the button can't be clicked while the list refreshes.
+    setIsCheckingIn(true);
+    return changeAppointmentStatus('CheckedIn', appointment.uuid)
       .then(() => {
         showSnackbar({
           title: t('checkedIn', 'Checked in'),
@@ -43,12 +46,15 @@ const CheckInButton: React.FC<CheckInButtonProps> = ({ appointment, patientUuid,
           kind: 'error',
           isLowContrast: false,
         });
+        setIsCheckingIn(false);
       });
+  };
 
   return (
     <Button
       size="sm"
       kind="tertiary"
+      disabled={isCheckingIn}
       onClick={() => {
         // customUrl always takes priority — operator-configured override for entire check-in flow
         if (checkInButton.customUrl) {
