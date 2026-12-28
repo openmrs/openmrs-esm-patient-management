@@ -316,4 +316,20 @@ describe('DailyBusyHourTable', () => {
     await user.keyboard(' ');
     expect(onSelectAppointment).toHaveBeenNthCalledWith(3, second);
   });
+
+  it('shows an empty-state message instead of an empty table header when there are no appointments', () => {
+    render(
+      <DailyBusyHourTable
+        calendarSelectedDate={dayjs('2026-06-30')}
+        hour={8}
+        appointments={[]}
+        onBackToDay={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole('heading', { name: 'Tuesday, Jun 30 · 8 AM – 9 AM · 0 appointments' })).toBeInTheDocument();
+    expect(screen.getByText('No appointments to display')).toBeInTheDocument();
+    expect(screen.getByText('Check the filters above')).toBeInTheDocument();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+  });
 });

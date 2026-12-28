@@ -121,7 +121,12 @@ const DailyBusyHourTable: React.FC<DailyBusyHourTableProps> = ({
         <h3 className={styles.busyHourTitle}>{summaryHeading}</h3>
       </div>
 
-      <div className={styles.busyHourTableWrapper}>
+      {appointments.length === 0 ? (
+        <div className={styles.busyHourEmptyState}>
+          <p className={styles.busyHourEmptyTitle}>{t('noAppointmentsToDisplay', 'No appointments to display')}</p>
+          <p className={styles.busyHourEmptyHelper}>{t('checkFilters', 'Check the filters above')}</p>
+        </div>
+      ) : (
         <TableContainer>
           <Table
             size={responsiveSize}
@@ -196,7 +201,7 @@ const DailyBusyHourTable: React.FC<DailyBusyHourTableProps> = ({
             </TableBody>
           </Table>
         </TableContainer>
-      </div>
+      )}
     </div>
   );
 };

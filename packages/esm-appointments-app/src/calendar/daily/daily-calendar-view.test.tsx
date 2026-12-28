@@ -933,6 +933,7 @@ describe('DailyCalendarView', () => {
         appointments={busyHourAppointments}
         peakConcurrentCount={5}
         onOpenInTable={onOpenInTable}
+        openInTableRef={React.createRef<HTMLButtonElement>()}
       />,
     );
 

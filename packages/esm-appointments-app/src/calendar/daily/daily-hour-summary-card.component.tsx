@@ -12,8 +12,8 @@ interface DailyHourSummaryCardProps {
   appointments: Array<Appointment>;
   peakConcurrentCount: number;
   serviceColorMap?: Map<string, string>;
-  onOpenInTable?: (hour: number) => void;
-  openInTableRef?: React.Ref<HTMLButtonElement>;
+  onOpenInTable: (hour: number) => void;
+  openInTableRef: React.Ref<HTMLButtonElement>;
 }
 
 const DailyHourSummaryCard: React.FC<DailyHourSummaryCardProps> = ({
@@ -70,7 +70,7 @@ const DailyHourSummaryCard: React.FC<DailyHourSummaryCardProps> = ({
         size="sm"
         renderIcon={ArrowRight}
         className={styles.openInTableButton}
-        onClick={() => onOpenInTable?.(hour)}>
+        onClick={() => onOpenInTable(hour)}>
         {t('openInTable', 'Open in table')}
       </Button>
     </div>

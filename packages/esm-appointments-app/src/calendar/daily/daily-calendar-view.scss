@@ -320,9 +320,26 @@
   margin: 0;
 }
 
-.busyHourTableWrapper {
-  width: 100%;
-  overflow-x: auto;
+.busyHourEmptyState {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: layout.$spacing-02;
+  padding: layout.$spacing-07 layout.$spacing-05;
+  text-align: center;
+}
+
+.busyHourEmptyTitle {
+  @include type.type-style('body-compact-01');
+  font-weight: 600;
+  color: colors.$gray-100;
+  margin: 0;
+}
+
+.busyHourEmptyHelper {
+  @include type.type-style('label-01');
+  color: colors.$gray-70;
+  margin: 0;
 }
 
 .busyHourRow {
