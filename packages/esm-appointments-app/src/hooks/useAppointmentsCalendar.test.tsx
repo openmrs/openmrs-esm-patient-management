@@ -53,7 +53,6 @@ describe('useAppointmentsCalendar', () => {
 
     renderHook(() => useAppointmentsCalendar('2026-06-15', 'monthly'), { wrapper });
 
-    // Sene 2018 runs from 8 June to 7 July 2026
     const [startDate, endDate] = await requestedRange();
     expect(startDate).toMatch(/^2026-06-08T00:00:00/);
     expect(endDate).toMatch(/^2026-07-07T23:59:59/);
@@ -180,7 +179,10 @@ describe('useAppointmentsCalendar', () => {
     const { rerender } = renderHook(
       ({ serviceUuids }: { serviceUuids: Array<string> }) =>
         useAppointmentsCalendar('2026-06-09', 'monthly', { serviceUuids }),
-      { wrapper, initialProps: { serviceUuids: [] } },
+      {
+        wrapper,
+        initialProps: { serviceUuids: [] as Array<string> },
+      },
     );
 
     await waitFor(() => expect(mockOpenmrsFetch).toHaveBeenCalledTimes(1));
@@ -195,7 +197,10 @@ describe('useAppointmentsCalendar', () => {
     const { rerender } = renderHook(
       ({ providerUuids }: { providerUuids: Array<string> }) =>
         useAppointmentsCalendar('2026-06-09', 'monthly', { providerUuids }),
-      { wrapper, initialProps: { providerUuids: [] } },
+      {
+        wrapper,
+        initialProps: { providerUuids: [] as Array<string> },
+      },
     );
 
     await waitFor(() => expect(mockOpenmrsFetch).toHaveBeenCalledTimes(1));
@@ -204,5 +209,66 @@ describe('useAppointmentsCalendar', () => {
 
     await waitFor(() => expect(mockOpenmrsFetch).toHaveBeenCalledTimes(2));
     expect(mockOpenmrsFetch.mock.calls[1][0]).toContain('providerUuids=provider-a');
+  });
+
+  it('groups appointment counts by date and service', async () => {
+    mockOpenmrsFetch.mockResolvedValue({
+      data: [
+        {
+          appointmentService: {
+            name: 'General Medicine',
+            uuid: 'service-123',
+          },
+          appointmentCountMap: {
+            '2026-06-09': {
+              allAppointmentsCount: 5,
+              missedAppointmentsCount: 1,
+              appointmentDate: 1780963200000,
+              appointmentServiceUuid: 'service-123',
+            },
+            '2026-06-10': {
+              allAppointmentsCount: 2,
+              missedAppointmentsCount: 0,
+              appointmentDate: 1781049600000,
+              appointmentServiceUuid: 'service-123',
+            },
+          },
+        },
+        {
+          appointmentService: {
+            name: 'Pediatrics',
+            uuid: 'service-456',
+          },
+          appointmentCountMap: {
+            '2026-06-09': {
+              allAppointmentsCount: 3,
+              missedAppointmentsCount: 0,
+              appointmentDate: 1780963200000,
+              appointmentServiceUuid: 'service-456',
+            },
+          },
+        },
+      ],
+    } as FetchResponse);
+
+    const { result } = renderHook(() => useAppointmentsCalendar('2026-06-09', 'monthly'), { wrapper });
+
+    await waitFor(() => {
+      expect(result.current.calendarEvents).toHaveLength(2);
+    });
+
+    expect(result.current.calendarEvents).toEqual([
+      {
+        appointmentDate: '2026-06-09',
+        services: [
+          { serviceName: 'General Medicine', serviceUuid: 'service-123', count: 5 },
+          { serviceName: 'Pediatrics', serviceUuid: 'service-456', count: 3 },
+        ],
+      },
+      {
+        appointmentDate: '2026-06-10',
+        services: [{ serviceName: 'General Medicine', serviceUuid: 'service-123', count: 2 }],
+      },
+    ]);
   });
 });
