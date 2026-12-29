@@ -1,11 +1,11 @@
 import useSWR from 'swr';
 import { openmrsFetch, restBaseUrl } from '@openmrs/esm-framework';
-import { type AppointmentsFetchResponse } from '../types';
+import { type AppointmentsCalendarFilters, type AppointmentsFetchResponse } from '../types';
 import { useSelectedDate } from './useSelectedDate';
 import { buildAppointmentsUrl } from '../helpers';
 
-export const useAppointmentList = (date: string) => {
-  const searchUrl = buildAppointmentsUrl(date);
+export const useAppointmentList = (date: string, filters?: AppointmentsCalendarFilters) => {
+  const searchUrl = buildAppointmentsUrl(date, filters);
   const { data, ...rest } = useSWR<AppointmentsFetchResponse, Error>(searchUrl, openmrsFetch);
   return { appointmentList: data?.data ?? [], ...rest };
 };
