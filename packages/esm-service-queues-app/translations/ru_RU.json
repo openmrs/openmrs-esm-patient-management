@@ -82,6 +82,7 @@
   "location": "Локация",
   "locationRequired": "Требуется указать локацию",
   "longestWait": "Наибольшее ожидание",
+  "manageQueues": "Управление",
   "moreProviders_one": "+{{count}} специалист",
   "moreProviders_other": "+{{count}} специалистов",
   "move": "Переместить",

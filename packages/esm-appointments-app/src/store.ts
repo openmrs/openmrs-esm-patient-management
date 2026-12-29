@@ -4,7 +4,9 @@ import { type AppointmentStatus } from './types';
 interface AppointmentsStore {
   appointmentServiceTypes: Array<string>;
   selectedAppointmentStatuses: Array<AppointmentStatus>;
+  calendarProviderUuids: Array<string>;
   calendarServiceUuids: Array<string>;
+  calendarLocationUuids: Array<string>;
 }
 
 export const appointmentsStore = createGlobalStore<AppointmentsStore>(
@@ -12,7 +14,9 @@ export const appointmentsStore = createGlobalStore<AppointmentsStore>(
   {
     appointmentServiceTypes: [],
     selectedAppointmentStatuses: [],
+    calendarProviderUuids: [],
     calendarServiceUuids: [],
+    calendarLocationUuids: [],
   },
   'sessionStorage',
 );
@@ -24,15 +28,14 @@ export const storeActions = {
   setSelectedAppointmentStatuses(_, selectedAppointmentStatuses: Array<AppointmentStatus>) {
     return { selectedAppointmentStatuses };
   },
-  setCalendarServiceUuids(state, calendarServiceUuids: Array<string>) {
-    const current = state.calendarServiceUuids ?? [];
-    if (
-      current.length === calendarServiceUuids.length &&
-      current.every((uuid, index) => uuid === calendarServiceUuids[index])
-    ) {
-      return state;
-    }
+  setCalendarProviderUuids(_, calendarProviderUuids: Array<string>) {
+    return { calendarProviderUuids };
+  },
+  setCalendarServiceUuids(_, calendarServiceUuids: Array<string>) {
     return { calendarServiceUuids };
+  },
+  setCalendarLocationUuids(_, calendarLocationUuids: Array<string>) {
+    return { calendarLocationUuids };
   },
 } satisfies Actions<AppointmentsStore>;
 

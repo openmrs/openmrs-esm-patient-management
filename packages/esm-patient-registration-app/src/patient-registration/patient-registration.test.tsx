@@ -5,9 +5,9 @@
  * (likely a DOM-event-dispatch divergence). Run this file under jsdom.
  */
 import React from 'react';
-import { vi, describe, it, expect, test, beforeEach } from 'vitest';
-import userEvent from '@testing-library/user-event';
+import { vi, describe, it, expect, test, afterAll, afterEach, beforeAll, beforeEach } from 'vitest';
 import { useParams } from 'react-router-dom';
+import userEvent from '@testing-library/user-event';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import {
   type FetchResponse,
@@ -18,7 +18,6 @@ import {
   useConfig,
   usePatient,
 } from '@openmrs/esm-framework';
-import type { AddressTemplate, Encounter, FormValues } from './patient-registration.types';
 import { mockedAddressTemplate } from '__mocks__';
 import { mockPatient, renderWithContext } from 'tools';
 import { saveEncounter, savePatient } from './patient-registration.resource';
@@ -26,7 +25,9 @@ import { esmPatientRegistrationSchema, type RegistrationConfig } from '../config
 import { FormManager, SavePatientTransactionManager, type SavePatientForm } from './form-manager';
 import { PatientRegistration } from './patient-registration.component';
 import { useInitialFormValues } from './patient-registration-hooks';
+import { useConcept } from './field/field.resource';
 import { ResourcesContextProvider } from '../resources-context';
+import type { AddressTemplate, Encounter, FormValues } from './patient-registration.types';
 
 const mockSaveEncounter = vi.mocked(saveEncounter);
 const mockSavePatient = vi.mocked(savePatient);
@@ -36,6 +37,9 @@ const mockUseConfig = vi.mocked(useConfig<RegistrationConfig>);
 const mockUsePatient = vi.mocked(usePatient);
 const mockUseParams = vi.mocked(useParams);
 const mockUseInitialFormValues = vi.mocked(useInitialFormValues);
+
+// The real date picker imports `useConfig` from esm-react-utils. This makes it the same mock as the framework's.
+vi.mock('@openmrs/esm-react-utils', async () => await vi.importActual('@openmrs/esm-react-utils/mock'));
 
 vi.mock('./field/field.resource', () => ({
   useConcept: vi.fn().mockImplementation((uuid: string) => {
@@ -65,6 +69,14 @@ vi.mock('./field/field.resource', () => ({
           { display: 'USA', uuid: 'usa' },
           { display: 'Mexico', uuid: 'mex' },
         ],
+        setMembers: [],
+      };
+    } else if (uuid === 'vaccination-date-uuid') {
+      data = {
+        uuid: 'vaccination-date-uuid',
+        display: 'Vaccination Date',
+        datatype: { display: 'Date', uuid: 'date' },
+        answers: [],
         setMembers: [],
       };
     }
@@ -118,11 +130,17 @@ vi.mock('./field/person-attributes/person-attributes.resource', async () => {
   return {
     // Like the real hook, the type is not available on the first render. Tests make it available with
     // `personAttributeTypeGate.release()`.
-    usePersonAttributeType: () => {
+    usePersonAttributeType: (uuid: string) => {
       const released = useSyncExternalStore(personAttributeTypeGate.subscribe, personAttributeTypeGate.isReleased);
+      const formats = {
+        'civil-status-uuid': 'org.openmrs.Concept',
+        'health-center-uuid': 'org.openmrs.Location',
+        'date-attribute-uuid': 'java.util.Date',
+        'arrival-date-uuid': 'org.openmrs.util.AttributableDate',
+      };
       return released
         ? {
-            data: { uuid: 'nickname-uuid', display: 'Nickname', format: 'java.lang.String' },
+            data: { uuid, display: 'Nickname', format: formats[uuid] ?? 'java.lang.String' },
             isLoading: false,
             error: null,
           }
@@ -130,6 +148,14 @@ vi.mock('./field/person-attributes/person-attributes.resource', async () => {
     },
   };
 });
+
+vi.mock('./field/person-attributes/location-person-attribute-field.resource', () => ({
+  useLocations: () => ({
+    locations: [{ resource: { id: 'clinic-uuid', name: 'Clinic' } }],
+    isLoading: false,
+    loadingNewData: false,
+  }),
+}));
 
 vi.mock('react-router-dom', async () => ({
   ...((await vi.importActual('react-router-dom')) as object),
@@ -323,6 +349,16 @@ const fillRequiredFields = async () => {
   await user.click(genderInput);
 };
 
+/** The form error notification. Carbon text inputs also have empty `alert` regions, so it is found by its text. */
+const queryErrorNotification = () =>
+  screen.queryAllByRole('alert').find((alert) => /correct the fields with errors/i.test(alert.textContent)) ?? null;
+const findErrorNotification = () =>
+  waitFor(() => {
+    const notification = queryErrorNotification();
+    expect(notification).not.toBeNull();
+    return notification;
+  });
+
 /** Asks the form to let the user leave the page, as single-spa does before a route change. */
 const navigateAway = () => {
   const cancelNavigation = vi.fn();
@@ -494,6 +530,44 @@ describe('Registering a new patient', () => {
     expect(savedPerson.birthdate).toBe(`${today.getFullYear() - 30}-${today.getMonth() + 1}-${today.getDate()}`);
   });
 
+  it('saves the birthdate from the estimated years that changed while the months held an invalid number', async () => {
+    const user = userEvent.setup();
+
+    renderWithContext(
+      <PatientRegistration savePatientForm={FormManager.savePatientFormOnline} />,
+      ResourcesContextProvider,
+      mockResourcesContextValue,
+    );
+
+    await fillRequiredFields();
+    const demographicsSection = screen.getByLabelText('Demographics Section');
+    const dobToggle = within(demographicsSection).getAllByRole('tablist')[1];
+    await user.click(within(dobToggle).getByRole('tab', { name: 'No' }));
+    const years = within(demographicsSection).getByLabelText(/estimated age in years/i);
+    const months = within(demographicsSection).getByLabelText(/estimated age in months/i);
+    // jsdom does not set `badInput`, so the test sets it as a browser does for `1e`
+    let monthsBadInput = false;
+    Object.defineProperty(months, 'validity', { get: () => ({ badInput: monthsBadInput }) });
+
+    await user.clear(years);
+    await user.type(years, '25');
+    await user.click(months);
+    monthsBadInput = true;
+    await user.type(months, '1e');
+    await user.clear(years);
+    await user.type(years, '30');
+    await user.clear(months);
+    monthsBadInput = false;
+    await user.tab();
+    await user.click(screen.getByRole('button', { name: /register patient/i }));
+
+    await waitFor(() => expect(mockSavePatient).toHaveBeenCalled());
+    // The config estimates the birthdate on today's day and month, 30 years ago.
+    const today = new Date();
+    const savedPerson = mockSavePatient.mock.lastCall[0].person;
+    expect(savedPerson.birthdate).toBe(`${today.getFullYear() - 30}-${today.getMonth() + 1}-${today.getDate()}`);
+  });
+
   it('should not save the patient if validation fails', async () => {
     const user = userEvent.setup();
     const mockSavePatientForm = vi.fn();
@@ -510,33 +584,121 @@ describe('Registering a new patient', () => {
     expect(mockSavePatientForm).not.toHaveBeenCalled();
   });
 
-  it('lists the fields with errors in a fixed order when an empty form is submitted', async () => {
+  it('shows an error notification above the register and cancel buttons when an empty form is submitted', async () => {
     const user = userEvent.setup();
-    const mockSavePatientForm = vi.fn();
 
-    renderWithContext(
-      <PatientRegistration savePatientForm={mockSavePatientForm} />,
-      ResourcesContextProvider,
-      mockResourcesContextValue,
-    );
+    renderWithContext(<PatientRegistration savePatientForm={vi.fn()} />, ResourcesContextProvider, {
+      ...mockResourcesContextValue,
+    });
+
+    await screen.findByRole('heading', { name: /create new patient/i });
+    expect(queryErrorNotification()).not.toBeInTheDocument();
+    const registerButton = screen.getByRole('button', { name: /register patient/i });
+    await user.click(registerButton);
+
+    const notification = await findErrorNotification();
+    expect(notification).toHaveTextContent('Patient not registered');
+    const cancelButton = screen.getByRole('button', { name: /cancel/i });
+    expect(notification.compareDocumentPosition(registerButton) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(registerButton.compareDocumentPosition(cancelButton) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(mockShowSnackbar).not.toHaveBeenCalled();
+  });
+
+  it('shows the inline error of each invalid field after an empty form is submitted', async () => {
+    const user = userEvent.setup();
+
+    renderWithContext(<PatientRegistration savePatientForm={vi.fn()} />, ResourcesContextProvider, {
+      ...mockResourcesContextValue,
+    });
 
     await screen.findByRole('heading', { name: /create new patient/i });
     await user.click(screen.getByRole('button', { name: /register patient/i }));
 
-    await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalled());
-    const { subtitle } = mockShowSnackbar.mock.calls.at(-1)[0];
-    render(<>{subtitle}</>);
-    expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toMatchInlineSnapshot(`
-      [
-        "givenName",
-        "familyName",
-        "gender",
-        "birthdate",
-      ]
-    `);
+    expect(await screen.findByText('Given name is required')).toBeInTheDocument();
+    expect(screen.getByText('Family name is required')).toBeInTheDocument();
+    expect(screen.getByText('Gender is required')).toBeInTheDocument();
+    expect(screen.getByText('Birthday is required')).toBeInTheDocument();
+    expect(screen.getByLabelText(/first name/i)).toHaveAttribute('aria-invalid', 'true');
   });
 
-  it('lists pattern errors in form order after schema errors', async () => {
+  it('shows the notification when only a required config field blocks the submit', async () => {
+    const user = userEvent.setup();
+    const mockSavePatientForm = vi.fn();
+    const defaultConfig = getDefaultsFromConfigSchema<RegistrationConfig>(esmPatientRegistrationSchema);
+    mockUseConfig.mockReturnValue({
+      ...defaultConfig,
+      ...mockOpenmrsConfig,
+      sectionDefinitions: [
+        { id: 'demographics', name: 'Demographics', fields: ['name', 'gender', 'dob', 'mother name'] },
+      ],
+      fieldDefinitions: [
+        {
+          id: 'mother name',
+          type: 'person attribute',
+          label: 'Mother name',
+          uuid: 'mother-name-uuid',
+          placeholder: '',
+          validation: { required: true, matches: null },
+          answerConceptSetUuid: null,
+          customConceptAnswers: [],
+        },
+      ],
+    } as RegistrationConfig);
+    renderWithContext(<PatientRegistration savePatientForm={mockSavePatientForm} />, ResourcesContextProvider, {
+      ...mockResourcesContextValue,
+    });
+
+    act(() => personAttributeTypeGate.release());
+    await screen.findByRole('textbox', { name: /mother name/i });
+    await fillRequiredFields();
+    await user.click(screen.getByRole('button', { name: /register patient/i }));
+
+    expect(await findErrorNotification()).toHaveTextContent('Patient not registered');
+    expect(mockSavePatientForm).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.getByRole('textbox', { name: /mother name/i })).toHaveFocus());
+
+    await user.type(screen.getByRole('textbox', { name: /mother name/i }), 'Mary');
+
+    await waitFor(() => expect(queryErrorNotification()).not.toBeInTheDocument());
+  });
+
+  it('does not show the notification when the form is valid', async () => {
+    const user = userEvent.setup();
+    const mockSavePatientForm = vi.fn();
+
+    renderWithContext(<PatientRegistration savePatientForm={mockSavePatientForm} />, ResourcesContextProvider, {
+      ...mockResourcesContextValue,
+    });
+
+    await fillRequiredFields();
+    await user.click(screen.getByRole('button', { name: /register patient/i }));
+
+    await waitFor(() => expect(mockSavePatientForm).toHaveBeenCalled());
+    expect(queryErrorNotification()).not.toBeInTheDocument();
+  });
+
+  it('hides the notification when the last error is fixed', async () => {
+    const user = userEvent.setup();
+
+    renderWithContext(<PatientRegistration savePatientForm={vi.fn()} />, ResourcesContextProvider, {
+      ...mockResourcesContextValue,
+    });
+
+    // Fill every required field except the sex.
+    const demographicsSection = await screen.findByLabelText('Demographics Section');
+    await user.type(within(demographicsSection).getByLabelText(/first/i), 'Paul');
+    await user.type(within(demographicsSection).getByLabelText(/family/i), 'Gaihre');
+    await user.click(within(demographicsSection).getByLabelText(/date of birth/i));
+    await user.paste('1993-08-02');
+    await user.click(screen.getByRole('button', { name: /register patient/i }));
+    expect(await findErrorNotification()).toBeInTheDocument();
+
+    await user.click(within(demographicsSection).getByRole('radio', { name: /^male$/i }));
+
+    await waitFor(() => expect(queryErrorNotification()).not.toBeInTheDocument());
+  });
+
+  it('shows the attribute and identifier pattern errors inline after the submit click', async () => {
     const user = userEvent.setup();
     const defaultConfig = getDefaultsFromConfigSchema<RegistrationConfig>(esmPatientRegistrationSchema);
     mockUseConfig.mockReturnValue({
@@ -584,20 +746,12 @@ describe('Registering a new patient', () => {
     await user.type(await screen.findByRole('textbox', { name: /nickname/i }), 'abc');
     await user.click(screen.getByRole('button', { name: /register patient/i }));
 
-    await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalled());
-    const { subtitle } = mockShowSnackbar.mock.calls.at(-1)[0];
-    render(<>{subtitle}</>);
-    expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
-      'givenName',
-      'familyName',
-      'gender',
-      'birthdate',
-      'attributes',
-      'identifiers',
-    ]);
+    expect(await findErrorNotification()).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: /nickname/i })).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByRole('textbox', { name: /ssn/i })).toHaveAttribute('aria-invalid', 'true');
   });
 
-  it('lists obs pattern errors in form order with attribute and identifier errors, after schema errors', async () => {
+  it('shows the obs, attribute and identifier pattern errors inline after the submit click', async () => {
     const user = userEvent.setup();
     const defaultConfig = getDefaultsFromConfigSchema<RegistrationConfig>(esmPatientRegistrationSchema);
     mockUseConfig.mockReturnValue({
@@ -659,18 +813,10 @@ describe('Registering a new patient', () => {
     await user.type(await screen.findByRole('textbox', { name: /nickname/i }), 'abc');
     await user.click(screen.getByRole('button', { name: /register patient/i }));
 
-    await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalled());
-    const { subtitle } = mockShowSnackbar.mock.calls.at(-1)[0];
-    render(<>{subtitle}</>);
-    expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
-      'givenName',
-      'familyName',
-      'gender',
-      'birthdate',
-      'obs',
-      'attributes',
-      'identifiers',
-    ]);
+    expect(await findErrorNotification()).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: /chief complaint/i })).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByRole('textbox', { name: /nickname/i })).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByRole('textbox', { name: /ssn/i })).toHaveAttribute('aria-invalid', 'true');
   });
 
   it('shows the missing-value error as soon as an empty identifier is marked as preferred', async () => {
@@ -798,6 +944,60 @@ describe('Registering a new patient', () => {
       }),
     );
   });
+
+  it('shows and saves a numeric obs of 0', async () => {
+    const user = userEvent.setup();
+
+    mockSaveEncounter.mockResolvedValue({} as unknown as FetchResponse);
+    mockUseConfig.mockReturnValue(configWithObs);
+
+    renderWithContext(
+      <PatientRegistration savePatientForm={FormManager.savePatientFormOnline} />,
+      ResourcesContextProvider,
+      mockResourcesContextValue,
+    );
+
+    await fillRequiredFields();
+    const weight = within(screen.getByLabelText('Custom Section')).getByLabelText('Weight (kg) (optional)');
+    await user.type(weight, '0');
+    expect(weight).toHaveValue(0);
+
+    await user.click(await screen.findByRole('button', { name: /register patient/i }));
+
+    expect(mockSaveEncounter).toHaveBeenCalledWith(
+      expect.objectContaining<Partial<Encounter>>({ obs: [{ concept: 'weight-uuid', value: 0 }] }),
+    );
+  });
+
+  it.each([false, true])(
+    'blocks the save and shows an inline error for an invalid number in a numeric obs (required: %s)',
+    async (required) => {
+      const user = userEvent.setup();
+      const mockSavePatientForm = vi.fn();
+      const config = JSON.parse(JSON.stringify(configWithObs));
+      config.fieldDefinitions[0].validation.required = required;
+      mockUseConfig.mockReturnValue(config);
+
+      renderWithContext(
+        <PatientRegistration savePatientForm={mockSavePatientForm} />,
+        ResourcesContextProvider,
+        mockResourcesContextValue,
+      );
+
+      await fillRequiredFields();
+      const weight = within(screen.getByLabelText('Custom Section')).getByRole('spinbutton', { name: /^weight/i });
+      // jsdom does not set `badInput`, so the test sets it as a browser does for `1e`
+      Object.defineProperty(weight, 'validity', { get: () => ({ badInput: true }) });
+      await user.type(weight, '1e');
+
+      await user.click(await screen.findByRole('button', { name: /register patient/i }));
+
+      expect(mockSavePatientForm).not.toHaveBeenCalled();
+      expect(weight).toHaveAttribute('aria-invalid', 'true');
+      expect(await screen.findByText('Weight (kg) must be a number')).toBeInTheDocument();
+      expect(screen.queryByText('Weight (kg) is required')).not.toBeInTheDocument();
+    },
+  );
 
   it('retries saving registration obs after a failed attempt', async () => {
     const user = userEvent.setup();
@@ -953,7 +1153,7 @@ describe('Registering a new patient', () => {
     expect(Object.keys(mockSavePatientForm.mock.calls[0][1].obs ?? {})).toEqual([]);
   });
 
-  it('does not mark fields touched when native validation blocks the submit', async () => {
+  it('does not arm the unsaved-changes prompt after an empty form is submitted', async () => {
     const user = userEvent.setup();
     const mockSavePatientForm = vi.fn();
 
@@ -966,10 +1166,7 @@ describe('Registering a new patient', () => {
     await screen.findByRole('heading', { name: /create new patient/i });
     await user.click(screen.getByRole('button', { name: /register patient/i }));
 
-    await waitFor(() => expect(mockShowSnackbar).toHaveBeenCalled());
-    expect(screen.getByLabelText(/first name/i)).not.toHaveAttribute('aria-invalid', 'true');
-    expect(screen.queryByText('Given name is required')).not.toBeInTheDocument();
-    expect(screen.queryByText('Gender is required')).not.toBeInTheDocument();
+    expect(await screen.findByText('Given name is required')).toBeInTheDocument();
     navigateAway();
     expect(mockShowModal).not.toHaveBeenCalled();
     expect(mockSavePatientForm).not.toHaveBeenCalled();
@@ -985,7 +1182,7 @@ describe('Registering a new patient', () => {
       mockResourcesContextValue,
     );
 
-    // Fill the natively required fields, so that the form submits, but leave the sex, which only the schema needs.
+    // Fill every required field except the sex.
     const demographicsSection = await screen.findByLabelText('Demographics Section');
     await user.type(within(demographicsSection).getByLabelText(/first/i), 'Paul');
     await user.type(within(demographicsSection).getByLabelText(/family/i), 'Gaihre');
@@ -1000,8 +1197,7 @@ describe('Registering a new patient', () => {
     expect(mockSavePatientForm).not.toHaveBeenCalled();
   });
 
-  // No field is registered with React Hook Form, so this test cannot fail today; it guards against future focus logic.
-  it('does not move focus to the first error after a failed submit', async () => {
+  it('moves focus to the first radio of an invalid radio group after a failed submit', async () => {
     const user = userEvent.setup();
 
     renderWithContext(<PatientRegistration savePatientForm={vi.fn()} />, ResourcesContextProvider, {
@@ -1014,11 +1210,285 @@ describe('Registering a new patient', () => {
     const dateOfBirthInput = within(demographicsSection).getByLabelText(/date of birth/i);
     fireEvent.change(dateOfBirthInput, { target: { value: '1993-08-02' } });
     fireEvent.blur(dateOfBirthInput);
-    const registerButton = screen.getByRole('button', { name: /register patient/i });
-    await user.click(registerButton);
+    await user.click(screen.getByRole('button', { name: /register patient/i }));
 
     expect(await screen.findByText('Gender is required')).toBeInTheDocument();
-    expect(registerButton).toHaveFocus();
+    await waitFor(() => expect(within(demographicsSection).getAllByRole('radio')[0]).toHaveFocus());
+  });
+
+  it('moves focus to the related person search box of an empty relationship after a failed submit', async () => {
+    const user = userEvent.setup();
+    mockUseConfig.mockReturnValue({
+      ...getDefaultsFromConfigSchema<RegistrationConfig>(esmPatientRegistrationSchema),
+      ...mockOpenmrsConfig,
+      sections: ['demographics', 'contact', 'relationships'],
+    });
+
+    renderWithContext(<PatientRegistration savePatientForm={vi.fn()} />, ResourcesContextProvider, {
+      ...mockResourcesContextValue,
+    });
+
+    await fillRequiredFields();
+    await user.click(screen.getByRole('button', { name: /add relationship/i }));
+    await user.click(screen.getByRole('button', { name: /register patient/i }));
+
+    expect(await findErrorNotification()).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('searchbox', { name: /full name/i })).toHaveFocus());
+  });
+
+  it('moves focus to an invalid estimated age after a failed submit', async () => {
+    const user = userEvent.setup();
+
+    renderWithContext(<PatientRegistration savePatientForm={vi.fn()} />, ResourcesContextProvider, {
+      ...mockResourcesContextValue,
+    });
+
+    const demographicsSection = await screen.findByLabelText('Demographics Section');
+    await user.type(within(demographicsSection).getByLabelText(/first/i), 'Paul');
+    await user.type(within(demographicsSection).getByLabelText(/family/i), 'Gaihre');
+    await user.click(within(demographicsSection).getByRole('radio', { name: /^male$/i }));
+    const dobToggle = within(demographicsSection).getAllByRole('tablist')[1];
+    await user.click(within(dobToggle).getByRole('tab', { name: 'No' }));
+    const yearsInput = within(demographicsSection).getByLabelText(/estimated age in years/i);
+    await user.type(yearsInput, '200');
+    await user.click(screen.getByRole('button', { name: /register patient/i }));
+
+    expect(await screen.findByText('Estimated years cannot be more than 140')).toBeInTheDocument();
+    await waitFor(() => expect(yearsInput).toHaveFocus());
+  });
+
+  it('blocks the save and shows an inline error while the estimated years are 0 and the months are empty', async () => {
+    const user = userEvent.setup();
+    const mockSavePatientForm = vi.fn();
+
+    renderWithContext(<PatientRegistration savePatientForm={mockSavePatientForm} />, ResourcesContextProvider, {
+      ...mockResourcesContextValue,
+    });
+
+    const demographicsSection = await screen.findByLabelText('Demographics Section');
+    await user.type(within(demographicsSection).getByLabelText(/first/i), 'Paul');
+    await user.type(within(demographicsSection).getByLabelText(/family/i), 'Gaihre');
+    await user.click(within(demographicsSection).getByRole('radio', { name: /^male$/i }));
+    const dobToggle = within(demographicsSection).getAllByRole('tablist')[1];
+    await user.click(within(dobToggle).getByRole('tab', { name: 'No' }));
+    const monthsInput = within(demographicsSection).getByLabelText(/estimated age in months/i);
+    await user.clear(monthsInput);
+    await user.click(screen.getByRole('button', { name: /register patient/i }));
+
+    expect(await screen.findByText('Estimated months required')).toBeInTheDocument();
+    await waitFor(() => expect(monthsInput).toHaveFocus());
+    expect(mockSavePatientForm).not.toHaveBeenCalled();
+
+    await user.type(monthsInput, '3');
+    await user.click(screen.getByRole('button', { name: /register patient/i }));
+
+    await waitFor(() => expect(mockSavePatientForm).toHaveBeenCalled());
+  });
+
+  it.each([
+    { field: 'years', years: '1e', months: '', message: 'Estimated years must be a number' },
+    { field: 'months', years: '30', months: '1e', message: 'Estimated months must be a number' },
+  ])(
+    'blocks the save, shows an inline error and keeps the typed text for an invalid number in the estimated $field',
+    async ({ field, years, months, message }) => {
+      const user = userEvent.setup();
+      const mockSavePatientForm = vi.fn();
+
+      renderWithContext(<PatientRegistration savePatientForm={mockSavePatientForm} />, ResourcesContextProvider, {
+        ...mockResourcesContextValue,
+      });
+
+      const demographicsSection = await screen.findByLabelText('Demographics Section');
+      await user.type(within(demographicsSection).getByLabelText(/first/i), 'Paul');
+      await user.type(within(demographicsSection).getByLabelText(/family/i), 'Gaihre');
+      await user.click(within(demographicsSection).getByRole('radio', { name: /^male$/i }));
+      const dobToggle = within(demographicsSection).getAllByRole('tablist')[1];
+      await user.click(within(dobToggle).getByRole('tab', { name: 'No' }));
+      const inputs = {
+        years: within(demographicsSection).getByLabelText(/estimated age in years/i),
+        months: within(demographicsSection).getByLabelText(/estimated age in months/i),
+      };
+      // jsdom does not set `badInput`, so the test sets it as a browser does for `1e`
+      Object.defineProperty(inputs[field], 'validity', { get: () => ({ badInput: true }) });
+      await user.clear(inputs.years);
+      await user.type(inputs.years, years);
+      if (months) {
+        await user.type(inputs.months, months);
+      }
+      await user.tab();
+      await user.click(screen.getByRole('button', { name: /register patient/i }));
+
+      expect(await screen.findByText(message)).toBeInTheDocument();
+      expect(screen.queryByText('Estimated years required')).not.toBeInTheDocument();
+      expect(mockSavePatientForm).not.toHaveBeenCalled();
+      // Leaving the field does not replace the typed text with a calculated age
+      expect(inputs.years).toHaveValue(field === 'years' ? null : 30);
+    },
+  );
+
+  it('shows an inline error on the empty related person and relationship type after a failed submit', async () => {
+    const user = userEvent.setup();
+    mockUseConfig.mockReturnValue({
+      ...getDefaultsFromConfigSchema<RegistrationConfig>(esmPatientRegistrationSchema),
+      ...mockOpenmrsConfig,
+      sections: ['demographics', 'contact', 'relationships'],
+    });
+
+    renderWithContext(<PatientRegistration savePatientForm={vi.fn()} />, ResourcesContextProvider, {
+      ...mockResourcesContextValue,
+    });
+
+    await fillRequiredFields();
+    await user.click(screen.getByRole('button', { name: /add relationship/i }));
+    await user.click(screen.getByRole('button', { name: /register patient/i }));
+
+    const relationshipSelect = await screen.findByRole('combobox', { name: /^relationship$/i });
+    await waitFor(() => expect(relationshipSelect).toHaveAttribute('aria-invalid', 'true'));
+    expect(screen.getByText('Relationship type is required')).toBeInTheDocument();
+    expect(screen.getByText('Related person is required')).toBeInTheDocument();
+  });
+
+  it('moves focus to the first invalid field in form order after a failed submit', async () => {
+    const user = userEvent.setup();
+    renderWithOptionalPreferredSsn(vi.fn(), { format: '^A-\\d+$', formatDescription: 'SSN must look like A-123' });
+
+    // The sex comes before the identifier in the form; the identifier is the last field typed into.
+    const demographicsSection = await screen.findByLabelText('Demographics Section');
+    await user.type(within(demographicsSection).getByLabelText(/first/i), 'Paul');
+    await user.type(within(demographicsSection).getByLabelText(/family/i), 'Gaihre');
+    await user.click(within(demographicsSection).getByLabelText(/date of birth/i));
+    await user.paste('1993-08-02');
+    const ssnInput = await screen.findByRole('textbox', { name: /ssn/i });
+    await user.type(ssnInput, 'B');
+    await user.click(screen.getByRole('button', { name: /register patient/i }));
+
+    expect(await findErrorNotification()).toBeInTheDocument();
+    expect(ssnInput).toHaveAttribute('aria-invalid', 'true');
+    await waitFor(() => expect(within(demographicsSection).getAllByRole('radio')[0]).toHaveFocus());
+  });
+
+  it('moves focus to an empty date of birth before a later invalid field after a failed submit', async () => {
+    const user = userEvent.setup();
+    renderWithOptionalPreferredSsn(vi.fn(), { format: '^A-\\d+$', formatDescription: 'SSN must look like A-123' });
+
+    const demographicsSection = await screen.findByLabelText('Demographics Section');
+    await user.type(within(demographicsSection).getByLabelText(/first/i), 'Paul');
+    await user.type(within(demographicsSection).getByLabelText(/family/i), 'Gaihre');
+    await user.click(within(demographicsSection).getByRole('radio', { name: /^male$/i }));
+    const ssnInput = await screen.findByRole('textbox', { name: /ssn/i });
+    await user.type(ssnInput, 'B');
+    await user.click(screen.getByRole('button', { name: /register patient/i }));
+
+    expect(await screen.findByText('Birthday is required')).toBeInTheDocument();
+    expect(ssnInput).toHaveAttribute('aria-invalid', 'true');
+    await waitFor(() => expect(within(demographicsSection).getByLabelText(/date of birth/i)).toHaveFocus());
+  });
+
+  // The framework mock renders the date picker as one text input. These tests render the real picker, with its date
+  // segments and the hidden input that carries its native `required` check.
+  describe('with the real date picker', () => {
+    const mockDatePicker = vi.mocked(OpenmrsDatePicker);
+    const mockDatePickerImplementation = mockDatePicker.getMockImplementation();
+
+    /** Gives the registration form its config and the date picker its locale config. */
+    const mockConfigs = (registrationConfig: RegistrationConfig) =>
+      mockUseConfig.mockImplementation(((options?: { externalModuleName?: string }) =>
+        options?.externalModuleName === '@openmrs/esm-styleguide'
+          ? { preferredDateLocale: { en: 'en-GB' } }
+          : registrationConfig) as typeof useConfig);
+
+    beforeAll(async () => {
+      window.i18next = { ...window.i18next, language: 'en' } as typeof window.i18next;
+      const { OpenmrsDatePicker: RealOpenmrsDatePicker } = await import('@openmrs/esm-styleguide/src/public');
+      mockDatePicker.mockImplementation((props) => <RealOpenmrsDatePicker {...props} />);
+    });
+
+    afterAll(() => {
+      mockDatePicker.mockImplementation(mockDatePickerImplementation);
+    });
+
+    it('moves focus from an empty date of birth to an earlier invalid sex after a failed submit', async () => {
+      const user = userEvent.setup();
+      mockConfigs({ ...getDefaultsFromConfigSchema(esmPatientRegistrationSchema), ...mockOpenmrsConfig });
+      renderWithContext(<PatientRegistration savePatientForm={vi.fn()} />, ResourcesContextProvider, {
+        ...mockResourcesContextValue,
+      });
+
+      // The date picker focuses its own first segment on the `invalid` event; the form must move the focus up.
+      const demographicsSection = await screen.findByLabelText('Demographics Section');
+      await user.type(within(demographicsSection).getByLabelText(/first/i), 'Paul');
+      await user.type(within(demographicsSection).getByLabelText(/family/i), 'Gaihre');
+      await user.click(screen.getByRole('button', { name: /register patient/i }));
+
+      expect(await screen.findByText('Birthday is required')).toBeInTheDocument();
+      expect(screen.getByText('Gender is required')).toBeInTheDocument();
+      await waitFor(() => expect(within(demographicsSection).getAllByRole('radio')[0]).toHaveFocus());
+    });
+
+    it('shows the notification and blocks the save for an empty required date attribute', async () => {
+      const user = userEvent.setup();
+      const mockSavePatientForm = vi.fn();
+      const defaultConfig = getDefaultsFromConfigSchema<RegistrationConfig>(esmPatientRegistrationSchema);
+      mockConfigs({
+        ...defaultConfig,
+        ...mockOpenmrsConfig,
+        sectionDefinitions: [
+          { id: 'demographics', name: 'Demographics', fields: ['name', 'gender', 'dob', 'arrival date'] },
+        ],
+        fieldDefinitions: [
+          {
+            id: 'arrival date',
+            type: 'person attribute',
+            label: 'Arrival date',
+            uuid: 'arrival-date-uuid',
+            placeholder: '',
+            validation: { required: true, matches: null },
+            answerConceptSetUuid: null,
+            customConceptAnswers: [],
+          },
+        ],
+      } as RegistrationConfig);
+      renderWithContext(<PatientRegistration savePatientForm={mockSavePatientForm} />, ResourcesContextProvider, {
+        ...mockResourcesContextValue,
+      });
+
+      act(() => personAttributeTypeGate.release());
+      const demographicsSection = await screen.findByLabelText('Demographics Section');
+      await user.type(within(demographicsSection).getByLabelText(/first/i), 'Paul');
+      await user.type(within(demographicsSection).getByLabelText(/family/i), 'Gaihre');
+      await user.click(within(demographicsSection).getByRole('radio', { name: /^male$/i }));
+      const dobToggle = within(demographicsSection).getAllByRole('tablist')[1];
+      await user.click(within(dobToggle).getByRole('tab', { name: 'No' }));
+      await user.type(within(demographicsSection).getByLabelText(/estimated age in years/i), '30');
+      await within(demographicsSection).findByRole('spinbutton', { name: /day.*arrival date/i });
+      await user.click(screen.getByRole('button', { name: /register patient/i }));
+
+      expect(await findErrorNotification()).toHaveTextContent('Patient not registered');
+      expect(mockSavePatientForm).not.toHaveBeenCalled();
+    });
+  });
+
+  it('moves focus to the first invalid field again on a second failed submit', async () => {
+    const user = userEvent.setup();
+
+    renderWithContext(<PatientRegistration savePatientForm={vi.fn()} />, ResourcesContextProvider, {
+      ...mockResourcesContextValue,
+    });
+
+    const demographicsSection = await screen.findByLabelText('Demographics Section');
+    await user.type(within(demographicsSection).getByLabelText(/first/i), 'Paul');
+    await user.type(within(demographicsSection).getByLabelText(/family/i), 'Gaihre');
+    await user.click(within(demographicsSection).getByLabelText(/date of birth/i));
+    await user.paste('1993-08-02');
+    const registerButton = screen.getByRole('button', { name: /register patient/i });
+    await user.click(registerButton);
+    const firstRadio = within(demographicsSection).getAllByRole('radio')[0];
+    await waitFor(() => expect(firstRadio).toHaveFocus());
+
+    // The click moves the focus to the button, so only a second focus pass brings it back to the radio.
+    await user.click(registerButton);
+
+    await waitFor(() => expect(firstRadio).toHaveFocus());
   });
 
   it('shows the error of an empty field after blur without typing', async () => {
@@ -1258,6 +1728,334 @@ describe('Registering a new patient', () => {
   });
 });
 
+interface RequiredFieldCase {
+  name: string;
+  /** The error text and the start of the field label. */
+  label: string;
+  fieldDefinition?: Record<string, unknown>;
+  addressTemplateRequiredElements?: Array<string>;
+  findControl(): Promise<HTMLElement>;
+  fill(user: ReturnType<typeof userEvent.setup>, control: HTMLElement): Promise<void>;
+}
+
+const fieldDefinitionDefaults = {
+  placeholder: '',
+  answerConceptSetUuid: null,
+  customConceptAnswers: [],
+  showHeading: false,
+};
+
+const requiredFieldCases: Array<RequiredFieldCase> = [
+  {
+    name: 'text person attribute',
+    label: 'Nickname',
+    fieldDefinition: { id: 'nickname', type: 'person attribute', label: 'Nickname', uuid: 'nickname-uuid' },
+    findControl: () => screen.findByRole('textbox', { name: /^nickname/i }),
+    fill: (user, control) => user.type(control, 'Nick'),
+  },
+  {
+    name: 'coded person attribute',
+    label: 'Civil status',
+    fieldDefinition: {
+      id: 'civil status',
+      type: 'person attribute',
+      label: 'Civil status',
+      uuid: 'civil-status-uuid',
+      answerConceptSetUuid: 'other-countries-uuid',
+    },
+    findControl: () => screen.findByRole('combobox', { name: /^civil status/i }),
+    fill: (user, control) => user.selectOptions(control, 'ke'),
+  },
+  {
+    name: 'location person attribute',
+    label: 'Health center',
+    fieldDefinition: {
+      id: 'health center',
+      type: 'person attribute',
+      label: 'Health center',
+      uuid: 'health-center-uuid',
+    },
+    findControl: () => screen.findByRole('combobox', { name: /^health center/i }),
+    fill: async (user, control) => {
+      await user.click(control);
+      await user.click(await screen.findByRole('option', { name: 'Clinic' }));
+    },
+  },
+  {
+    name: 'date person attribute',
+    label: 'Visit day',
+    fieldDefinition: { id: 'visit day', type: 'person attribute', label: 'Visit day', uuid: 'date-attribute-uuid' },
+    findControl: () => screen.findByLabelText(/^visit day/i),
+    fill: async (user, control) => {
+      // The mocked date picker reformats each keystroke, so the date is pasted as one change
+      await user.click(control);
+      await user.paste('2020-01-01');
+    },
+  },
+  {
+    name: 'text obs',
+    label: 'Chief Complaint',
+    fieldDefinition: { id: 'chief complaint', type: 'obs', label: null, uuid: 'chief-complaint-uuid' },
+    findControl: () => screen.findByRole('textbox', { name: /^chief complaint/i }),
+    fill: (user, control) => user.type(control, 'Cough'),
+  },
+  {
+    name: 'numeric obs',
+    label: 'Weight (kg)',
+    fieldDefinition: { id: 'weight', type: 'obs', label: null, uuid: 'weight-uuid' },
+    findControl: () => screen.findByRole('spinbutton', { name: /^weight/i }),
+    fill: (user, control) => user.type(control, '60'),
+  },
+  {
+    name: 'coded obs',
+    label: 'Nationality',
+    fieldDefinition: { id: 'nationality', type: 'obs', label: null, uuid: 'nationality-uuid' },
+    findControl: () => screen.findByRole('combobox', { name: /^nationality/i }),
+    fill: (user, control) => user.selectOptions(control, 'usa'),
+  },
+  {
+    name: 'date obs',
+    label: 'Vaccination Date',
+    fieldDefinition: { id: 'vaccination date', type: 'obs', label: null, uuid: 'vaccination-date-uuid' },
+    findControl: () => screen.findByLabelText(/^vaccination date/i),
+    fill: async (user, control) => {
+      // The mocked date picker reformats each keystroke, so the date is pasted as one change
+      await user.click(control);
+      await user.paste('2020-01-01');
+    },
+  },
+  {
+    name: 'custom address field',
+    label: 'Landmark',
+    fieldDefinition: { id: 'landmark', type: 'address', label: 'Landmark', uuid: '' },
+    findControl: () => screen.findByRole('textbox', { name: /^landmark/i }),
+    fill: (user, control) => user.type(control, 'Near the market'),
+  },
+  {
+    name: 'address template field',
+    label: 'Village',
+    addressTemplateRequiredElements: ['cityVillage'],
+    findControl: () => screen.findByRole('textbox', { name: /^village/i }),
+    fill: (user, control) => user.type(control, 'Kigali'),
+  },
+];
+
+describe('Required fields from the config', () => {
+  const renderWithField = (fieldCase: RequiredFieldCase, required: boolean, savePatientForm: SavePatientForm) => {
+    const defaultConfig = getDefaultsFromConfigSchema<RegistrationConfig>(esmPatientRegistrationSchema);
+    const { fieldDefinition } = fieldCase;
+    mockUseConfig.mockReturnValue({
+      ...defaultConfig,
+      ...mockOpenmrsConfig,
+      sectionDefinitions: [
+        {
+          id: 'demographics',
+          name: 'Demographics',
+          fields: ['name', 'gender', 'dob', ...(fieldDefinition ? [fieldDefinition.id as string] : [])],
+        },
+        { id: 'contact', name: 'Contact Info', fields: ['address'] },
+      ],
+      fieldDefinitions: fieldDefinition
+        ? [{ ...fieldDefinitionDefaults, ...fieldDefinition, validation: { required, matches: null } }]
+        : [],
+      fieldConfigurations: {
+        ...defaultConfig.fieldConfigurations,
+        ...mockOpenmrsConfig.fieldConfigurations,
+        address: { useAddressHierarchy: { enabled: false, useQuickSearch: false, searchAddressByLevel: false } },
+      },
+      registrationObs: { ...mockOpenmrsConfig.registrationObs, encounterTypeUuid: 'reg-enc-uuid' },
+    } as RegistrationConfig);
+    const requiredElements = required ? fieldCase.addressTemplateRequiredElements : undefined;
+    renderWithContext(<PatientRegistration savePatientForm={savePatientForm} />, ResourcesContextProvider, {
+      ...mockResourcesContextValue,
+      addressTemplate: { ...mockedAddressTemplate, requiredElements } as AddressTemplate,
+    });
+    act(() => personAttributeTypeGate.release());
+  };
+
+  beforeEach(() => {
+    personAttributeTypeGate.reset();
+  });
+
+  test.each(requiredFieldCases)(
+    'blocks the save and shows an inline error while the required $name is empty',
+    async (fieldCase) => {
+      const user = userEvent.setup();
+      const mockSavePatientForm = vi.fn();
+      renderWithField(fieldCase, true, mockSavePatientForm);
+
+      const control = await fieldCase.findControl();
+      await fillRequiredFields();
+      await user.click(screen.getByRole('button', { name: /register patient/i }));
+
+      expect(await screen.findByText(`${fieldCase.label} is required`)).toBeInTheDocument();
+      expect(await findErrorNotification()).toBeInTheDocument();
+      expect(mockSavePatientForm).not.toHaveBeenCalled();
+
+      await fieldCase.fill(user, control);
+      await user.click(screen.getByRole('button', { name: /register patient/i }));
+
+      await waitFor(() => expect(mockSavePatientForm).toHaveBeenCalled());
+      expect(screen.queryByText(`${fieldCase.label} is required`)).not.toBeInTheDocument();
+    },
+  );
+
+  test.each(requiredFieldCases)('saves while the optional $name is empty', async (fieldCase) => {
+    const user = userEvent.setup();
+    const mockSavePatientForm = vi.fn();
+    renderWithField(fieldCase, false, mockSavePatientForm);
+
+    await fieldCase.findControl();
+    await fillRequiredFields();
+    await user.click(screen.getByRole('button', { name: /register patient/i }));
+
+    await waitFor(() => expect(mockSavePatientForm).toHaveBeenCalled());
+    expect(screen.queryByText(`${fieldCase.label} is required`)).not.toBeInTheDocument();
+  });
+
+  it('moves focus to an empty required field after a failed submit', async () => {
+    const user = userEvent.setup();
+    renderWithField(requiredFieldCases[0], true, vi.fn());
+
+    const control = await requiredFieldCases[0].findControl();
+    await fillRequiredFields();
+    await user.click(screen.getByRole('button', { name: /register patient/i }));
+
+    await waitFor(() => expect(control).toHaveFocus());
+  });
+
+  it('moves focus to an empty required location attribute after a failed submit', async () => {
+    const user = userEvent.setup();
+    renderWithField(requiredFieldCases[2], true, vi.fn());
+
+    const control = await requiredFieldCases[2].findControl();
+    await fillRequiredFields();
+    await user.click(screen.getByRole('button', { name: /register patient/i }));
+
+    expect(await screen.findByText('Health center is required')).toBeInTheDocument();
+    await waitFor(() => expect(control).toHaveFocus());
+  });
+
+  it('blocks the save while a date obs that does not allow past dates holds a past date', async () => {
+    const user = userEvent.setup();
+    const mockSavePatientForm = vi.fn();
+    const fieldCase = requiredFieldCases[7];
+    renderWithField(
+      { ...fieldCase, fieldDefinition: { ...fieldCase.fieldDefinition, allowPastDates: false } },
+      false,
+      mockSavePatientForm,
+    );
+
+    const control = await fieldCase.findControl();
+    await fillRequiredFields();
+    await user.click(control);
+    await user.paste('2020-01-01');
+    await user.click(screen.getByRole('button', { name: /register patient/i }));
+
+    expect(await screen.findByText('Vaccination Date cannot be in the past')).toBeInTheDocument();
+    expect(mockSavePatientForm).not.toHaveBeenCalled();
+  });
+
+  it('blocks the save while a date attribute that does not allow future dates holds a future date', async () => {
+    const user = userEvent.setup();
+    const mockSavePatientForm = vi.fn();
+    const fieldCase = requiredFieldCases[3];
+    renderWithField(
+      { ...fieldCase, fieldDefinition: { ...fieldCase.fieldDefinition, allowFutureDates: false } },
+      false,
+      mockSavePatientForm,
+    );
+
+    const control = await fieldCase.findControl();
+    await fillRequiredFields();
+    await user.click(control);
+    await user.paste('2999-01-01');
+    await user.click(screen.getByRole('button', { name: /register patient/i }));
+
+    expect(await screen.findByText('Visit day cannot be in the future')).toBeInTheDocument();
+    expect(mockSavePatientForm).not.toHaveBeenCalled();
+  });
+
+  it('blocks the save while a date obs holds a date before the date picker minimum', async () => {
+    const user = userEvent.setup();
+    const mockSavePatientForm = vi.fn();
+    const fieldCase = requiredFieldCases[7];
+    renderWithField(fieldCase, false, mockSavePatientForm);
+
+    const control = await fieldCase.findControl();
+    await fillRequiredFields();
+    await user.click(control);
+    await user.paste('1700-01-01');
+    await user.click(screen.getByRole('button', { name: /register patient/i }));
+
+    expect(await screen.findByText('Vaccination Date cannot be before 1793')).toBeInTheDocument();
+    expect(mockSavePatientForm).not.toHaveBeenCalled();
+  });
+
+  describe('a numeric obs whose concept sets allowDecimal', () => {
+    const mockUseConcept = vi.mocked(useConcept);
+    const defaultUseConcept = mockUseConcept.getMockImplementation();
+    const numericObsCase = requiredFieldCases.find(({ name }) => name === 'numeric obs');
+
+    const renderWithAllowDecimal = (allowDecimal: boolean, savePatientForm: SavePatientForm) => {
+      mockUseConcept.mockImplementation((uuid: string) => {
+        const result = defaultUseConcept(uuid);
+        return uuid === 'weight-uuid' ? { ...result, data: { ...result.data, allowDecimal } } : result;
+      });
+      renderWithField(numericObsCase, false, savePatientForm);
+    };
+
+    afterEach(() => {
+      mockUseConcept.mockImplementation(defaultUseConcept);
+    });
+
+    it('blocks the save and shows an inline error for a decimal when the concept does not allow decimals', async () => {
+      const user = userEvent.setup();
+      const mockSavePatientForm = vi.fn();
+      renderWithAllowDecimal(false, mockSavePatientForm);
+
+      const control = await numericObsCase.findControl();
+      await fillRequiredFields();
+      await user.type(control, '70.5');
+      await user.click(screen.getByRole('button', { name: /register patient/i }));
+
+      expect(await screen.findByText('Weight (kg) must be a whole number')).toBeInTheDocument();
+      expect(await findErrorNotification()).toBeInTheDocument();
+      expect(mockSavePatientForm).not.toHaveBeenCalled();
+    });
+
+    it('saves a whole number when the concept does not allow decimals', async () => {
+      const user = userEvent.setup();
+      const mockSavePatientForm = vi.fn();
+      renderWithAllowDecimal(false, mockSavePatientForm);
+
+      const control = await numericObsCase.findControl();
+      await fillRequiredFields();
+      await user.type(control, '70');
+      await user.click(screen.getByRole('button', { name: /register patient/i }));
+
+      await waitFor(() => expect(mockSavePatientForm).toHaveBeenCalled());
+      expect(mockSavePatientForm.mock.calls[0][1].obs['weight-uuid']).toBe(70);
+      expect(screen.queryByText('Weight (kg) must be a whole number')).not.toBeInTheDocument();
+    });
+
+    it('saves a decimal when the concept allows decimals', async () => {
+      const user = userEvent.setup();
+      const mockSavePatientForm = vi.fn();
+      renderWithAllowDecimal(true, mockSavePatientForm);
+
+      const control = await numericObsCase.findControl();
+      await fillRequiredFields();
+      await user.type(control, '70.5');
+      await user.click(screen.getByRole('button', { name: /register patient/i }));
+
+      await waitFor(() => expect(mockSavePatientForm).toHaveBeenCalled());
+      expect(mockSavePatientForm.mock.calls[0][1].obs['weight-uuid']).toBe(70.5);
+      expect(screen.queryByText('Weight (kg) must be a whole number')).not.toBeInTheDocument();
+    });
+  });
+});
+
 describe('Updating an existing patient record', () => {
   beforeEach(() => {
     mockUseConfig.mockReturnValue({
@@ -1482,6 +2280,66 @@ describe('Updating an existing patient record', () => {
     expect(Object.keys(savedAttributes)).toEqual(['missing-concept-attribute-type-uuid']);
   });
 
+  describe('a saved coded obs answer that is no longer in the answers', () => {
+    const renderWithSavedAnswer = (required: boolean, mockSavePatientForm: ReturnType<typeof vi.fn>) => {
+      const config = JSON.parse(JSON.stringify(configWithObs));
+      config.fieldDefinitions = config.fieldDefinitions.filter(({ id }) => id === 'nationality');
+      config.fieldDefinitions[0].validation.required = required;
+      config.sectionDefinitions = config.sectionDefinitions.map((section) =>
+        section.id === 'custom' ? { ...section, fields: ['nationality'] } : section,
+      );
+      mockUseConfig.mockReturnValue({ ...getDefaultsFromConfigSchema(esmPatientRegistrationSchema), ...config });
+      const [patientValues] = mockUseInitialFormValues(mockPatient, mockPatient.id);
+      mockUseInitialFormValues.mockReturnValue([
+        { ...patientValues, obs: { 'nationality-uuid': 'removed-answer' } } as FormValues,
+        vi.fn(),
+      ]);
+
+      renderWithContext(
+        <PatientRegistration savePatientForm={mockSavePatientForm} />,
+        ResourcesContextProvider,
+        mockResourcesContextValue,
+      );
+    };
+
+    it('blocks the save and shows an inline error when the field is required', async () => {
+      const user = userEvent.setup();
+      const mockSavePatientForm = vi.fn();
+      renderWithSavedAnswer(true, mockSavePatientForm);
+
+      const select = await screen.findByRole('combobox', { name: 'Nationality' });
+      expect(select).toHaveValue('');
+      await user.click(screen.getByRole('button', { name: /update patient/i }));
+
+      expect(await screen.findByText('Nationality is required')).toBeInTheDocument();
+      expect(mockSavePatientForm).not.toHaveBeenCalled();
+    });
+
+    it('does not open the unsaved-changes prompt', async () => {
+      renderWithSavedAnswer(false, vi.fn());
+
+      expect(await screen.findByRole('combobox', { name: 'Nationality' })).toHaveValue('');
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      });
+      expect(navigateAway()).not.toHaveBeenCalled();
+      expect(mockShowModal).not.toHaveBeenCalled();
+    });
+
+    it('saves the saved answer when the field is optional', async () => {
+      const user = userEvent.setup();
+      const mockSavePatientForm = vi.fn();
+      renderWithSavedAnswer(false, mockSavePatientForm);
+
+      const select = await screen.findByRole('combobox', { name: 'Nationality' });
+      expect(select).toHaveValue('');
+      await user.click(screen.getByRole('button', { name: /update patient/i }));
+
+      await waitFor(() => expect(mockSavePatientForm).toHaveBeenCalled());
+      expect(mockSavePatientForm.mock.calls[0][1].obs).toEqual({ 'nationality-uuid': 'removed-answer' });
+    });
+  });
+
   it('opens the unsaved-changes prompt after a saved identifier is deleted', async () => {
     const user = userEvent.setup();
     mockUseConfig.mockReturnValue({
@@ -1658,6 +2516,24 @@ describe('Updating an existing patient record', () => {
     await waitFor(() => expect(screen.getByLabelText(/first name/i)).toHaveValue(mockPatient.name[0].given[0]));
     navigateAway();
     expect(mockShowModal).not.toHaveBeenCalled();
+  });
+
+  it('shows the update notification when an edit fails validation', async () => {
+    const user = userEvent.setup();
+    const mockSavePatientForm = vi.fn();
+
+    renderWithContext(<PatientRegistration savePatientForm={mockSavePatientForm} />, ResourcesContextProvider, {
+      ...mockResourcesContextValue,
+    });
+
+    const givenNameInput = await screen.findByLabelText(/first name/i);
+    await waitFor(() => expect(givenNameInput).toHaveValue(mockPatient.name[0].given[0]));
+    await user.clear(givenNameInput);
+    await user.click(screen.getByRole('button', { name: /update patient/i }));
+
+    expect(await findErrorNotification()).toHaveTextContent('Patient details not updated');
+    expect(screen.getByText('Given name is required')).toBeInTheDocument();
+    expect(mockSavePatientForm).not.toHaveBeenCalled();
   });
 
   it('keeps a cleared field empty and shows its error after the patient data loads', async () => {

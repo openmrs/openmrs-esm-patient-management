@@ -8,6 +8,7 @@ import { usePatientRegistrationContext } from '../../patient-registration-contex
 import type { FormValues } from '../../patient-registration.types';
 import type { RegistrationConfig } from '../../../config-schema';
 import { validationDeps } from '../../validation/validation-deps';
+import { hasBadInput, usePatternRule } from '../../validation/pattern-rules';
 import styles from '../field.scss';
 
 const calcBirthdate = (yearDelta, monthDelta, dateOfBirth) => {
@@ -39,7 +40,10 @@ export const DobField: React.FC = () => {
   const {
     field: { value: yearsEstimatedValue, onChange: onYearsEstimatedChange, onBlur: onYearsEstimatedBlur },
     fieldState: { error: yearsEstimatedError, isTouched: yearsEstimatedTouched },
-  } = useController<FormValues, 'yearsEstimated'>({ name: 'yearsEstimated' });
+  } = useController<FormValues, 'yearsEstimated'>({
+    name: 'yearsEstimated',
+    rules: { deps: validationDeps.yearsEstimated },
+  });
   const {
     field: { value: monthsEstimatedValue, onChange: onMonthsEstimatedChange, onBlur: onMonthsEstimatedBlur },
     fieldState: { error: monthsEstimatedError, isTouched: monthsEstimatedTouched },
@@ -56,6 +60,16 @@ export const DobField: React.FC = () => {
   };
   const { setFieldTouched } = usePatientRegistrationContext();
   const today = new Date();
+  usePatternRule({
+    path: 'yearsEstimated',
+    message: t('yearsEstimateNotANumber', 'Estimated years must be a number'),
+    isValid: () => !hasBadInput('yearsEstimated'),
+  });
+  usePatternRule({
+    path: 'monthsEstimated',
+    message: t('monthsEstimateNotANumber', 'Estimated months must be a number'),
+    isValid: () => !hasBadInput('monthsEstimated'),
+  });
 
   const onToggle = useCallback(
     (e: { name?: string | number }) => {
@@ -87,13 +101,23 @@ export const DobField: React.FC = () => {
     estimatedAgeOnFocus.current = { years: yearsEstimated.value, months: monthsEstimated.value };
   }, [yearsEstimated.value, monthsEstimated.value]);
 
+  // Whether a calculation was skipped for text such as `1e`. That text and an empty input both read as empty, so the
+  // next blur can look unchanged although the age changed.
+  const skippedCalculation = useRef(false);
+
   const updateBirthdate = useCallback(() => {
+    // Text such as `1e` reads as empty, so the age would be calculated from the wrong numbers and replace the text
+    if (hasBadInput('yearsEstimated') || hasBadInput('monthsEstimated')) {
+      skippedCalculation.current = true;
+      return;
+    }
     const isUnchanged =
       estimatedAgeOnFocus.current?.years === yearsEstimated.value &&
       estimatedAgeOnFocus.current?.months === monthsEstimated.value;
-    if (isUnchanged && birthdateValue) {
+    if (isUnchanged && birthdateValue && !skippedCalculation.current) {
       return;
     }
+    skippedCalculation.current = false;
 
     const months = +monthsEstimated.value % 12;
     const years = +yearsEstimated.value + Math.floor(monthsEstimated.value / 12);

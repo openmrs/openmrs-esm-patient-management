@@ -12,7 +12,6 @@
   "bedDeletedSuccessfully": "Bed {{bedNumber}} has been deleted.",
   "bedId": "Bed ID",
   "bedManagement": "Bed management",
-  "bedManagementLeftPanel": "Bed management left panel",
   "bedName": "Bed name",
   "bedNamePlaceholder": "Name of this bed",
   "bedNumber": "Bed number",

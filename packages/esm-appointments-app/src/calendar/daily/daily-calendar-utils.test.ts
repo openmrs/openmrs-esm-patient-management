@@ -1,16 +1,14 @@
 import { describe, it, expect } from 'vitest';
+import { type Appointment, AppointmentKind, AppointmentStatus } from '../../types';
 import {
-  type Appointment,
-  AppointmentKind,
-  AppointmentStatus,
-  type DailyAppointmentsCountByService,
-} from '../../types';
-import {
-  filterAppointmentsByServices,
-  filterCalendarEventsByServices,
+  formatActiveProviders,
   getAppointmentInterval,
-  getMaxConcurrentOverlaps,
+  getPeakConcurrentCount,
+  getTimeRange,
   groupAppointmentsByHour,
+  resolveServiceColor,
+  sortAppointmentsByTime,
+  splitSummarizedAppointments,
   summarizeAppointmentsByService,
 } from './daily-calendar-utils';
 
@@ -59,14 +57,14 @@ function makeAppointment(
 }
 
 describe('daily-calendar-utils', () => {
-  describe('getMaxConcurrentOverlaps', () => {
+  describe('getPeakConcurrentCount', () => {
     it('does not count back-to-back appointments touching at boundaries as overlapping', () => {
       const appointments = [
         makeAppointment('1', '2026-06-09T09:00:00', '2026-06-09T09:30:00'),
         makeAppointment('2', '2026-06-09T09:30:00', '2026-06-09T10:00:00'),
       ];
 
-      expect(getMaxConcurrentOverlaps(appointments)).toBe(1);
+      expect(getPeakConcurrentCount(appointments)).toBe(1);
     });
 
     it('counts strictly intersecting intervals accurately across 4 vs 5 threshold', () => {
@@ -76,10 +74,10 @@ describe('daily-calendar-utils', () => {
         makeAppointment('3', '2026-06-09T09:10:00', '2026-06-09T09:40:00'),
         makeAppointment('4', '2026-06-09T09:15:00', '2026-06-09T09:45:00'),
       ];
-      expect(getMaxConcurrentOverlaps(fourOverlapping)).toBe(4);
+      expect(getPeakConcurrentCount(fourOverlapping)).toBe(4);
 
       const fiveOverlapping = [...fourOverlapping, makeAppointment('5', '2026-06-09T09:20:00', '2026-06-09T09:50:00')];
-      expect(getMaxConcurrentOverlaps(fiveOverlapping)).toBe(5);
+      expect(getPeakConcurrentCount(fiveOverlapping)).toBe(5);
     });
 
     it('handles two back-to-back waves of four appointments without exceeding 4 concurrent overlaps', () => {
@@ -94,7 +92,7 @@ describe('daily-calendar-utils', () => {
         makeAppointment('8', '2026-06-09T09:30:00', '2026-06-09T10:00:00'),
       ];
 
-      expect(getMaxConcurrentOverlaps(appointments)).toBe(4);
+      expect(getPeakConcurrentCount(appointments)).toBe(4);
     });
 
     it('treats zero-duration appointments as non-overlapping and falls back when endDateTime is null', () => {
@@ -123,10 +121,10 @@ describe('daily-calendar-utils', () => {
       const slots = groupAppointmentsByHour([multiHour, ...nineAmAppts]);
 
       expect(slots).toHaveLength(2);
-      expect(slots[0]).toMatchObject({ hour: 8, peakOverlapCount: 1, shouldSummarize: false });
+      expect(slots[0]).toMatchObject({ hour: 8, peakConcurrentCount: 1, shouldSummarize: false });
       expect(slots[0].appointments.map((a) => a.uuid)).toEqual(['multi']);
 
-      expect(slots[1]).toMatchObject({ hour: 9, peakOverlapCount: 4, shouldSummarize: false });
+      expect(slots[1]).toMatchObject({ hour: 9, peakConcurrentCount: 4, shouldSummarize: false });
       expect(slots[1].appointments.map((a) => a.uuid)).toEqual(['a', 'b', 'c', 'd']);
     });
 
@@ -149,9 +147,9 @@ describe('daily-calendar-utils', () => {
 
       const slots = groupAppointmentsByHour(appointments);
       expect(slots).toHaveLength(2);
-      expect(slots[0]).toMatchObject({ hour: 9, peakOverlapCount: 5, shouldSummarize: true });
+      expect(slots[0]).toMatchObject({ hour: 9, peakConcurrentCount: 5, shouldSummarize: true });
       expect(slots[0].appointments).toHaveLength(6);
-      expect(slots[1]).toMatchObject({ hour: 10, peakOverlapCount: 5, shouldSummarize: true });
+      expect(slots[1]).toMatchObject({ hour: 10, peakConcurrentCount: 5, shouldSummarize: true });
       expect(slots[1].appointments).toHaveLength(5);
     });
   });
@@ -190,51 +188,127 @@ describe('daily-calendar-utils', () => {
         { key: 'svc-tb', uuid: 'svc-tb', name: 'TB Clinic', count: 1, color: '#925FA2' },
       ]);
     });
-  });
 
-  describe('filterAppointmentsByServices', () => {
-    it('returns all appointments when no service filter is active and matches by UUID when active', () => {
-      const genMed = makeAppointment('1', '2026-06-09T09:00:00', '2026-06-09T09:30:00', {
-        uuid: 'svc-gen',
-        name: 'General Medicine',
-      });
-      const lab = makeAppointment('2', '2026-06-09T09:00:00', '2026-06-09T09:30:00', {
-        uuid: 'svc-lab',
-        name: 'Laboratory',
-      });
-      const unknownService = makeAppointment('3', '2026-06-09T09:00:00', '2026-06-09T09:30:00', {
-        uuid: '',
-        name: '',
-      });
+    it('trims whitespace-only service UUIDs and falls back to the service name as the key', () => {
+      const appointments = [
+        makeAppointment('1', '2026-06-09T09:00:00', '2026-06-09T09:30:00', {
+          uuid: '   ',
+          name: 'Walk-in',
+        }),
+        makeAppointment('2', '2026-06-09T09:00:00', '2026-06-09T09:30:00', {
+          uuid: ' svc-lab ',
+          name: 'Laboratory',
+        }),
+      ];
 
-      expect(filterAppointmentsByServices([genMed, lab, unknownService], [])).toHaveLength(3);
-      expect(filterAppointmentsByServices([genMed, lab, unknownService], ['svc-lab'])).toEqual([lab]);
+      expect(summarizeAppointmentsByService(appointments, 'Unknown service')).toEqual([
+        { key: 'svc-lab', uuid: 'svc-lab', name: 'Laboratory', count: 1, color: undefined },
+        { key: 'Walk-in', uuid: '', name: 'Walk-in', count: 1, color: undefined },
+      ]);
     });
   });
 
-  describe('filterCalendarEventsByServices', () => {
-    it('filters monthly summary events to matching service UUIDs and drops empty dates', () => {
-      const events: Array<DailyAppointmentsCountByService> = [
-        {
-          appointmentDate: '2026-06-09',
-          services: [
-            { serviceUuid: 'svc-gen', serviceName: 'General Medicine', count: 3 },
-            { serviceUuid: 'svc-lab', serviceName: 'Laboratory', count: 2 },
-          ],
-        },
-        {
-          appointmentDate: '2026-06-10',
-          services: [{ serviceUuid: 'svc-gen', serviceName: 'General Medicine', count: 4 }],
-        },
+  describe('splitSummarizedAppointments', () => {
+    it('returns an empty summary map and all appointments when no hour is summarized', () => {
+      const appointments = [
+        makeAppointment('1', '2026-06-09T09:00:00', '2026-06-09T09:30:00'),
+        makeAppointment('2', '2026-06-09T10:00:00', '2026-06-09T10:30:00'),
       ];
+      const hourSlots = groupAppointmentsByHour(appointments);
 
-      expect(filterCalendarEventsByServices(events, [])).toEqual(events);
-      expect(filterCalendarEventsByServices(events, ['svc-lab'])).toEqual([
-        {
-          appointmentDate: '2026-06-09',
-          services: [{ serviceUuid: 'svc-lab', serviceName: 'Laboratory', count: 2 }],
-        },
+      const { summarizedSlotByHour, timelineAppointments } = splitSummarizedAppointments(hourSlots, appointments);
+
+      expect(summarizedSlotByHour.size).toBe(0);
+      expect(timelineAppointments).toEqual(appointments);
+    });
+
+    it('separates summarized slots by hour and excludes their appointments from timelineAppointments', () => {
+      const busyAppointments = [1, 2, 3, 4, 5].map((index) =>
+        makeAppointment(`9-${index}`, '2026-06-09T09:00:00', '2026-06-09T09:30:00'),
+      );
+      const normalAppointment = makeAppointment('10-1', '2026-06-09T10:00:00', '2026-06-09T10:30:00');
+      const appointments = [...busyAppointments, normalAppointment];
+      const hourSlots = groupAppointmentsByHour(appointments);
+
+      const { summarizedSlotByHour, timelineAppointments } = splitSummarizedAppointments(hourSlots, appointments);
+
+      expect(Array.from(summarizedSlotByHour.keys())).toEqual([9]);
+      expect(summarizedSlotByHour.get(9)?.peakConcurrentCount).toBe(5);
+      expect(timelineAppointments).toEqual([normalAppointment]);
+    });
+  });
+
+  describe('resolveServiceColor', () => {
+    it('prefers serviceColorMap over service.color and falls back to service.color', () => {
+      const colorMap = new Map([['svc-1', '#1990DC']]);
+
+      expect(resolveServiceColor({ ...BASE_SERVICE, uuid: 'svc-1', color: '#925FA2' }, colorMap)).toBe('#1990DC');
+      expect(resolveServiceColor({ ...BASE_SERVICE, uuid: 'svc-2', color: '#925FA2' }, colorMap)).toBe('#925FA2');
+      expect(resolveServiceColor({ ...BASE_SERVICE, uuid: 'svc-2' }, colorMap)).toBeUndefined();
+    });
+  });
+
+  describe('sortAppointmentsByTime', () => {
+    it('sorts chronologically by parsed timestamp in ascending and descending directions', () => {
+      const onePm = makeAppointment('1pm', '2026-06-30T13:00:00', '2026-06-30T13:30:00');
+      const nineThirtyAm = makeAppointment('930am', '2026-06-30T09:30:00', '2026-06-30T10:00:00');
+      const noon = makeAppointment('12pm', '2026-06-30T12:00:00', '2026-06-30T12:30:00');
+      const tenAm = makeAppointment('10am', '2026-06-30T10:00:00', '2026-06-30T10:30:00');
+      const missingStart = { ...makeAppointment('missing', '2026-06-30T08:00:00', null), startDateTime: null };
+
+      const input = [onePm, missingStart, noon, nineThirtyAm, tenAm];
+
+      expect(sortAppointmentsByTime(input, 'ASC').map((a) => a.uuid)).toEqual([
+        '930am',
+        '10am',
+        '12pm',
+        '1pm',
+        'missing',
       ]);
+      expect(sortAppointmentsByTime(input, 'DESC').map((a) => a.uuid)).toEqual([
+        '1pm',
+        '12pm',
+        '10am',
+        '930am',
+        'missing',
+      ]);
+      // Does not mutate caller array
+      expect(input.map((a) => a.uuid)).toEqual(['1pm', 'missing', '12pm', '930am', '10am']);
+    });
+  });
+
+  describe('getTimeRange', () => {
+    it('formats start and end times without leading zeros on hours and handles missing/invalid dates', () => {
+      const morningWithEnd = makeAppointment('morning', '2026-06-30T08:05:00', '2026-06-30T08:35:00');
+      expect(getTimeRange(morningWithEnd)).toBe('8:05 AM – 8:35 AM');
+
+      const afternoonWithEnd = makeAppointment('afternoon', '2026-06-30T13:00:00', '2026-06-30T13:30:00');
+      expect(getTimeRange(afternoonWithEnd)).toBe('1:00 PM – 1:30 PM');
+
+      const startOnly = makeAppointment('start-only', '2026-06-30T13:00:00', null);
+      expect(getTimeRange(startOnly)).toBe('1:00 PM');
+
+      const endBeforeStart = makeAppointment('end-before', '2026-06-30T13:30:00', '2026-06-30T13:00:00');
+      expect(getTimeRange(endBeforeStart)).toBe('1:30 PM');
+
+      const missingStart = { ...startOnly, startDateTime: null };
+      expect(getTimeRange(missingStart)).toBe('—');
+    });
+  });
+
+  describe('formatActiveProviders', () => {
+    it('filters out cancelled providers and falls back to -- when none remain', () => {
+      expect(
+        formatActiveProviders([
+          { uuid: 'p-1', name: 'Dr. Cancelled', response: 'CANCELLED' },
+          { uuid: 'p-2', name: 'Dr. Jane Doe', response: 'ACCEPTED' },
+          { uuid: 'p-3', display: 'Dr. Ali Khan', response: 'AWAITING' },
+        ]),
+      ).toBe('Dr. Jane Doe, Dr. Ali Khan');
+
+      expect(formatActiveProviders([{ uuid: 'p-1', name: 'Dr. Cancelled', response: 'CANCELLED' }])).toBe('--');
+      expect(formatActiveProviders([])).toBe('--');
+      expect(formatActiveProviders(null)).toBe('--');
     });
   });
 });

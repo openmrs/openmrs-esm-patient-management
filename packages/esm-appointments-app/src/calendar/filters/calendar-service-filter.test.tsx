@@ -12,111 +12,85 @@ vi.mock('../../hooks/useAppointmentService', () => ({
 
 const mockUseAppointmentServices = vi.mocked(useAppointmentServices);
 
-const generalMedicine = {
-  uuid: 'service-gen-med',
-  name: 'General Medicine',
-  color: '#73A947',
-} as AppointmentService;
-const laboratory = { uuid: 'service-lab', name: 'Laboratory', color: '#1990DC' } as AppointmentService;
+const hivClinic = { uuid: 'service-hiv', name: 'HIV Clinic', color: '#4589ff' } as AppointmentService;
+const outpatient = { uuid: 'service-outpatient', name: 'Outpatient' } as AppointmentService;
 
 describe('CalendarServiceFilter', () => {
   beforeEach(() => {
     mockUseAppointmentServices.mockReturnValue({
-      serviceTypes: [generalMedicine, laboratory],
+      serviceTypes: [hivClinic, outpatient],
       isLoading: false,
       error: undefined,
     });
   });
 
-  it('shows "All services" when no service filter is active', () => {
+  it('shows "All services" when nothing is selected', () => {
     render(<CalendarServiceFilter selectedServiceUuids={[]} onChange={vi.fn()} />);
 
-    expect(screen.getByRole('combobox', { name: /service/i })).toHaveTextContent('All services');
+    expect(screen.getByRole('combobox', { name: /^service$/i })).toBeInTheDocument();
+    expect(screen.getByText('All services')).toBeInTheDocument();
   });
 
-  it('displays the selected service name when a service UUID is active', () => {
-    render(<CalendarServiceFilter selectedServiceUuids={[laboratory.uuid]} onChange={vi.fn()} />);
-
-    expect(screen.getByRole('combobox', { name: /service/i })).toHaveTextContent('Laboratory');
-    expect(screen.queryByText('All services')).not.toBeInTheDocument();
-  });
-
-  it('lists "All services" and every configured service with its swatch when opened', async () => {
+  it('lists every service by name when opened', async () => {
     const user = userEvent.setup();
     render(<CalendarServiceFilter selectedServiceUuids={[]} onChange={vi.fn()} />);
 
-    await user.click(screen.getByRole('combobox', { name: /service/i }));
+    await user.click(screen.getByRole('combobox', { name: /^service$/i }));
 
-    expect(screen.getByRole('option', { name: /All services/i })).toBeInTheDocument();
-    expect(screen.getByRole('option', { name: /General Medicine/i })).toBeInTheDocument();
-    expect(screen.getByRole('option', { name: /Laboratory/i })).toBeInTheDocument();
-    expect(screen.getByTestId(`service-filter-swatch-${laboratory.uuid}`)).toHaveStyle({
-      backgroundColor: '#1990DC',
-    });
+    expect(screen.getByRole('option', { name: /HIV Clinic/i })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /Outpatient/i })).toBeInTheDocument();
   });
 
-  it('selects a service and clears back to empty list when "All services" is picked', async () => {
+  it('shows each service with its calendar colour swatch', async () => {
+    const user = userEvent.setup();
+    render(<CalendarServiceFilter selectedServiceUuids={[]} onChange={vi.fn()} />);
+
+    await user.click(screen.getByRole('combobox', { name: /^service$/i }));
+
+    expect(screen.getByTestId('service-filter-swatch-service-hiv')).toHaveStyle({ backgroundColor: '#4589ff' });
+    expect(screen.getByTestId('service-filter-swatch-service-outpatient')).toHaveStyle({ backgroundColor: '#73A947' });
+  });
+
+  it('calls onChange with the selected service uuids', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
-    const { rerender } = render(<CalendarServiceFilter selectedServiceUuids={[]} onChange={onChange} />);
+    render(<CalendarServiceFilter selectedServiceUuids={[]} onChange={onChange} />);
 
-    await user.click(screen.getByRole('combobox', { name: /service/i }));
-    await user.click(screen.getByRole('option', { name: /Laboratory/i }));
+    await user.click(screen.getByRole('combobox', { name: /^service$/i }));
+    await user.click(screen.getByRole('option', { name: /HIV Clinic/i }));
 
-    expect(onChange).toHaveBeenLastCalledWith([laboratory.uuid]);
-
-    rerender(<CalendarServiceFilter selectedServiceUuids={[laboratory.uuid]} onChange={onChange} />);
-
-    await user.click(screen.getByRole('combobox', { name: /service/i }));
-    await user.click(screen.getByRole('option', { name: /All services/i }));
-
-    expect(onChange).toHaveBeenLastCalledWith([]);
+    expect(onChange).toHaveBeenLastCalledWith([hivClinic.uuid]);
   });
 
-  it('resolves a selected fallback service when it is missing from the service catalog', () => {
-    mockUseAppointmentServices.mockReturnValue({
-      serviceTypes: [generalMedicine],
-      isLoading: false,
-      error: undefined,
-    });
+  it('shows the number of selected services in the trigger label', () => {
+    render(<CalendarServiceFilter selectedServiceUuids={[hivClinic.uuid, outpatient.uuid]} onChange={vi.fn()} />);
 
-    render(
-      <CalendarServiceFilter
-        selectedServiceUuids={['service-archived-lab']}
-        onChange={vi.fn()}
-        fallbackServices={[{ uuid: 'service-archived-lab', name: 'Archived Lab', color: '#925FA2' }]}
-      />,
-    );
-
-    expect(screen.getByRole('combobox', { name: /service/i })).toHaveTextContent('Archived Lab');
-  });
-
-  it('keeps an explicit selected option instead of showing "All services" when a saved UUID is absent from catalog and fallback services', async () => {
-    const user = userEvent.setup();
-    const onChange = vi.fn();
-    mockUseAppointmentServices.mockReturnValue({
-      serviceTypes: [],
-      isLoading: false,
-      error: new Error('Network error'),
-    });
-
-    render(<CalendarServiceFilter selectedServiceUuids={['service-missing']} onChange={onChange} />);
-
-    const dropdown = screen.getByRole('combobox', { name: /service/i });
-    expect(dropdown).toHaveTextContent('Selected service');
+    expect(screen.getByText('2 services')).toBeInTheDocument();
     expect(screen.queryByText('All services')).not.toBeInTheDocument();
-
-    await user.click(dropdown);
-    await user.click(screen.getByRole('option', { name: /All services/i }));
-
-    expect(onChange).toHaveBeenLastCalledWith([]);
   });
 
-  it('is disabled while services are loading with no options yet', () => {
+  it('is disabled while the services are loading', () => {
     mockUseAppointmentServices.mockReturnValue({ serviceTypes: [], isLoading: true, error: undefined });
 
     render(<CalendarServiceFilter selectedServiceUuids={[]} onChange={vi.fn()} />);
 
-    expect(screen.getByRole('combobox', { name: /service/i })).toBeDisabled();
+    expect(screen.getByRole('combobox', { name: /^service$/i })).toBeDisabled();
+  });
+
+  it('drops selected uuids that are no longer in the service list once services have loaded', () => {
+    const onChange = vi.fn();
+    render(
+      <CalendarServiceFilter selectedServiceUuids={[hivClinic.uuid, 'retired-service-uuid']} onChange={onChange} />,
+    );
+
+    expect(onChange).toHaveBeenCalledWith([hivClinic.uuid]);
+  });
+
+  it('keeps the selection untouched when the service list fails to load', () => {
+    mockUseAppointmentServices.mockReturnValue({ serviceTypes: [], isLoading: false, error: new Error('boom') });
+    const onChange = vi.fn();
+    render(<CalendarServiceFilter selectedServiceUuids={[hivClinic.uuid]} onChange={onChange} />);
+
+    expect(onChange).not.toHaveBeenCalled();
   });
 });

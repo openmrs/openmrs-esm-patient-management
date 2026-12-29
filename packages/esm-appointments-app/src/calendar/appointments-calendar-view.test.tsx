@@ -4,14 +4,13 @@ import dayjs from 'dayjs';
 import userEvent from '@testing-library/user-event';
 import { render, screen, within } from '@testing-library/react';
 import { BrowserRouter, MemoryRouter, Route, Routes } from 'react-router-dom';
-import { getDefaultCalendar, navigate } from '@openmrs/esm-framework';
+import { getDefaultCalendar, type Location, navigate, useLocations } from '@openmrs/esm-framework';
 import { spaHomePage } from '../constants';
 import AppointmentsCalendarView from './appointments-calendar-view.component';
 import { useAppointmentsCalendar } from '../hooks/useAppointmentsCalendar';
 import { useAppointmentsByDate } from '../hooks/useAppointmentsByDate';
-import { useAppointmentServices } from '../hooks/useAppointmentService';
-import { appointmentsStore, storeActions } from '../store';
-import { type Appointment, AppointmentKind, AppointmentStatus, type AppointmentService } from '../types';
+import { appointmentsStore } from '../store';
+import { AppointmentKind, AppointmentStatus, type Appointment } from '../types';
 
 vi.mock('@openmrs/esm-framework', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -34,59 +33,25 @@ vi.mock('../hooks/useAppointmentService', () => ({
   }),
 }));
 
+vi.mock('../hooks/useProviders', () => ({
+  useProviders: vi.fn().mockReturnValue({
+    providers: [
+      {
+        uuid: 'f9badd80-ab76-11e2-9e96-0800200c9a66',
+        person: { uuid: '24252571-dd5a-11e6-9d9c-0242ac150002', display: 'Dr James Cook' },
+        display: 'doctor - James Cook',
+      },
+    ],
+    isLoading: false,
+    error: undefined,
+    isValidating: false,
+  }),
+}));
+
 const mockGetDefaultCalendar = vi.mocked(getDefaultCalendar);
+const mockUseLocations = vi.mocked(useLocations);
 const mockUseAppointmentsCalendar = vi.mocked(useAppointmentsCalendar);
 const mockUseAppointmentsByDate = vi.mocked(useAppointmentsByDate);
-const mockUseAppointmentServices = vi.mocked(useAppointmentServices);
-
-const defaultServiceTypes: Array<AppointmentService> = [
-  {
-    uuid: '53d58ff1-0c45-4e2e-9bd2-9cc826cb46e1',
-    name: 'HIV Clinic',
-    color: '#4589ff',
-  } as AppointmentService,
-];
-
-function makeDayAppointment(
-  uuid: string,
-  patientName: string,
-  service: { uuid: string; name: string; color?: string },
-  startHour = 9,
-): Appointment {
-  const today = dayjs().format('YYYY-MM-DD');
-  const start = new Date(`${today}T${String(startHour).padStart(2, '0')}:00:00`).getTime();
-  const end = new Date(`${today}T${String(startHour).padStart(2, '0')}:30:00`).getTime();
-
-  return {
-    uuid,
-    appointmentNumber: `APT-${uuid}`,
-    appointmentKind: AppointmentKind.SCHEDULED,
-    comments: '',
-    startDateTime: start,
-    endDateTime: end,
-    dateAppointmentScheduled: start,
-    location: { uuid: 'loc-1', name: 'Outpatient Clinic' },
-    patient: { identifier: `ID-${uuid}`, name: patientName, uuid: `pat-${uuid}` },
-    provider: { uuid: 'prov-1', display: 'Dr. Cook' },
-    providers: [{ uuid: 'prov-1' }],
-    recurring: false,
-    service: {
-      appointmentServiceId: 1,
-      creatorName: 'Test',
-      description: service.name,
-      durationMins: 30,
-      endTime: '17:00',
-      initialAppointmentStatus: 'Scheduled',
-      maxAppointmentsLimit: null,
-      startTime: '08:00',
-      ...service,
-    },
-    status: AppointmentStatus.SCHEDULED,
-    voided: false,
-    extensions: {},
-    teleconsultationLink: null,
-  };
-}
 
 function renderCalendar() {
   return render(
@@ -103,16 +68,12 @@ function latestRequestedDate() {
 
 describe('Appointment calendar view', () => {
   beforeEach(() => {
-    appointmentsStore.setState({ calendarServiceUuids: [] });
-    mockGetDefaultCalendar.mockReturnValue(undefined as unknown as string);
-    mockUseAppointmentsCalendar.mockReturnValue({ calendarEvents: [], isLoading: false, error: null });
-    mockUseAppointmentsByDate.mockReturnValue({ appointments: [], isLoading: false, error: undefined });
-    mockUseAppointmentServices.mockReturnValue({
-      serviceTypes: defaultServiceTypes,
-      isLoading: false,
-      error: undefined,
-    });
+    appointmentsStore.setState({ calendarProviderUuids: [], calendarServiceUuids: [], calendarLocationUuids: [] });
+    mockUseLocations.mockReturnValue([
+      { uuid: '44c3efb0-2583-4c80-a79e-1f756a03c0a1', display: 'Outpatient Clinic' } as Location,
+    ]);
   });
+
   it('renders the calendar view with Prev and Next controls', () => {
     renderCalendar();
     expect(screen.getByTestId('appointments-calendar')).toBeInTheDocument();
@@ -320,6 +281,96 @@ describe('Appointment calendar view', () => {
     expect(screen.queryByText(/appointments this month/i)).not.toBeInTheDocument();
   });
 
+  it('transitions from daily summary card to busy-hour table view while keeping the calendar header visible, and handles header navigation cleanly', async () => {
+    const user = userEvent.setup();
+    mockGetDefaultCalendar.mockReturnValue('gregory');
+    const makeBusyAppointments = (date: string): Array<Appointment> =>
+      [1, 2, 3, 4, 5].map((index) => ({
+        uuid: `busy-${date}-${index}`,
+        appointmentNumber: `APT-${index}`,
+        appointmentKind: AppointmentKind.SCHEDULED,
+        comments: '',
+        startDateTime: new Date(`${date}T08:0${index}:00`).getTime(),
+        endDateTime: new Date(`${date}T08:3${index}:00`).getTime(),
+        location: { uuid: 'loc-1', name: 'Outpatient Clinic' },
+        patient: { identifier: `ID-${index}`, name: `Patient ${index}`, uuid: `pat-${index}` },
+        provider: { uuid: 'prov-1', display: 'Dr. James Cook' },
+        providers: [{ uuid: 'prov-1', name: 'Dr. James Cook', response: 'ACCEPTED' }],
+        recurring: false,
+        service: {
+          appointmentServiceId: 1,
+          creatorName: 'Test',
+          description: 'HIV Clinic',
+          durationMins: 30,
+          endTime: '17:00',
+          initialAppointmentStatus: 'Scheduled',
+          maxAppointmentsLimit: null,
+          name: 'HIV Clinic',
+          startTime: '08:00',
+          uuid: '53d58ff1-0c45-4e2e-9bd2-9cc826cb46e1',
+        },
+        dateAppointmentScheduled: new Date(`${date}T00:00:00.000Z`).getTime(),
+        status: AppointmentStatus.SCHEDULED,
+        voided: false,
+        extensions: {},
+        teleconsultationLink: null,
+      }));
+
+    mockUseAppointmentsByDate.mockImplementation((date) => ({
+      appointments: date ? makeBusyAppointments(date) : [],
+      isLoading: false,
+      error: undefined,
+    }));
+
+    render(
+      <MemoryRouter initialEntries={['/2026-06-30']}>
+        <Routes>
+          <Route path="/:date" element={<AppointmentsCalendarView />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    await user.click(screen.getByRole('tab', { name: /daily/i }));
+    const summaryCard = await screen.findByTestId('hour-summary-card-8');
+
+    await user.click(within(summaryCard).getByRole('button', { name: /open in table/i }));
+
+    expect(screen.getByTestId('busy-hour-table-view-8')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Tuesday, Jun 30 · 8 AM – 9 AM · 5 appointments' })).toBeInTheDocument();
+    // Calendar header stays visible above the busy-hour table
+    expect(screen.getByRole('button', { name: /^today$/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /previous/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /next/i })).toBeInTheDocument();
+    expect(screen.getByText('June 30, 2026')).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /monthly/i })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /daily/i })).toBeInTheDocument();
+    expect(screen.getByText('Patient 1')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /back to day/i }));
+
+    expect(await screen.findByTestId('hour-summary-card-8')).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /daily/i })).toBeInTheDocument();
+    expect(screen.getByText('June 30, 2026')).toBeInTheDocument();
+
+    // Navigating dates in the calendar header while the table is open resets back to the new day's timeline
+    await user.click(within(screen.getByTestId('hour-summary-card-8')).getByRole('button', { name: /open in table/i }));
+    expect(screen.getByTestId('busy-hour-table-view-8')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /next/i }));
+
+    expect(screen.queryByTestId('busy-hour-table-view-8')).not.toBeInTheDocument();
+    expect(screen.getByText('July 1, 2026')).toBeInTheDocument();
+    expect(await screen.findByTestId('hour-summary-card-8')).toBeInTheDocument();
+
+    // Switching to Monthly view while the table is open exits cleanly to the monthly grid
+    await user.click(within(screen.getByTestId('hour-summary-card-8')).getByRole('button', { name: /open in table/i }));
+    expect(screen.getByTestId('busy-hour-table-view-8')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('tab', { name: /monthly/i }));
+    expect(screen.queryByTestId('busy-hour-table-view-8')).not.toBeInTheDocument();
+    expect(screen.getByText('July 2026')).toBeInTheDocument();
+  });
+
   it('renders the services legend when services are present', () => {
     mockUseAppointmentsCalendar.mockReturnValue({
       calendarEvents: [
@@ -378,6 +429,233 @@ describe('Appointment calendar view', () => {
     });
   });
 
+  it('requests unfiltered appointments when no provider is selected', () => {
+    renderCalendar();
+
+    expect(screen.getByText('All providers')).toBeInTheDocument();
+    expect(screen.getByText('All services')).toBeInTheDocument();
+    expect(screen.getByText('All locations')).toBeInTheDocument();
+    expect(mockUseAppointmentsCalendar.mock.calls.at(-1)?.[2]).toEqual({
+      providerUuids: [],
+      serviceUuids: [],
+      locationUuids: [],
+    });
+  });
+
+  it('passes the selected provider to the monthly and daily requests', async () => {
+    const user = userEvent.setup();
+    renderCalendar();
+
+    await user.click(screen.getByRole('combobox', { name: /^provider$/i }));
+    await user.click(screen.getByRole('option', { name: /doctor - James Cook/i }));
+
+    expect(screen.getByText('1 provider')).toBeInTheDocument();
+    expect(mockUseAppointmentsCalendar.mock.calls.at(-1)?.[2]).toEqual({
+      providerUuids: ['f9badd80-ab76-11e2-9e96-0800200c9a66'],
+      serviceUuids: [],
+      locationUuids: [],
+    });
+
+    await user.click(screen.getByRole('tab', { name: /daily/i }));
+
+    expect(mockUseAppointmentsByDate.mock.calls.at(-1)?.[1]).toEqual({
+      providerUuids: ['f9badd80-ab76-11e2-9e96-0800200c9a66'],
+      serviceUuids: [],
+      locationUuids: [],
+    });
+  });
+
+  it('keeps the provider selection from the store on first render', () => {
+    appointmentsStore.setState({ calendarProviderUuids: ['f9badd80-ab76-11e2-9e96-0800200c9a66'] });
+
+    renderCalendar();
+
+    expect(screen.getByText('1 provider')).toBeInTheDocument();
+    expect(mockUseAppointmentsCalendar.mock.calls.at(-1)?.[2]).toEqual({
+      providerUuids: ['f9badd80-ab76-11e2-9e96-0800200c9a66'],
+      serviceUuids: [],
+      locationUuids: [],
+    });
+  });
+
+  it('passes the selected service to the monthly and daily requests', async () => {
+    const user = userEvent.setup();
+    renderCalendar();
+
+    await user.click(screen.getByRole('combobox', { name: /^service$/i }));
+    await user.click(screen.getByRole('option', { name: /HIV Clinic/i }));
+
+    expect(screen.getByText('1 service')).toBeInTheDocument();
+    expect(mockUseAppointmentsCalendar.mock.calls.at(-1)?.[2]).toEqual({
+      providerUuids: [],
+      serviceUuids: ['53d58ff1-0c45-4e2e-9bd2-9cc826cb46e1'],
+      locationUuids: [],
+    });
+
+    await user.click(screen.getByRole('tab', { name: /daily/i }));
+
+    expect(mockUseAppointmentsByDate.mock.calls.at(-1)?.[1]).toEqual({
+      providerUuids: [],
+      serviceUuids: ['53d58ff1-0c45-4e2e-9bd2-9cc826cb46e1'],
+      locationUuids: [],
+    });
+  });
+
+  it('combines the service and provider selections in one request', async () => {
+    const user = userEvent.setup();
+    renderCalendar();
+
+    await user.click(screen.getByRole('combobox', { name: /^service$/i }));
+    await user.click(screen.getByRole('option', { name: /HIV Clinic/i }));
+    await user.click(screen.getByRole('combobox', { name: /^provider$/i }));
+    await user.click(screen.getByRole('option', { name: /doctor - James Cook/i }));
+
+    expect(mockUseAppointmentsCalendar.mock.calls.at(-1)?.[2]).toEqual({
+      providerUuids: ['f9badd80-ab76-11e2-9e96-0800200c9a66'],
+      serviceUuids: ['53d58ff1-0c45-4e2e-9bd2-9cc826cb46e1'],
+      locationUuids: [],
+    });
+  });
+
+  it('keeps the service selection from the store on first render', () => {
+    appointmentsStore.setState({ calendarServiceUuids: ['53d58ff1-0c45-4e2e-9bd2-9cc826cb46e1'] });
+
+    renderCalendar();
+
+    expect(screen.getByText('1 service')).toBeInTheDocument();
+    expect(mockUseAppointmentsCalendar.mock.calls.at(-1)?.[2]).toEqual({
+      providerUuids: [],
+      serviceUuids: ['53d58ff1-0c45-4e2e-9bd2-9cc826cb46e1'],
+      locationUuids: [],
+    });
+  });
+
+  it('passes the selected location to the monthly and daily requests', async () => {
+    const user = userEvent.setup();
+    renderCalendar();
+
+    await user.click(screen.getByRole('combobox', { name: /^location$/i }));
+    await user.click(screen.getByRole('option', { name: /Outpatient Clinic/i }));
+
+    expect(screen.getByText('1 location')).toBeInTheDocument();
+    expect(mockUseAppointmentsCalendar.mock.calls.at(-1)?.[2]).toEqual({
+      providerUuids: [],
+      serviceUuids: [],
+      locationUuids: ['44c3efb0-2583-4c80-a79e-1f756a03c0a1'],
+    });
+
+    await user.click(screen.getByRole('tab', { name: /daily/i }));
+
+    expect(mockUseAppointmentsByDate.mock.calls.at(-1)?.[1]).toEqual({
+      providerUuids: [],
+      serviceUuids: [],
+      locationUuids: ['44c3efb0-2583-4c80-a79e-1f756a03c0a1'],
+    });
+  });
+
+  it('combines the location with the service and provider selections', async () => {
+    const user = userEvent.setup();
+    renderCalendar();
+
+    await user.click(screen.getByRole('combobox', { name: /^location$/i }));
+    await user.click(screen.getByRole('option', { name: /Outpatient Clinic/i }));
+    await user.click(screen.getByRole('combobox', { name: /^service$/i }));
+    await user.click(screen.getByRole('option', { name: /HIV Clinic/i }));
+
+    expect(mockUseAppointmentsCalendar.mock.calls.at(-1)?.[2]).toEqual({
+      providerUuids: [],
+      serviceUuids: ['53d58ff1-0c45-4e2e-9bd2-9cc826cb46e1'],
+      locationUuids: ['44c3efb0-2583-4c80-a79e-1f756a03c0a1'],
+    });
+  });
+
+  it('keeps the location selection from the store on first render', () => {
+    appointmentsStore.setState({ calendarLocationUuids: ['44c3efb0-2583-4c80-a79e-1f756a03c0a1'] });
+
+    renderCalendar();
+
+    expect(screen.getByText('1 location')).toBeInTheDocument();
+    expect(mockUseAppointmentsCalendar.mock.calls.at(-1)?.[2]).toEqual({
+      providerUuids: [],
+      serviceUuids: [],
+      locationUuids: ['44c3efb0-2583-4c80-a79e-1f756a03c0a1'],
+    });
+  });
+
+  it('syncs the header service filter when clicking a busy-hour summary card service chip and keeps it across views', async () => {
+    const user = userEvent.setup();
+    const hivUuid = '53d58ff1-0c45-4e2e-9bd2-9cc826cb46e1';
+    const labUuid = 'lab-service-uuid';
+    const startMs = dayjs('2026-06-09T09:00:00').valueOf();
+    const endMs = dayjs('2026-06-09T09:30:00').valueOf();
+
+    const makeAppt = (id: string, uuid: string, name: string): Appointment =>
+      ({
+        uuid: id,
+        patient: { identifier: `ID-${id}`, name: `Patient ${id}`, uuid: `pat-${id}` },
+        providers: [{ uuid: 'prov-1', name: 'Dr James Cook' }],
+        service: { uuid, name },
+        startDateTime: startMs,
+        endDateTime: endMs,
+      }) as Appointment;
+
+    const allAppointments = [
+      makeAppt('hiv-1', hivUuid, 'HIV Clinic'),
+      makeAppt('hiv-2', hivUuid, 'HIV Clinic'),
+      makeAppt('hiv-3', hivUuid, 'HIV Clinic'),
+      makeAppt('lab-1', labUuid, 'Laboratory'),
+      makeAppt('lab-2', labUuid, 'Laboratory'),
+    ];
+
+    mockUseAppointmentsByDate.mockImplementation((_isoDate, filters) => ({
+      appointments:
+        filters?.serviceUuids && filters.serviceUuids.length > 0
+          ? allAppointments.filter((appt) => filters.serviceUuids!.includes(appt.service.uuid))
+          : allAppointments,
+      isLoading: false,
+      error: undefined,
+    }));
+
+    try {
+      render(
+        <MemoryRouter initialEntries={['/2026-06-09']}>
+          <Routes>
+            <Route path="/:date" element={<AppointmentsCalendarView />} />
+          </Routes>
+        </MemoryRouter>,
+      );
+
+      await user.click(screen.getByRole('tab', { name: /daily/i }));
+
+      const hivChip = await screen.findByTestId(`summary-service-chip-${hivUuid}`);
+      await user.click(hivChip);
+
+      expect(screen.getByText('1 service')).toBeInTheDocument();
+      expect(mockUseAppointmentsByDate.mock.calls.at(-1)?.[1]).toEqual({
+        providerUuids: [],
+        serviceUuids: [hivUuid],
+        locationUuids: [],
+      });
+      expect(mockUseAppointmentsCalendar.mock.calls.at(-1)?.[2]).toEqual({
+        providerUuids: [],
+        serviceUuids: [hivUuid],
+        locationUuids: [],
+      });
+      expect(screen.queryByTestId('hour-summary-card-9')).not.toBeInTheDocument();
+      expect(screen.getByTestId('appointment-card-hiv-1')).toBeInTheDocument();
+
+      await user.click(screen.getByRole('tab', { name: /monthly/i }));
+      expect(screen.getByText('1 service')).toBeInTheDocument();
+      expect(mockUseAppointmentsCalendar.mock.calls.at(-1)?.[2]).toEqual({
+        providerUuids: [],
+        serviceUuids: [hivUuid],
+        locationUuids: [],
+      });
+    } finally {
+      mockUseAppointmentsByDate.mockReturnValue({ appointments: [], isLoading: false, error: undefined });
+    }
+  });
+
   describe('when the locale uses the Ethiopic calendar', () => {
     beforeEach(() => {
       mockGetDefaultCalendar.mockReturnValue('ethiopic');
@@ -410,147 +688,6 @@ describe('Appointment calendar view', () => {
       // Hamle 8, 2018
       expect(latestRequestedDate().format('YYYY-MM-DD')).toBe('2026-07-15');
       expect(screen.getByText('Hamle 2018')).toBeInTheDocument();
-    });
-  });
-
-  describe('day view service filter synchronization', () => {
-    const generalMedService = { uuid: 'svc-general-med', name: 'General Medicine', color: '#73A947' };
-    const laboratoryService = { uuid: 'svc-laboratory', name: 'Laboratory', color: '#1990DC' };
-
-    beforeEach(() => {
-      mockUseAppointmentServices.mockReturnValue({
-        serviceTypes: [generalMedService, laboratoryService] as Array<AppointmentService>,
-        isLoading: false,
-        error: undefined,
-      });
-    });
-
-    it('synchronizes summary card service chip selection with the "All services" dropdown and switches busy hour to individual cards', async () => {
-      const user = userEvent.setup();
-      const appointments = [
-        ...[1, 2, 3].map((i) => makeDayAppointment(`gen-${i}`, `General Patient ${i}`, generalMedService, 9)),
-        ...[1, 2, 3].map((i) => makeDayAppointment(`lab-${i}`, `Lab Patient ${i}`, laboratoryService, 9)),
-      ];
-      mockUseAppointmentsByDate.mockReturnValue({ appointments, isLoading: false, error: undefined });
-
-      renderCalendar();
-      await user.click(screen.getByRole('tab', { name: /daily/i }));
-
-      const serviceDropdown = screen.getByRole('combobox', { name: /service/i });
-      expect(serviceDropdown).toHaveTextContent('All services');
-      expect(screen.getByText('6 appointments today')).toBeInTheDocument();
-
-      const summaryCard = screen.getByTestId('hour-summary-card-9');
-      await user.click(within(summaryCard).getByRole('button', { name: /Filter by Laboratory \(3 appointments\)/i }));
-
-      expect(serviceDropdown).toHaveTextContent('Laboratory');
-      expect(screen.getByText('3 appointments today')).toBeInTheDocument();
-      expect(screen.queryByTestId('hour-summary-card-9')).not.toBeInTheDocument();
-      expect(screen.getByText('Lab Patient 1')).toBeInTheDocument();
-      expect(screen.getByText('Lab Patient 2')).toBeInTheDocument();
-      expect(screen.getByText('Lab Patient 3')).toBeInTheDocument();
-      expect(screen.queryByText('General Patient 1')).not.toBeInTheDocument();
-
-      // Clearing back to "All services" via dropdown restores summary card and all 6 appointments
-      await user.click(serviceDropdown);
-      await user.click(screen.getByRole('option', { name: /All services/i }));
-
-      expect(serviceDropdown).toHaveTextContent('All services');
-      expect(screen.getByText('6 appointments today')).toBeInTheDocument();
-      expect(screen.getByTestId('hour-summary-card-9')).toBeInTheDocument();
-    });
-
-    it('filters day view via the "All services" dropdown and keeps active chip synchronized for clearing', async () => {
-      const user = userEvent.setup();
-      const appointments = [
-        ...[1, 2, 3, 4, 5].map((i) => makeDayAppointment(`lab-${i}`, `Lab Busy ${i}`, laboratoryService, 9)),
-        ...[1, 2].map((i) => makeDayAppointment(`gen-${i}`, `General Patient ${i}`, generalMedService, 9)),
-      ];
-      mockUseAppointmentsByDate.mockReturnValue({ appointments, isLoading: false, error: undefined });
-
-      renderCalendar();
-      await user.click(screen.getByRole('tab', { name: /daily/i }));
-
-      const serviceDropdown = screen.getByRole('combobox', { name: /service/i });
-      await user.click(serviceDropdown);
-      await user.click(screen.getByRole('option', { name: /Laboratory/i }));
-
-      expect(serviceDropdown).toHaveTextContent('Laboratory');
-      expect(screen.getByText('5 appointments today')).toBeInTheDocument();
-
-      // Still > 4 overlapping appointments -> summary card stays visible with active chip
-      const summaryCard = screen.getByTestId('hour-summary-card-9');
-      expect(within(summaryCard).getByText('5 appointments')).toBeInTheDocument();
-      const activeLabChip = within(summaryCard).getByRole('button', {
-        name: /Filter by Laboratory \(5 appointments\)/i,
-      });
-      expect(activeLabChip).toHaveAttribute('aria-pressed', 'true');
-      expect(within(summaryCard).queryByTestId('summary-service-chip-svc-general-med')).not.toBeInTheDocument();
-
-      // Clicking active chip clears filter and resets dropdown to "All services"
-      await user.click(activeLabChip);
-
-      expect(serviceDropdown).toHaveTextContent('All services');
-      expect(screen.getByText('7 appointments today')).toBeInTheDocument();
-      expect(within(screen.getByTestId('hour-summary-card-9')).getByText('7 appointments')).toBeInTheDocument();
-      expect(
-        within(screen.getByTestId('hour-summary-card-9')).getByTestId('summary-service-chip-svc-general-med'),
-      ).toBeInTheDocument();
-    });
-
-    it('switches a busy hour to individual cards when filtered via the "All services" dropdown and preserves selection across view switches', async () => {
-      const user = userEvent.setup();
-      const today = dayjs().format('YYYY-MM-DD');
-      mockUseAppointmentsCalendar.mockReturnValue({
-        calendarEvents: [
-          {
-            appointmentDate: today,
-            services: [
-              { serviceUuid: generalMedService.uuid, serviceName: generalMedService.name, count: 3 },
-              { serviceUuid: laboratoryService.uuid, serviceName: laboratoryService.name, count: 3 },
-            ],
-          },
-        ],
-        isLoading: false,
-        error: null,
-      });
-      const appointments = [
-        ...[1, 2, 3].map((i) => makeDayAppointment(`gen-${i}`, `General Patient ${i}`, generalMedService, 9)),
-        ...[1, 2, 3].map((i) => makeDayAppointment(`lab-${i}`, `Lab Patient ${i}`, laboratoryService, 9)),
-      ];
-      mockUseAppointmentsByDate.mockReturnValue({ appointments, isLoading: false, error: undefined });
-
-      renderCalendar();
-      await user.click(screen.getByRole('tab', { name: /daily/i }));
-
-      const serviceDropdown = screen.getByRole('combobox', { name: /service/i });
-      await user.click(serviceDropdown);
-      await user.click(screen.getByRole('option', { name: /Laboratory/i }));
-
-      expect(screen.queryByTestId('hour-summary-card-9')).not.toBeInTheDocument();
-      expect(screen.getByText('Lab Patient 1')).toBeInTheDocument();
-      expect(screen.queryByText('General Patient 1')).not.toBeInTheDocument();
-      expect(screen.getByText('3 appointments today')).toBeInTheDocument();
-
-      // Switch to Monthly and back to Daily: filter stays active and synchronized
-      await user.click(screen.getByRole('tab', { name: /monthly/i }));
-      expect(screen.getByText('3 appointments this month')).toBeInTheDocument();
-
-      await user.click(screen.getByRole('tab', { name: /daily/i }));
-      expect(screen.getByRole('combobox', { name: /service/i })).toHaveTextContent('Laboratory');
-      expect(screen.getByText('Lab Patient 1')).toBeInTheDocument();
-      expect(screen.getByText('3 appointments today')).toBeInTheDocument();
-    });
-
-    it('keeps store state reference unchanged when setting an identical service filter selection', () => {
-      const initialState = appointmentsStore.getState();
-      expect(storeActions.setCalendarServiceUuids(initialState, [])).toBe(initialState);
-
-      const updated = storeActions.setCalendarServiceUuids(initialState, [laboratoryService.uuid]);
-      expect(updated).toEqual({ calendarServiceUuids: [laboratoryService.uuid] });
-
-      const fullUpdatedState = { ...initialState, ...updated };
-      expect(storeActions.setCalendarServiceUuids(fullUpdatedState, [laboratoryService.uuid])).toBe(fullUpdatedState);
     });
   });
 });

@@ -9,27 +9,33 @@ import { useAppointmentServices } from '../hooks/useAppointmentService';
 import { useSelectedDate } from '../hooks/useSelectedDate';
 import { useAppointmentsStore } from '../store';
 import { launchCreateAppointmentForm } from '../helpers/functions';
+import CalendarProviderFilter from '../calendar/filters/calendar-provider-filter.component';
 import CalendarServiceFilter from '../calendar/filters/calendar-service-filter.component';
+import CalendarLocationFilter from '../calendar/filters/calendar-location-filter.component';
 import styles from './appointments-header.scss';
 
 interface AppointmentHeaderProps {
   title: string;
   showServiceTypeFilter?: boolean;
   isCalendarView?: boolean;
+  selectedProviderUuids?: Array<string>;
+  onProviderFilterChange?: (selectedProviderUuids: Array<string>) => void;
   selectedServiceUuids?: Array<string>;
-  onServiceFilterChange?: (selectedUuids: Array<string>) => void;
-  serviceColorMap?: Map<string, string>;
-  fallbackServices?: Array<{ uuid: string; name: string; color?: string }>;
+  onServiceFilterChange?: (selectedServiceUuids: Array<string>) => void;
+  selectedLocationUuids?: Array<string>;
+  onLocationFilterChange?: (selectedLocationUuids: Array<string>) => void;
 }
 
 const AppointmentsHeader: React.FC<AppointmentHeaderProps> = ({
   title,
   showServiceTypeFilter,
   isCalendarView,
+  selectedProviderUuids,
+  onProviderFilterChange,
   selectedServiceUuids,
   onServiceFilterChange,
-  serviceColorMap,
-  fallbackServices,
+  selectedLocationUuids,
+  onLocationFilterChange,
 }) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -63,8 +69,18 @@ const AppointmentsHeader: React.FC<AppointmentHeaderProps> = ({
               <CalendarServiceFilter
                 selectedServiceUuids={selectedServiceUuids ?? []}
                 onChange={onServiceFilterChange}
-                serviceColorMap={serviceColorMap}
-                fallbackServices={fallbackServices}
+              />
+            )}
+            {onProviderFilterChange && (
+              <CalendarProviderFilter
+                selectedProviderUuids={selectedProviderUuids ?? []}
+                onChange={onProviderFilterChange}
+              />
+            )}
+            {onLocationFilterChange && (
+              <CalendarLocationFilter
+                selectedLocationUuids={selectedLocationUuids ?? []}
+                onChange={onLocationFilterChange}
               />
             )}
             <Button kind="primary" renderIcon={Add} size="sm" onClick={() => launchCreateAppointmentForm(t)}>

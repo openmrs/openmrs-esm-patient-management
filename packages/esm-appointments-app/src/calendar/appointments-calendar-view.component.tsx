@@ -9,11 +9,10 @@ import { useAppointmentServices } from '../hooks/useAppointmentService';
 import AppointmentsHeader from '../header/appointments-header.component';
 import { useSelectedDate } from '../hooks/useSelectedDate';
 import { useAppointmentsStore } from '../store';
-import { type CalendarViewMode } from '../types';
+import { type AppointmentsCalendarFilters, type CalendarViewMode } from '../types';
 import { addCalendarMonths, getCalendarFormat } from './calendar-utils';
 import CalendarHeader from './header/calendar-header.component';
 import MonthlyCalendarView from './monthly/monthly-calendar-view.component';
-import { filterAppointmentsByServices, filterCalendarEventsByServices } from './daily/daily-calendar-utils';
 import DailyCalendarView from './daily/daily-calendar-view.component';
 import ServicesLegend from './services-legend.component';
 import { buildServiceColorMap } from './utils/calendar-colors';
@@ -24,9 +23,27 @@ const AppointmentsCalendarView: React.FC = () => {
   const selectedDate = useSelectedDate();
   const [viewMode, setViewMode] = useState<CalendarViewMode>('monthly');
   const [calendarSelectedDate, setCalendarSelectedDate] = useState<Dayjs>(dayjs(selectedDate));
-  const { calendarServiceUuids, setCalendarServiceUuids } = useAppointmentsStore();
-  const selectedServiceUuids = useMemo(() => calendarServiceUuids ?? [], [calendarServiceUuids]);
-  const { calendarEvents, isLoading, error } = useAppointmentsCalendar(calendarSelectedDate.toISOString(), viewMode);
+  const {
+    calendarProviderUuids,
+    setCalendarProviderUuids,
+    calendarServiceUuids,
+    setCalendarServiceUuids,
+    calendarLocationUuids,
+    setCalendarLocationUuids,
+  } = useAppointmentsStore();
+  const filters = useMemo<AppointmentsCalendarFilters>(
+    () => ({
+      providerUuids: calendarProviderUuids,
+      serviceUuids: calendarServiceUuids,
+      locationUuids: calendarLocationUuids,
+    }),
+    [calendarProviderUuids, calendarServiceUuids, calendarLocationUuids],
+  );
+  const { calendarEvents, isLoading, error } = useAppointmentsCalendar(
+    calendarSelectedDate.toISOString(),
+    viewMode,
+    filters,
+  );
   const { serviceTypes } = useAppointmentServices();
   const serviceColorMap = useMemo(() => buildServiceColorMap(serviceTypes), [serviceTypes]);
 
@@ -64,60 +81,22 @@ const AppointmentsCalendarView: React.FC = () => {
     appointments: dailyAppointments,
     isLoading: isLoadingDaily,
     error: dailyError,
-  } = useAppointmentsByDate(dailyIsoDate);
-
-  const filteredDailyAppointments = useMemo(
-    () => filterAppointmentsByServices(dailyAppointments, selectedServiceUuids),
-    [dailyAppointments, selectedServiceUuids],
-  );
-
-  const filteredCalendarEvents = useMemo(
-    () => filterCalendarEventsByServices(calendarEvents ?? [], selectedServiceUuids),
-    [calendarEvents, selectedServiceUuids],
-  );
-
-  const fallbackServices = useMemo(() => {
-    const map = new Map<string, { uuid: string; name: string; color?: string }>();
-    dailyAppointments.forEach((appointment) => {
-      const uuid = appointment.service?.uuid?.trim();
-      const name = appointment.service?.name;
-      if (uuid && name && !map.has(uuid)) {
-        map.set(uuid, { uuid, name, color: serviceColorMap.get(uuid) ?? appointment.service?.color });
-      }
-    });
-    calendarEvents?.forEach((event) => {
-      event.services?.forEach((service) => {
-        const uuid = service.serviceUuid?.trim();
-        if (uuid && service.serviceName && !map.has(uuid)) {
-          map.set(uuid, { uuid, name: service.serviceName, color: serviceColorMap.get(uuid) });
-        }
-      });
-    });
-    return Array.from(map.values());
-  }, [calendarEvents, dailyAppointments, serviceColorMap]);
+  } = useAppointmentsByDate(dailyIsoDate, filters);
 
   const appointmentsCount = useMemo(() => {
     if (viewMode === 'daily') {
-      return isLoadingDaily || dailyError ? null : filteredDailyAppointments.length;
+      return isLoadingDaily || dailyError ? null : dailyAppointments.length;
     }
     if (isLoading || error) {
       return null;
     }
-    const services = filteredCalendarEvents.flatMap((event) => event.services ?? []);
+    const services = calendarEvents?.flatMap((event) => event.services ?? []) ?? [];
     return services.reduce((total, service) => total + (service.count ?? 0), 0);
-  }, [
-    viewMode,
-    filteredDailyAppointments.length,
-    isLoadingDaily,
-    dailyError,
-    filteredCalendarEvents,
-    isLoading,
-    error,
-  ]);
+  }, [viewMode, dailyAppointments.length, isLoadingDaily, dailyError, calendarEvents, isLoading, error]);
 
   const legendServices = useMemo(() => {
     const legendMap = new Map<string, { uuid: string; name: string }>();
-    filteredCalendarEvents.forEach((event) => {
+    calendarEvents?.forEach((event) => {
       event.services?.forEach((service) => {
         const key = service.serviceUuid || service.serviceName;
         if (service.serviceName && key && !legendMap.has(key)) {
@@ -126,17 +105,19 @@ const AppointmentsCalendarView: React.FC = () => {
       });
     });
     return Array.from(legendMap.values());
-  }, [filteredCalendarEvents]);
+  }, [calendarEvents]);
 
   return (
     <div data-testid="appointments-calendar" className={styles.backgroundColor}>
       <AppointmentsHeader
         title={t('calendar', 'Calendar')}
         isCalendarView
-        selectedServiceUuids={selectedServiceUuids}
+        selectedProviderUuids={calendarProviderUuids}
+        onProviderFilterChange={setCalendarProviderUuids}
+        selectedServiceUuids={calendarServiceUuids}
         onServiceFilterChange={setCalendarServiceUuids}
-        serviceColorMap={serviceColorMap}
-        fallbackServices={fallbackServices}
+        selectedLocationUuids={calendarLocationUuids}
+        onLocationFilterChange={setCalendarLocationUuids}
       />
       <div className={styles.calendarContent}>
         <CalendarHeader
@@ -151,7 +132,7 @@ const AppointmentsCalendarView: React.FC = () => {
         />
         {viewMode === 'monthly' && (
           <MonthlyCalendarView
-            events={filteredCalendarEvents}
+            events={calendarEvents}
             calendarSelectedDate={calendarSelectedDate}
             onSelectDate={handleSelectDate}
             serviceColorMap={serviceColorMap}
@@ -161,7 +142,7 @@ const AppointmentsCalendarView: React.FC = () => {
           <DailyCalendarView
             calendarSelectedDate={calendarSelectedDate}
             serviceColorMap={serviceColorMap}
-            selectedServiceUuids={selectedServiceUuids}
+            filters={filters}
             onServiceFilterChange={setCalendarServiceUuids}
           />
         )}
