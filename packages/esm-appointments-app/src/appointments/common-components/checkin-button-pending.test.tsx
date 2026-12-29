@@ -1,6 +1,6 @@
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useConfig } from '@openmrs/esm-framework';
 import { changeAppointmentStatus } from '../../patient-appointments/patient-appointments.resource';
@@ -30,13 +30,22 @@ describe('CheckInButton while a check-in is running', () => {
     vi.mocked(useConfig).mockReturnValue({ checkInButton: {} });
   });
 
-  it('sends one request on a double click and stays disabled after success', async () => {
-    mockChangeStatus.mockResolvedValue({} as Awaited<ReturnType<typeof changeAppointmentStatus>>);
+  it('sends one request on a double click while the check-in is pending', async () => {
+    let finishRequest: () => void;
+    mockChangeStatus.mockReturnValue(
+      new Promise((resolve) => {
+        finishRequest = () => resolve({} as Awaited<ReturnType<typeof changeAppointmentStatus>>);
+      }),
+    );
     const button = setup();
 
     await userEvent.dblClick(button);
 
     expect(mockChangeStatus).toHaveBeenCalledTimes(1);
+    expect(button).toBeDisabled();
+
+    await act(async () => finishRequest());
+
     expect(button).toBeDisabled();
   });
 
