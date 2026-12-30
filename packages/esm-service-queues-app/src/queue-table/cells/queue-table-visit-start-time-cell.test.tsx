@@ -31,4 +31,16 @@ describe('queueTableVisitStartTimeColumn', () => {
     expect(container).toHaveTextContent('--');
     expect(getFilterableValue(queueEntry)).toBeNull();
   });
+
+  it('shows -- instead of throwing when the visit start time is not a valid date', () => {
+    const queueEntry = {
+      ...mockQueueEntryAlice,
+      visit: { ...mockQueueEntryAlice.visit, startDatetime: 'not a date' },
+    } as QueueEntry;
+
+    const { container } = render(<CellComponent queueEntry={queueEntry} />);
+
+    expect(container).toHaveTextContent('--');
+    expect(getFilterableValue(queueEntry)).toBeNull();
+  });
 });
