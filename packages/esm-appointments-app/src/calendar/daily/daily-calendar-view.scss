@@ -264,8 +264,7 @@
     border-color 120ms ease;
 
   &:not(:disabled):not([aria-pressed='true']):hover {
-    background-color: colors.$gray-20;
-    border-color: var(--service-color, #{colors.$gray-40});
+    background-color: color-mix(in srgb, var(--service-color, #{colors.$gray-40}) 15%, #{colors.$white});
   }
 
   &:focus:not(:focus-visible) {
@@ -283,7 +282,6 @@
   }
 }
 
-.summaryCard .serviceChips button.serviceChipSelected,
 .summaryCard .serviceChips button.serviceChip[aria-pressed='true'] {
   background-color: color-mix(in srgb, var(--service-color, #{colors.$teal-60}) 28%, #{colors.$white});
   border-color: var(--service-color, #{colors.$gray-80});

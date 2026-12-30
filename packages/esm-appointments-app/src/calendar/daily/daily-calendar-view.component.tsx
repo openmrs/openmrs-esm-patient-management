@@ -280,13 +280,12 @@ const DailyCalendarView: React.FC<DailyCalendarViewProps> = ({
 
   const handleSelectService = useCallback(
     (serviceUuid: string) => {
-      const normalizedUuid = serviceUuid.trim();
-      if (!normalizedUuid) {
+      if (!serviceUuid) {
         return;
       }
-      const nextUuids = activeServiceUuids.some((uuid) => uuid.trim() === normalizedUuid)
-        ? activeServiceUuids.filter((uuid) => uuid.trim() !== normalizedUuid)
-        : [...activeServiceUuids, normalizedUuid];
+      const nextUuids = activeServiceUuids.includes(serviceUuid)
+        ? activeServiceUuids.filter((uuid) => uuid !== serviceUuid)
+        : [...activeServiceUuids, serviceUuid];
       updateServiceFilter(nextUuids);
     },
     [activeServiceUuids, updateServiceFilter],
@@ -416,6 +415,8 @@ const DailyCalendarView: React.FC<DailyCalendarViewProps> = ({
     );
   }
 
+  const showFilteredEmptyState = activeServiceUuids.length > 0 && appointments.length === 0;
+
   return (
     <div ref={containerRef} tabIndex={-1} className={styles.viewRoot} data-testid="daily-calendar-root">
       {selectedBusyHour !== null ? (
@@ -427,7 +428,7 @@ const DailyCalendarView: React.FC<DailyCalendarViewProps> = ({
           onSelectAppointment={handleSelectAppointment}
           onBackToDay={handleBackToDay}
         />
-      ) : activeServiceUuids.length > 0 && appointments.length === 0 ? (
+      ) : showFilteredEmptyState ? (
         <div className={styles.container}>
           <div className={styles.emptyFilterNotice}>
             <p className={styles.emptyFilterText}>

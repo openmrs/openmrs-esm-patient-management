@@ -188,24 +188,6 @@ describe('daily-calendar-utils', () => {
         { key: 'svc-tb', uuid: 'svc-tb', name: 'TB Clinic', count: 1, color: '#925FA2' },
       ]);
     });
-
-    it('trims whitespace-only service UUIDs and falls back to the service name as the key', () => {
-      const appointments = [
-        makeAppointment('1', '2026-06-09T09:00:00', '2026-06-09T09:30:00', {
-          uuid: '   ',
-          name: 'Walk-in',
-        }),
-        makeAppointment('2', '2026-06-09T09:00:00', '2026-06-09T09:30:00', {
-          uuid: ' svc-lab ',
-          name: 'Laboratory',
-        }),
-      ];
-
-      expect(summarizeAppointmentsByService(appointments, 'Unknown service')).toEqual([
-        { key: 'svc-lab', uuid: 'svc-lab', name: 'Laboratory', count: 1, color: undefined },
-        { key: 'Walk-in', uuid: '', name: 'Walk-in', count: 1, color: undefined },
-      ]);
-    });
   });
 
   describe('splitSummarizedAppointments', () => {

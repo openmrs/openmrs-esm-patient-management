@@ -1,5 +1,4 @@
 import React, { useMemo } from 'react';
-import classNames from 'classnames';
 import { Button } from '@carbon/react';
 import { ArrowRight } from '@carbon/react/icons';
 import { useTranslation } from 'react-i18next';
@@ -38,7 +37,7 @@ const DailyHourSummaryCard: React.FC<DailyHourSummaryCardProps> = ({
   );
 
   const selectedServiceSet = useMemo(
-    () => new Set((selectedServiceUuids ?? []).map((uuid) => uuid.trim()).filter(Boolean)),
+    () => new Set((selectedServiceUuids ?? []).filter(Boolean)),
     [selectedServiceUuids],
   );
 
@@ -58,9 +57,8 @@ const DailyHourSummaryCard: React.FC<DailyHourSummaryCardProps> = ({
       </p>
       <div className={styles.serviceChips} data-testid={`hour-summary-services-${hour}`}>
         {serviceBreakdown.map((service) => {
-          const normalizedUuid = service.uuid.trim();
-          const isFilterable = Boolean(normalizedUuid && onSelectService);
-          const isSelected = Boolean(normalizedUuid && selectedServiceSet.has(normalizedUuid));
+          const isFilterable = Boolean(service.uuid && onSelectService);
+          const isSelected = Boolean(service.uuid && selectedServiceSet.has(service.uuid));
 
           return (
             <button
@@ -77,14 +75,12 @@ const DailyHourSummaryCard: React.FC<DailyHourSummaryCardProps> = ({
                     })
                   : undefined
               }
-              className={classNames(styles.serviceChip, {
-                [styles.serviceChipSelected]: isSelected,
-              })}
+              className={styles.serviceChip}
               data-testid={`summary-service-chip-${service.key}`}
               style={service.color ? ({ '--service-color': service.color } as React.CSSProperties) : undefined}
               onClick={() => {
                 if (isFilterable) {
-                  onSelectService?.(normalizedUuid);
+                  onSelectService?.(service.uuid);
                 }
               }}>
               <span className={styles.serviceChipContent}>

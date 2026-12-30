@@ -188,7 +188,7 @@ export function summarizeAppointmentsByService(
   const countsByService = new Map<string, ServiceSummaryItem>();
 
   for (const appointment of appointments) {
-    const uuid = appointment.service?.uuid?.trim() ?? '';
+    const uuid = appointment.service?.uuid ?? '';
     const name = appointment.service?.name || fallbackServiceName;
     const key = uuid || name;
     const existing = countsByService.get(key);

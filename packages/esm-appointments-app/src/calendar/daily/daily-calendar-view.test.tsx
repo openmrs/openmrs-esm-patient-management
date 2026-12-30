@@ -1402,7 +1402,7 @@ describe('DailyCalendarView', () => {
     const user = userEvent.setup();
     const onServiceFilterChange = vi.fn();
     const labService = { ...mockAppointment().service, uuid: 'svc-lab', name: 'Laboratory' };
-    const missingUuidService = { ...mockAppointment().service, uuid: '   ', name: 'Walk-in' };
+    const missingUuidService = { ...mockAppointment().service, uuid: '', name: 'Walk-in' };
     const busyAppointments = [
       ...[1, 2, 3, 4].map((index) =>
         mockAppointment({
