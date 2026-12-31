@@ -7,7 +7,6 @@ import { useSWRConfig } from 'swr';
 import { type FetchResponse, launchWorkspace2, openmrsFetch } from '@openmrs/esm-framework';
 import { renderWithSwr } from 'tools';
 import { appointmentDetailsWorkspace } from '../../constants';
-import { appointmentsStore } from '../../store';
 import { type Appointment, type AppointmentsCalendarFilters, AppointmentKind, AppointmentStatus } from '../../types';
 import DailyCalendarView, { layoutAppointments } from './daily-calendar-view.component';
 import DailyHourSummaryCard from './daily-hour-summary-card.component';
@@ -23,6 +22,7 @@ const mockLaunchWorkspace2 = vi.mocked(launchWorkspace2);
 
 const defaultProps = {
   calendarSelectedDate: dayjs('2026-06-09'),
+  onServiceFilterChange: vi.fn(),
 };
 
 const mockAppointment = (overrides: Partial<Appointment> = {}): Appointment => ({
@@ -65,11 +65,6 @@ describe('DailyCalendarView', () => {
   beforeEach(() => {
     mockOpenmrsFetch.mockReset();
     mockLaunchWorkspace2.mockClear();
-    appointmentsStore.setState({
-      calendarProviderUuids: [],
-      calendarServiceUuids: [],
-      calendarLocationUuids: [],
-    });
   });
 
   it('shows loading spinner while fetching', () => {
@@ -345,12 +340,14 @@ describe('DailyCalendarView', () => {
       } as FetchResponse);
     });
 
-    const { rerender } = renderWithSwr(<DailyCalendarView calendarSelectedDate={dayjs('2026-06-09')} />);
+    const { rerender } = renderWithSwr(
+      <DailyCalendarView calendarSelectedDate={dayjs('2026-06-09')} onServiceFilterChange={vi.fn()} />,
+    );
     await screen.findByText('Day One Patient');
     await user.click(screen.getAllByRole('button', { name: 'Expand' })[0]);
     expect(screen.getByText('12 AM')).toBeInTheDocument();
 
-    rerender(<DailyCalendarView calendarSelectedDate={dayjs('2026-06-10')} />);
+    rerender(<DailyCalendarView calendarSelectedDate={dayjs('2026-06-10')} onServiceFilterChange={vi.fn()} />);
     await screen.findByText('Day Two Patient');
     await waitFor(() => expect(screen.queryByText('Day One Patient')).not.toBeInTheDocument());
     expect(screen.queryByText('12 AM')).not.toBeInTheDocument();
@@ -433,7 +430,7 @@ describe('DailyCalendarView', () => {
           ],
         } as FetchResponse);
 
-        renderWithSwr(<DailyCalendarView calendarSelectedDate={dayjs('2026-03-08')} />);
+        renderWithSwr(<DailyCalendarView calendarSelectedDate={dayjs('2026-03-08')} onServiceFilterChange={vi.fn()} />);
 
         const springCard = await screen.findByTestId('appointment-card-dst-spring-3am');
         const lateCard = await screen.findByTestId('appointment-card-dst-spring-1130pm');
@@ -470,7 +467,7 @@ describe('DailyCalendarView', () => {
           ],
         } as FetchResponse);
 
-        renderWithSwr(<DailyCalendarView calendarSelectedDate={dayjs('2026-11-01')} />);
+        renderWithSwr(<DailyCalendarView calendarSelectedDate={dayjs('2026-11-01')} onServiceFilterChange={vi.fn()} />);
 
         const fallCard = await screen.findByTestId('appointment-card-dst-fall-130am');
         const lateCard = await screen.findByTestId('appointment-card-dst-fall-1130pm');
@@ -519,7 +516,7 @@ describe('DailyCalendarView', () => {
           ],
         } as FetchResponse);
 
-        renderWithSwr(<DailyCalendarView calendarSelectedDate={dayjs('2026-11-01')} />);
+        renderWithSwr(<DailyCalendarView calendarSelectedDate={dayjs('2026-11-01')} onServiceFilterChange={vi.fn()} />);
 
         const spanCard = await screen.findByTestId('appointment-card-dst-span');
         const overlapCard = await screen.findByTestId('appointment-card-dst-overlap');
@@ -1257,7 +1254,7 @@ describe('DailyCalendarView', () => {
     expect(screen.getByTestId('busy-hour-table-view-9')).toBeInTheDocument();
 
     mockOpenmrsFetch.mockResolvedValue({ data: [] } as FetchResponse);
-    rerender(<DailyCalendarView calendarSelectedDate={dayjs('2026-06-10')} />);
+    rerender(<DailyCalendarView calendarSelectedDate={dayjs('2026-06-10')} onServiceFilterChange={vi.fn()} />);
 
     await waitFor(() => {
       expect(screen.queryByTestId('busy-hour-table-view-9')).not.toBeInTheDocument();

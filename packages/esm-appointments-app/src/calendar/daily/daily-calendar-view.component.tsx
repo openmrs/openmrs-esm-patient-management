@@ -7,7 +7,6 @@ import { launchWorkspace2 } from '@openmrs/esm-framework';
 import { appointmentDetailsWorkspace } from '../../constants';
 import { type Appointment, type AppointmentsCalendarFilters } from '../../types';
 import { useAppointmentsByDate } from '../../hooks/useAppointmentsByDate';
-import { useAppointmentsStore } from '../../store';
 import { CALENDAR_HOURS, formatHourLabel } from '../utils/calendar-colors';
 import {
   type DailyHourSlot,
@@ -30,7 +29,7 @@ interface DailyCalendarViewProps {
   calendarSelectedDate: Dayjs;
   serviceColorMap?: Map<string, string>;
   filters?: AppointmentsCalendarFilters;
-  onServiceFilterChange?: (selectedServiceUuids: Array<string>) => void;
+  onServiceFilterChange: (selectedServiceUuids: Array<string>) => void;
 }
 
 export interface PlacedAppointment {
@@ -271,12 +270,7 @@ const DailyCalendarView: React.FC<DailyCalendarViewProps> = ({
   const dayStartMs = calendarSelectedDate.startOf('day').valueOf();
   const dayEndMs = calendarSelectedDate.add(1, 'day').startOf('day').valueOf();
   const { appointments, isLoading, error } = useAppointmentsByDate(isoDate, filters);
-  const { calendarServiceUuids: storeServiceUuids, setCalendarServiceUuids } = useAppointmentsStore();
-  const activeServiceUuids = useMemo(
-    () => filters?.serviceUuids ?? storeServiceUuids ?? [],
-    [filters?.serviceUuids, storeServiceUuids],
-  );
-  const updateServiceFilter = onServiceFilterChange ?? setCalendarServiceUuids;
+  const activeServiceUuids = useMemo(() => filters?.serviceUuids ?? [], [filters?.serviceUuids]);
 
   const handleSelectService = useCallback(
     (serviceUuid: string) => {
@@ -286,9 +280,9 @@ const DailyCalendarView: React.FC<DailyCalendarViewProps> = ({
       const nextUuids = activeServiceUuids.includes(serviceUuid)
         ? activeServiceUuids.filter((uuid) => uuid !== serviceUuid)
         : [...activeServiceUuids, serviceUuid];
-      updateServiceFilter(nextUuids);
+      onServiceFilterChange(nextUuids);
     },
-    [activeServiceUuids, updateServiceFilter],
+    [activeServiceUuids, onServiceFilterChange],
   );
   const [expandedHours, setExpandedHours] = useState<Set<number>>(() => new Set());
   const [selectedBusyHour, setSelectedBusyHour] = useState<number | null>(null);
