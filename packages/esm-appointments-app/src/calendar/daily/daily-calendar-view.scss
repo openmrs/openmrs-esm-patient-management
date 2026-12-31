@@ -246,6 +246,35 @@
   margin-top: layout.$spacing-03;
 }
 
+.serviceChipTooltip {
+  --cds-tooltip-padding-block: #{layout.$spacing-02};
+  --cds-tooltip-padding-inline: #{layout.$spacing-03};
+  display: inline-flex;
+  max-width: 100%;
+
+  :global(.cds--tooltip-content) {
+    @include type.type-style('label-01');
+  }
+
+  :global(.cds--tooltip-trigger__wrapper) {
+    display: inline-flex;
+    max-width: 100%;
+  }
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
 .serviceChips button.serviceChip {
   appearance: none;
   font: inherit;
