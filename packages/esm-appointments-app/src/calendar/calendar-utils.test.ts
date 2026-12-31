@@ -135,5 +135,11 @@ describe('calendar-utils', () => {
     // Backward navigation preserves the day available in the destination month.
     expect(addCalendarMonths(dayjs('2026-12-09'), -1, 'islamic-umalqura').format('YYYY-MM-DD')).toBe('2026-11-09');
     expect(addCalendarMonths(dayjs('2027-01-08'), -1, 'hebrew').format('YYYY-MM-DD')).toBe('2026-12-09');
+
+    // Backward clamping: day 30 moves into a 29-day Islamic month.
+    expect(addCalendarMonths(dayjs('2026-03-19'), -1, 'islamic-umalqura').format('YYYY-MM-DD')).toBe('2026-02-17');
+
+    // Backward clamping: day 30 moves into a 29-day Hebrew month.
+    expect(addCalendarMonths(dayjs('2026-04-17'), -1, 'hebrew').format('YYYY-MM-DD')).toBe('2026-03-18');
   });
 });
