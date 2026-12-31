@@ -74,7 +74,7 @@ describe('calendar-utils', () => {
       expect(days).toHaveLength(35);
       expect(days[0].format('YYYY-MM-DD')).toBe('2026-11-08');
       expect(days[0].day()).toBe(0);
-      expect(days.at(-1).format('YYYY-MM-DD')).toBe('2026-12-12');
+      expect(days.at(-1)?.format('YYYY-MM-DD')).toBe('2026-12-12');
     });
 
     it('handles Pagume, the short thirteenth month, and the move into the next year', () => {
@@ -86,11 +86,14 @@ describe('calendar-utils', () => {
       expect([start.format('YYYY-MM-DD'), end.format('YYYY-MM-DD')]).toEqual(['2026-09-06', '2026-09-10']);
       expect(days.filter((day) => isSameCalendarMonth(day, pagume, 'ethiopic'))).toHaveLength(5);
       expect(days.length % 7).toBe(0);
-      // Pagume 3 + 1 month = Meskerem 3, 2019
+
+      // Pagume 3 + 1 month = Meskerem 3, 2019.
       expect(addCalendarMonths(pagume, 1, 'ethiopic').format('YYYY-MM-DD')).toBe('2026-09-13');
-      // Meskerem 1, 2019 - 1 month = Pagume 1, 2018
+
+      // Meskerem 1, 2019 - 1 month = Pagume 1, 2018.
       expect(addCalendarMonths(dayjs('2026-09-11'), -1, 'ethiopic').format('YYYY-MM-DD')).toBe('2026-09-06');
-      // Nehase 30, 2018 + 1 month = Pagume 5, the last day of the shorter month
+
+      // Nehase 30, 2018 + 1 month = Pagume 5, the last day of the shorter month.
       expect(addCalendarMonths(dayjs('2026-09-05'), 1, 'ethiopic').format('YYYY-MM-DD')).toBe('2026-09-10');
     });
 
@@ -106,7 +109,7 @@ describe('calendar-utils', () => {
 
     it('puts Ethiopian New Year on the first of Meskerem in every year', () => {
       // Versions of @internationalized/date before 3.12.4 placed New Year in the outgoing year's Pagume
-      // in three years out of four (adobe/react-spectrum#10390)
+      // in three years out of four (adobe/react-spectrum#10390).
       for (const newYear of ['2023-09-12', '2024-09-11', '2025-09-11', '2026-09-11', '2027-09-12']) {
         expect(getCalendarDayOfMonth(dayjs(newYear), 'ethiopic')).toBe(1);
         expect(getCalendarMonthRange(dayjs(newYear), 'ethiopic').start.format('YYYY-MM-DD')).toBe(newYear);
@@ -114,13 +117,23 @@ describe('calendar-utils', () => {
     });
   });
 
-  it('finds months in the Islamic and Hebrew calendars', () => {
-    // 13 November 2026 is 3 Jumada II 1448 and 3 Kislev 5787
+  it('finds months and navigates correctly in the Islamic and Hebrew calendars', () => {
+    // 13 November 2026 is 3 Jumada II 1448 and 3 Kislev 5787.
     expect(getCalendarDayOfMonth(dayjs('2026-11-13'), 'islamic-umalqura')).toBe(3);
     expect(getCalendarMonthRange(dayjs('2026-11-13'), 'islamic-umalqura').start.format('YYYY-MM-DD')).toBe(
       '2026-11-11',
     );
     expect(getCalendarDayOfMonth(dayjs('2026-11-13'), 'hebrew')).toBe(3);
     expect(getCalendarMonthRange(dayjs('2026-11-13'), 'hebrew').start.format('YYYY-MM-DD')).toBe('2026-11-11');
+
+    // Islamic Umm al-Qura: 30 Jumada I + 1 month = 29 Jumada II.
+    expect(addCalendarMonths(dayjs('2026-11-10'), 1, 'islamic-umalqura').format('YYYY-MM-DD')).toBe('2026-12-09');
+
+    // Hebrew: 30 Kislev + 1 month = 29 Tevet.
+    expect(addCalendarMonths(dayjs('2026-12-10'), 1, 'hebrew').format('YYYY-MM-DD')).toBe('2027-01-08');
+
+    // Backward navigation preserves the day available in the destination month.
+    expect(addCalendarMonths(dayjs('2026-12-09'), -1, 'islamic-umalqura').format('YYYY-MM-DD')).toBe('2026-11-09');
+    expect(addCalendarMonths(dayjs('2027-01-08'), -1, 'hebrew').format('YYYY-MM-DD')).toBe('2026-12-09');
   });
 });
