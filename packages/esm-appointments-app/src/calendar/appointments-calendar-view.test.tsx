@@ -582,6 +582,80 @@ describe('Appointment calendar view', () => {
     });
   });
 
+  it('syncs the header service filter when clicking a busy-hour summary card service chip and keeps it across views', async () => {
+    const user = userEvent.setup();
+    const hivUuid = '53d58ff1-0c45-4e2e-9bd2-9cc826cb46e1';
+    const labUuid = 'lab-service-uuid';
+    const startMs = dayjs('2026-06-09T09:00:00').valueOf();
+    const endMs = dayjs('2026-06-09T09:30:00').valueOf();
+
+    const makeAppt = (id: string, uuid: string, name: string): Appointment =>
+      ({
+        uuid: id,
+        patient: { identifier: `ID-${id}`, name: `Patient ${id}`, uuid: `pat-${id}` },
+        providers: [{ uuid: 'prov-1', name: 'Dr James Cook' }],
+        service: { uuid, name },
+        startDateTime: startMs,
+        endDateTime: endMs,
+      }) as Appointment;
+
+    const allAppointments = [
+      makeAppt('hiv-1', hivUuid, 'HIV Clinic'),
+      makeAppt('hiv-2', hivUuid, 'HIV Clinic'),
+      makeAppt('hiv-3', hivUuid, 'HIV Clinic'),
+      makeAppt('lab-1', labUuid, 'Laboratory'),
+      makeAppt('lab-2', labUuid, 'Laboratory'),
+    ];
+
+    mockUseAppointmentsByDate.mockImplementation((_isoDate, filters) => ({
+      appointments:
+        filters?.serviceUuids && filters.serviceUuids.length > 0
+          ? allAppointments.filter((appt) => filters.serviceUuids!.includes(appt.service.uuid))
+          : allAppointments,
+      isLoading: false,
+      error: undefined,
+    }));
+
+    try {
+      render(
+        <MemoryRouter initialEntries={['/2026-06-09']}>
+          <Routes>
+            <Route path="/:date" element={<AppointmentsCalendarView />} />
+          </Routes>
+        </MemoryRouter>,
+      );
+
+      await user.click(screen.getByRole('tab', { name: /daily/i }));
+
+      const hivChip = await screen.findByTestId(`summary-service-chip-${hivUuid}`);
+      await user.click(hivChip);
+
+      expect(screen.getByText('1 service')).toBeInTheDocument();
+      expect(mockUseAppointmentsByDate.mock.calls.at(-1)?.[1]).toEqual({
+        providerUuids: [],
+        serviceUuids: [hivUuid],
+        locationUuids: [],
+      });
+      expect(mockUseAppointmentsCalendar.mock.calls.at(-1)?.[2]).toEqual({
+        providerUuids: [],
+        serviceUuids: [hivUuid],
+        locationUuids: [],
+      });
+      expect(screen.queryByTestId('hour-summary-card-9')).not.toBeInTheDocument();
+      expect(screen.getByTestId('appointment-card-hiv-1')).toBeInTheDocument();
+
+      await user.click(screen.getByRole('tab', { name: /monthly/i }));
+      expect(screen.getByText('1 service')).toBeInTheDocument();
+      expect(mockUseAppointmentsCalendar.mock.calls.at(-1)?.[2]).toEqual({
+        providerUuids: [],
+        serviceUuids: [hivUuid],
+        locationUuids: [],
+      });
+    } finally {
+      mockUseAppointmentsByDate.mockReturnValue({ appointments: [], isLoading: false, error: undefined });
+    }
+  });
+
   describe('when the locale uses the Ethiopic calendar', () => {
     beforeEach(() => {
       mockGetDefaultCalendar.mockReturnValue('ethiopic');

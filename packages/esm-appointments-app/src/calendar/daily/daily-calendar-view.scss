@@ -246,15 +246,65 @@
   margin-top: layout.$spacing-03;
 }
 
-.serviceChips :global(.cds--tag).serviceChip {
-  --cds-tag-background-gray: #{colors.$white};
-  --cds-tag-color-gray: #{colors.$gray-100};
+.serviceChips button.serviceChip {
+  appearance: none;
+  font: inherit;
+  color: colors.$gray-100;
+  background-color: colors.$white;
   margin: 0;
   max-width: 100%;
   min-height: 0;
   padding: layout.$spacing-03 layout.$spacing-04;
   border: 1px solid colors.$gray-20;
   border-radius: 2px;
+  cursor: pointer;
+  text-align: left;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease;
+
+  &:not(:disabled):not([aria-pressed='true']):hover {
+    background-color: color-mix(in srgb, var(--service-color, #{colors.$gray-40}) 15%, #{colors.$white});
+  }
+
+  &:focus:not(:focus-visible) {
+    outline: none;
+  }
+
+  &:focus-visible {
+    outline: 2px solid colors.$blue-60;
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+}
+
+.summaryCard .serviceChips button.serviceChip[aria-pressed='true'] {
+  background-color: color-mix(in srgb, var(--service-color, #{colors.$teal-60}) 28%, #{colors.$white});
+  border-color: var(--service-color, #{colors.$gray-80});
+  box-shadow: inset 0 0 0 1px var(--service-color, #{colors.$gray-80});
+
+  &:not(:disabled):hover {
+    background-color: color-mix(in srgb, var(--service-color, #{colors.$teal-60}) 36%, #{colors.$white});
+  }
+
+  .serviceChipName {
+    font-weight: 600;
+  }
+}
+
+.emptyFilterNotice {
+  padding: layout.$spacing-05;
+  text-align: center;
+}
+
+.emptyFilterText {
+  @include type.type-style('body-compact-01');
+  color: colors.$gray-70;
+  margin: 0;
 }
 
 .serviceChipContent {

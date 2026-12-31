@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { Button, Tag } from '@carbon/react';
+import { Button } from '@carbon/react';
 import { ArrowRight } from '@carbon/react/icons';
 import { useTranslation } from 'react-i18next';
 import { type Appointment } from '../../types';
@@ -12,6 +12,8 @@ interface DailyHourSummaryCardProps {
   appointments: Array<Appointment>;
   peakConcurrentCount: number;
   serviceColorMap?: Map<string, string>;
+  selectedServiceUuids?: ReadonlyArray<string>;
+  onSelectService?: (serviceUuid: string) => void;
   onOpenInTable: (hour: number) => void;
   openInTableRef: React.Ref<HTMLButtonElement>;
 }
@@ -21,6 +23,8 @@ const DailyHourSummaryCard: React.FC<DailyHourSummaryCardProps> = ({
   appointments,
   peakConcurrentCount,
   serviceColorMap,
+  selectedServiceUuids,
+  onSelectService,
   onOpenInTable,
   openInTableRef,
 }) => {
@@ -30,6 +34,11 @@ const DailyHourSummaryCard: React.FC<DailyHourSummaryCardProps> = ({
   const serviceBreakdown = useMemo(
     () => summarizeAppointmentsByService(appointments, fallbackServiceName, serviceColorMap),
     [appointments, fallbackServiceName, serviceColorMap],
+  );
+
+  const selectedServiceSet = useMemo(
+    () => new Set((selectedServiceUuids ?? []).filter(Boolean)),
+    [selectedServiceUuids],
   );
 
   return (
@@ -47,22 +56,43 @@ const DailyHourSummaryCard: React.FC<DailyHourSummaryCardProps> = ({
         })}
       </p>
       <div className={styles.serviceChips} data-testid={`hour-summary-services-${hour}`}>
-        {serviceBreakdown.map((service) => (
-          <Tag
-            key={service.key}
-            type="gray"
-            size="sm"
-            className={styles.serviceChip}
-            data-testid={`summary-service-chip-${service.key}`}>
-            <span className={styles.serviceChipContent}>
-              <ServiceColorSwatch color={service.color} testId={`summary-service-swatch-${service.key}`} />
-              <span>
-                <span className={styles.serviceChipName}>{service.name}</span>{' '}
-                <span className={styles.serviceChipCount}>{service.count}</span>
+        {serviceBreakdown.map((service) => {
+          const isFilterable = Boolean(service.uuid && onSelectService);
+          const isSelected = Boolean(service.uuid && selectedServiceSet.has(service.uuid));
+
+          return (
+            <button
+              key={service.key}
+              type="button"
+              disabled={!isFilterable}
+              aria-pressed={isFilterable ? isSelected : undefined}
+              aria-label={
+                isFilterable
+                  ? t('filterByServiceChip', 'Filter by {{serviceName}} ({{count}} appointments)', {
+                      serviceName: service.name,
+                      count: service.count,
+                      defaultValue_one: 'Filter by {{serviceName}} ({{count}} appointment)',
+                    })
+                  : undefined
+              }
+              className={styles.serviceChip}
+              data-testid={`summary-service-chip-${service.key}`}
+              style={service.color ? ({ '--service-color': service.color } as React.CSSProperties) : undefined}
+              onClick={() => {
+                if (isFilterable) {
+                  onSelectService?.(service.uuid);
+                }
+              }}>
+              <span className={styles.serviceChipContent}>
+                <ServiceColorSwatch color={service.color} testId={`summary-service-swatch-${service.key}`} />
+                <span>
+                  <span className={styles.serviceChipName}>{service.name}</span>{' '}
+                  <span className={styles.serviceChipCount}>{service.count}</span>
+                </span>
               </span>
-            </span>
-          </Tag>
-        ))}
+            </button>
+          );
+        })}
       </div>
       <Button
         ref={openInTableRef}
