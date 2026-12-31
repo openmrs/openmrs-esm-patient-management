@@ -89,7 +89,7 @@ describe('EndAppointmentModal', () => {
   it('sends one request on a double click while the first one is running', async () => {
     const user = userEvent.setup();
     vi.mocked(changeAppointmentStatus).mockClear();
-    vi.mocked(changeAppointmentStatus).mockReturnValue(new Promise(() => {}));
+    vi.mocked(changeAppointmentStatus).mockReturnValueOnce(new Promise(() => {}));
 
     render(<EndAppointmentModal appointmentUuid={'abc'} patientUuid={'123'} closeModal={closeModal} />);
 
