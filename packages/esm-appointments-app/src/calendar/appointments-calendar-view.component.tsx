@@ -143,6 +143,7 @@ const AppointmentsCalendarView: React.FC = () => {
             calendarSelectedDate={calendarSelectedDate}
             serviceColorMap={serviceColorMap}
             filters={filters}
+            onServiceFilterChange={setCalendarServiceUuids}
           />
         )}
       </div>
