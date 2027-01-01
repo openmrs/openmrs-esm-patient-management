@@ -56,14 +56,14 @@ const SummaryServiceChip: React.FC<SummaryServiceChipProps> = ({ service, isSele
         },
       );
 
-  // Keep a separate hidden label element so autoAlign's visibility:hidden on closed popover content
-  // does not wipe out the button's computed accessible name in AccName traversal.
+  // Carbon hides the tooltip text (visibility: hidden) when the chip scrolls off screen, which would
+  // leave the button with no accessible name. This hidden copy keeps the chip labelled, so don't remove it.
   return (
     <>
       <span id={labelId} className="cds--visually-hidden" aria-hidden="true">
         {chipLabel}
       </span>
-      <Tooltip label={chipLabel} align="bottom" autoAlign className={styles.serviceChipTooltip}>
+      <Tooltip label={chipLabel} align="bottom" autoAlign>
         <button
           type="button"
           aria-pressed={isSelected}

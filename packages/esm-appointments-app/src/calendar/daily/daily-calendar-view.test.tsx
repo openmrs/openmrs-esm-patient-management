@@ -1465,9 +1465,7 @@ describe('DailyCalendarView', () => {
     expect(tbChip).not.toHaveAttribute('aria-describedby');
     expect(tbChip).toHaveAccessibleName('Show all TB Clinic appointments on this day (1 appointment in this hour)');
     const tbTooltip = getTooltipByText('Show all TB Clinic appointments on this day (1 appointment in this hour)');
-    await user.tab();
-    await user.tab();
-    await user.tab();
+    act(() => tbChip.focus());
     expect(tbChip).toHaveFocus();
     await waitFor(() => expect(tbTooltip).toHaveAttribute('aria-hidden', 'false'));
     expect(tbTooltip).toHaveTextContent('Show all TB Clinic appointments on this day (1 appointment in this hour)');

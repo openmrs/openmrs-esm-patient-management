@@ -246,14 +246,6 @@
   margin-top: layout.$spacing-03;
 }
 
-.serviceChipTooltip {
-  max-width: 100%;
-
-  :global(.cds--tooltip-content) {
-    @include type.type-style('label-01');
-  }
-}
-
 .serviceChips button.serviceChip {
   appearance: none;
   font: inherit;
