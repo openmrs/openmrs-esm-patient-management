@@ -29,6 +29,7 @@ interface DailyCalendarViewProps {
   calendarSelectedDate: Dayjs;
   serviceColorMap?: Map<string, string>;
   filters?: AppointmentsCalendarFilters;
+  onServiceFilterChange: (selectedServiceUuids: Array<string>) => void;
 }
 
 export interface PlacedAppointment {
@@ -258,12 +259,31 @@ function buildSegments(
   return segments;
 }
 
-const DailyCalendarView: React.FC<DailyCalendarViewProps> = ({ calendarSelectedDate, serviceColorMap, filters }) => {
+const DailyCalendarView: React.FC<DailyCalendarViewProps> = ({
+  calendarSelectedDate,
+  serviceColorMap,
+  filters,
+  onServiceFilterChange,
+}) => {
   const { t } = useTranslation();
   const isoDate = calendarSelectedDate.format('YYYY-MM-DD');
   const dayStartMs = calendarSelectedDate.startOf('day').valueOf();
   const dayEndMs = calendarSelectedDate.add(1, 'day').startOf('day').valueOf();
   const { appointments, isLoading, error } = useAppointmentsByDate(isoDate, filters);
+  const activeServiceUuids = useMemo(() => filters?.serviceUuids ?? [], [filters?.serviceUuids]);
+
+  const handleSelectService = useCallback(
+    (serviceUuid: string) => {
+      if (!serviceUuid) {
+        return;
+      }
+      const nextUuids = activeServiceUuids.includes(serviceUuid)
+        ? activeServiceUuids.filter((uuid) => uuid !== serviceUuid)
+        : [...activeServiceUuids, serviceUuid];
+      onServiceFilterChange(nextUuids);
+    },
+    [activeServiceUuids, onServiceFilterChange],
+  );
   const [expandedHours, setExpandedHours] = useState<Set<number>>(() => new Set());
   const [selectedBusyHour, setSelectedBusyHour] = useState<number | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -389,6 +409,8 @@ const DailyCalendarView: React.FC<DailyCalendarViewProps> = ({ calendarSelectedD
     );
   }
 
+  const showFilteredEmptyState = activeServiceUuids.length > 0 && appointments.length === 0;
+
   return (
     <div ref={containerRef} tabIndex={-1} className={styles.viewRoot} data-testid="daily-calendar-root">
       {selectedBusyHour !== null ? (
@@ -400,6 +422,14 @@ const DailyCalendarView: React.FC<DailyCalendarViewProps> = ({ calendarSelectedD
           onSelectAppointment={handleSelectAppointment}
           onBackToDay={handleBackToDay}
         />
+      ) : showFilteredEmptyState ? (
+        <div className={styles.container}>
+          <div className={styles.emptyFilterNotice}>
+            <p className={styles.emptyFilterText}>
+              {t('noAppointmentsForSelectedService', 'No appointments scheduled for the selected service')}
+            </p>
+          </div>
+        </div>
       ) : (
         <div className={styles.container}>
           {segments.map((segment) => {
@@ -455,6 +485,8 @@ const DailyCalendarView: React.FC<DailyCalendarViewProps> = ({ calendarSelectedD
                       appointments={slot.appointments}
                       peakConcurrentCount={slot.peakConcurrentCount}
                       serviceColorMap={serviceColorMap}
+                      selectedServiceUuids={activeServiceUuids}
+                      onSelectService={handleSelectService}
                       onOpenInTable={handleOpenInTable}
                       openInTableRef={getOpenInTableRef(slot.hour)}
                     />

@@ -22,6 +22,7 @@ const mockLaunchWorkspace2 = vi.mocked(launchWorkspace2);
 
 const defaultProps = {
   calendarSelectedDate: dayjs('2026-06-09'),
+  onServiceFilterChange: vi.fn(),
 };
 
 const mockAppointment = (overrides: Partial<Appointment> = {}): Appointment => ({
@@ -339,12 +340,14 @@ describe('DailyCalendarView', () => {
       } as FetchResponse);
     });
 
-    const { rerender } = renderWithSwr(<DailyCalendarView calendarSelectedDate={dayjs('2026-06-09')} />);
+    const { rerender } = renderWithSwr(
+      <DailyCalendarView calendarSelectedDate={dayjs('2026-06-09')} onServiceFilterChange={vi.fn()} />,
+    );
     await screen.findByText('Day One Patient');
     await user.click(screen.getAllByRole('button', { name: 'Expand' })[0]);
     expect(screen.getByText('12 AM')).toBeInTheDocument();
 
-    rerender(<DailyCalendarView calendarSelectedDate={dayjs('2026-06-10')} />);
+    rerender(<DailyCalendarView calendarSelectedDate={dayjs('2026-06-10')} onServiceFilterChange={vi.fn()} />);
     await screen.findByText('Day Two Patient');
     await waitFor(() => expect(screen.queryByText('Day One Patient')).not.toBeInTheDocument());
     expect(screen.queryByText('12 AM')).not.toBeInTheDocument();
@@ -427,7 +430,7 @@ describe('DailyCalendarView', () => {
           ],
         } as FetchResponse);
 
-        renderWithSwr(<DailyCalendarView calendarSelectedDate={dayjs('2026-03-08')} />);
+        renderWithSwr(<DailyCalendarView calendarSelectedDate={dayjs('2026-03-08')} onServiceFilterChange={vi.fn()} />);
 
         const springCard = await screen.findByTestId('appointment-card-dst-spring-3am');
         const lateCard = await screen.findByTestId('appointment-card-dst-spring-1130pm');
@@ -464,7 +467,7 @@ describe('DailyCalendarView', () => {
           ],
         } as FetchResponse);
 
-        renderWithSwr(<DailyCalendarView calendarSelectedDate={dayjs('2026-11-01')} />);
+        renderWithSwr(<DailyCalendarView calendarSelectedDate={dayjs('2026-11-01')} onServiceFilterChange={vi.fn()} />);
 
         const fallCard = await screen.findByTestId('appointment-card-dst-fall-130am');
         const lateCard = await screen.findByTestId('appointment-card-dst-fall-1130pm');
@@ -513,7 +516,7 @@ describe('DailyCalendarView', () => {
           ],
         } as FetchResponse);
 
-        renderWithSwr(<DailyCalendarView calendarSelectedDate={dayjs('2026-11-01')} />);
+        renderWithSwr(<DailyCalendarView calendarSelectedDate={dayjs('2026-11-01')} onServiceFilterChange={vi.fn()} />);
 
         const spanCard = await screen.findByTestId('appointment-card-dst-span');
         const overlapCard = await screen.findByTestId('appointment-card-dst-overlap');
@@ -1251,7 +1254,7 @@ describe('DailyCalendarView', () => {
     expect(screen.getByTestId('busy-hour-table-view-9')).toBeInTheDocument();
 
     mockOpenmrsFetch.mockResolvedValue({ data: [] } as FetchResponse);
-    rerender(<DailyCalendarView calendarSelectedDate={dayjs('2026-06-10')} />);
+    rerender(<DailyCalendarView calendarSelectedDate={dayjs('2026-06-10')} onServiceFilterChange={vi.fn()} />);
 
     await waitFor(() => {
       expect(screen.queryByTestId('busy-hour-table-view-9')).not.toBeInTheDocument();
@@ -1390,5 +1393,120 @@ describe('DailyCalendarView', () => {
     expect(await screen.findByText('Gone Patient 1')).toBeInTheDocument();
     expect(screen.queryByTestId('hour-summary-card-9')).not.toBeInTheDocument();
     expect(screen.getByTestId('daily-calendar-root')).toHaveFocus();
+  });
+
+  it('renders busy-hour summary service chips as accessible toggle buttons and disables chips without a UUID', async () => {
+    const user = userEvent.setup();
+    const onServiceFilterChange = vi.fn();
+    const labService = { ...mockAppointment().service, uuid: 'svc-lab', name: 'Laboratory' };
+    const missingUuidService = { ...mockAppointment().service, uuid: '', name: 'Walk-in' };
+    const busyAppointments = [
+      ...[1, 2, 3, 4].map((index) =>
+        mockAppointment({
+          uuid: `lab-${index}`,
+          patient: { identifier: `L-${index}`, name: `Lab Patient ${index}`, uuid: `pat-l-${index}` },
+          service: labService,
+          startDateTime: new Date('2026-06-09T09:00:00').getTime(),
+          endDateTime: new Date('2026-06-09T09:30:00').getTime(),
+        }),
+      ),
+      mockAppointment({
+        uuid: 'walk-1',
+        patient: { identifier: 'W-1', name: 'Walk-in Patient 1', uuid: 'pat-w-1' },
+        service: missingUuidService,
+        startDateTime: new Date('2026-06-09T09:00:00').getTime(),
+        endDateTime: new Date('2026-06-09T09:30:00').getTime(),
+      }),
+    ];
+
+    mockOpenmrsFetch.mockResolvedValue({ data: busyAppointments } as FetchResponse);
+
+    renderWithSwr(
+      <DailyCalendarView
+        {...defaultProps}
+        filters={{ providerUuids: [], serviceUuids: [], locationUuids: [] }}
+        onServiceFilterChange={onServiceFilterChange}
+      />,
+    );
+
+    const labChip = await screen.findByTestId('summary-service-chip-svc-lab');
+    expect(labChip.tagName).toBe('BUTTON');
+    expect(labChip).toHaveAttribute('aria-pressed', 'false');
+    expect(labChip).toHaveAttribute('aria-label', 'Filter by Laboratory (4 appointments)');
+
+    const missingUuidChip = screen.getByTestId('summary-service-chip-Walk-in');
+    expect(missingUuidChip.tagName).toBe('BUTTON');
+    expect(missingUuidChip).toBeDisabled();
+    expect(missingUuidChip).not.toHaveAttribute('aria-pressed');
+
+    await user.click(labChip);
+    expect(onServiceFilterChange).toHaveBeenCalledWith(['svc-lab']);
+  });
+
+  it('toggles an active service chip off while keeping any other selected services', async () => {
+    const user = userEvent.setup();
+    const onServiceFilterChange = vi.fn();
+    const labService = { ...mockAppointment().service, uuid: 'svc-lab', name: 'Laboratory' };
+    const hivService = { ...mockAppointment().service, uuid: 'svc-hiv', name: 'HIV Clinic' };
+    const busyAppointments = [
+      ...[1, 2, 3].map((index) =>
+        mockAppointment({
+          uuid: `lab-t-${index}`,
+          service: labService,
+          startDateTime: new Date('2026-06-09T09:00:00').getTime(),
+          endDateTime: new Date('2026-06-09T09:30:00').getTime(),
+        }),
+      ),
+      ...[1, 2].map((index) =>
+        mockAppointment({
+          uuid: `hiv-t-${index}`,
+          service: hivService,
+          startDateTime: new Date('2026-06-09T09:00:00').getTime(),
+          endDateTime: new Date('2026-06-09T09:30:00').getTime(),
+        }),
+      ),
+    ];
+
+    mockOpenmrsFetch.mockResolvedValue({ data: busyAppointments } as FetchResponse);
+
+    const { rerender } = renderWithSwr(
+      <DailyCalendarView
+        {...defaultProps}
+        filters={{ providerUuids: [], serviceUuids: ['svc-lab', 'svc-hiv'], locationUuids: [] }}
+        onServiceFilterChange={onServiceFilterChange}
+      />,
+    );
+
+    const labChip = await screen.findByTestId('summary-service-chip-svc-lab');
+    const hivChip = screen.getByTestId('summary-service-chip-svc-hiv');
+    expect(labChip).toHaveAttribute('aria-pressed', 'true');
+    expect(hivChip).toHaveAttribute('aria-pressed', 'true');
+
+    await user.click(labChip);
+    expect(onServiceFilterChange).toHaveBeenLastCalledWith(['svc-hiv']);
+
+    rerender(
+      <DailyCalendarView
+        {...defaultProps}
+        filters={{ providerUuids: [], serviceUuids: ['svc-hiv'], locationUuids: [] }}
+        onServiceFilterChange={onServiceFilterChange}
+      />,
+    );
+
+    await user.click(await screen.findByTestId('summary-service-chip-svc-hiv'));
+    expect(onServiceFilterChange).toHaveBeenLastCalledWith([]);
+  });
+
+  it('shows a filtered empty message when a service filter returns no appointments', async () => {
+    mockOpenmrsFetch.mockResolvedValue({ data: [] } as FetchResponse);
+
+    renderWithSwr(
+      <DailyCalendarView
+        {...defaultProps}
+        filters={{ providerUuids: [], serviceUuids: ['svc-lab'], locationUuids: [] }}
+      />,
+    );
+
+    expect(await screen.findByText('No appointments scheduled for the selected service')).toBeInTheDocument();
   });
 });
