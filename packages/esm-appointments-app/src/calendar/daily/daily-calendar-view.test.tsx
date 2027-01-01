@@ -935,6 +935,7 @@ describe('DailyCalendarView', () => {
         hour={9}
         appointments={busyHourAppointments}
         peakConcurrentCount={5}
+        onSelectService={vi.fn()}
         onOpenInTable={onOpenInTable}
         openInTableRef={React.createRef<HTMLButtonElement>()}
       />,

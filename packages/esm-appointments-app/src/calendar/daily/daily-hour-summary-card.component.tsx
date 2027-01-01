@@ -10,13 +10,13 @@ import styles from './daily-calendar-view.scss';
 interface SummaryServiceChipProps {
   service: ServiceSummaryItem;
   isSelected: boolean;
-  onSelectService?: (serviceUuid: string) => void;
+  onSelectService: (serviceUuid: string) => void;
 }
 
 const SummaryServiceChip: React.FC<SummaryServiceChipProps> = ({ service, isSelected, onSelectService }) => {
   const { t } = useTranslation();
   const labelId = useId();
-  const isFilterable = Boolean(service.uuid && onSelectService);
+  const isFilterable = Boolean(service.uuid);
   const chipStyle = service.color ? ({ '--service-color': service.color } as React.CSSProperties) : undefined;
 
   const chipContent = (
@@ -71,7 +71,7 @@ const SummaryServiceChip: React.FC<SummaryServiceChipProps> = ({ service, isSele
           className={styles.serviceChip}
           data-testid={`summary-service-chip-${service.key}`}
           style={chipStyle}
-          onClick={() => onSelectService?.(service.uuid)}>
+          onClick={() => onSelectService(service.uuid)}>
           {chipContent}
         </button>
       </Tooltip>
@@ -85,7 +85,7 @@ interface DailyHourSummaryCardProps {
   peakConcurrentCount: number;
   serviceColorMap?: Map<string, string>;
   selectedServiceUuids?: ReadonlyArray<string>;
-  onSelectService?: (serviceUuid: string) => void;
+  onSelectService: (serviceUuid: string) => void;
   onOpenInTable: (hour: number) => void;
   openInTableRef: React.Ref<HTMLButtonElement>;
 }
