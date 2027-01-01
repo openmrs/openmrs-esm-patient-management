@@ -60,7 +60,7 @@ const SummaryServiceChip: React.FC<SummaryServiceChipProps> = ({ service, isSele
   // does not wipe out the button's computed accessible name in AccName traversal.
   return (
     <>
-      <span id={labelId} className={styles.visuallyHidden} aria-hidden="true">
+      <span id={labelId} className="cds--visually-hidden" aria-hidden="true">
         {chipLabel}
       </span>
       <Tooltip label={chipLabel} align="bottom" autoAlign className={styles.serviceChipTooltip}>
