@@ -10,6 +10,7 @@ export interface PatientRegistrationContextProps {
   inEditMode: boolean;
   initialFormValues: FormValues;
   setCapturePhotoProps(value: SetStateAction<CapturePhotoProps>): void;
+  setIsPhotoDeleted?: React.Dispatch<SetStateAction<boolean>>;
   setFieldTouched: FormHelpers['setFieldTouched'];
   setFieldValue: FormHelpers['setFieldValue'];
   setInitialFormValues?: React.Dispatch<SetStateAction<FormValues>>;

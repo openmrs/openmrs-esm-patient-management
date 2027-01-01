@@ -314,6 +314,7 @@ describe('NameField', () => {
   describe('Photo capture', () => {
     it('touches photo without revalidation', () => {
       const setCapturePhotoProps = vi.fn();
+      const setIsPhotoDeleted = vi.fn();
       const setFieldTouched = vi.fn();
       mockUseConfig.mockReturnValue({
         ...getDefaultsFromConfigSchema(esmPatientRegistrationSchema),
@@ -332,7 +333,7 @@ describe('NameField', () => {
 
       renderWithRegistrationForm(<NameField />, {
         initialValues: { givenName: '', familyName: '', attributes: {} },
-        contextValues: { setCapturePhotoProps, setFieldTouched },
+        contextValues: { setCapturePhotoProps, setIsPhotoDeleted, setFieldTouched },
       });
 
       const state = (mockExtensionSlot.mock.calls.at(-1)[0] as any).state;
@@ -342,6 +343,57 @@ describe('NameField', () => {
         imageData: 'data:image/png;base64,abc',
         dateTime: '2026-01-01',
       });
+      expect(setIsPhotoDeleted).toHaveBeenCalledWith(false);
+      expect(setFieldTouched).toHaveBeenCalledWith('photo', true, false);
+    });
+
+    it('clears staged photo and marks deletion only when an existing photo is present', () => {
+      const setCapturePhotoProps = vi.fn();
+      const setIsPhotoDeleted = vi.fn();
+      const setFieldTouched = vi.fn();
+      mockUseConfig.mockReturnValue({
+        ...getDefaultsFromConfigSchema(esmPatientRegistrationSchema),
+        fieldConfigurations: {
+          name: {
+            displayCapturePhoto: true,
+            allowUnidentifiedPatients: true,
+            defaultUnknownGivenName: 'UNKNOWN',
+            defaultUnknownFamilyName: 'UNKNOWN',
+            displayMiddleName: true,
+            displayReverseFieldOrder: false,
+          },
+        } as RegistrationConfig['fieldConfigurations'],
+      });
+      mockExtensionSlot.mockImplementation((() => null) as any);
+
+      const { unmount } = renderWithRegistrationForm(<NameField />, {
+        initialValues: { givenName: '', familyName: '', attributes: {} },
+        contextValues: { currentPhoto: undefined, setCapturePhotoProps, setIsPhotoDeleted, setFieldTouched },
+      });
+
+      (mockExtensionSlot.mock.calls.at(-1)[0] as any).state.onDeletePhoto();
+      expect(setCapturePhotoProps).toHaveBeenCalledWith(null);
+      expect(setIsPhotoDeleted).toHaveBeenCalledWith(false);
+      expect(setFieldTouched).toHaveBeenCalledWith('photo', true, false);
+
+      unmount();
+      setCapturePhotoProps.mockClear();
+      setIsPhotoDeleted.mockClear();
+      setFieldTouched.mockClear();
+
+      renderWithRegistrationForm(<NameField />, {
+        initialValues: { givenName: '', familyName: '', attributes: {} },
+        contextValues: {
+          currentPhoto: 'https://example.org/patient-photo.png',
+          setCapturePhotoProps,
+          setIsPhotoDeleted,
+          setFieldTouched,
+        },
+      });
+
+      (mockExtensionSlot.mock.calls.at(-1)[0] as any).state.onDeletePhoto();
+      expect(setCapturePhotoProps).toHaveBeenCalledWith(null);
+      expect(setIsPhotoDeleted).toHaveBeenCalledWith(true);
       expect(setFieldTouched).toHaveBeenCalledWith('photo', true, false);
     });
   });

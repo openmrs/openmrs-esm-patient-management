@@ -131,6 +131,31 @@ export async function savePatientPhoto(
   });
 }
 
+export async function deletePatientPhoto(patientUuid: string, conceptUuid: string) {
+  const abortController = new AbortController();
+  const response = await openmrsFetch<{ results: Array<{ uuid: string }> }>(
+    `${restBaseUrl}/obs?patient=${patientUuid}&concept=${conceptUuid}&v=custom:(uuid)`,
+    {
+      signal: abortController.signal,
+    },
+  );
+
+  const photoObsUuids = response?.data?.results?.map((obs) => obs.uuid).filter(Boolean) ?? [];
+  const results = await Promise.allSettled(
+    photoObsUuids.map((obsUuid) =>
+      openmrsFetch(`${restBaseUrl}/obs/${obsUuid}`, {
+        method: 'DELETE',
+        signal: abortController.signal,
+      }),
+    ),
+  );
+  const rejectedResult = results.find((result): result is PromiseRejectedResult => result.status === 'rejected');
+
+  if (rejectedResult) {
+    throw rejectedResult.reason;
+  }
+}
+
 export async function fetchPerson(query: string, abortController: AbortController) {
   const [patientsRes, personsRes] = await Promise.all([
     openmrsFetch(`${restBaseUrl}/patient?q=${query}`, {

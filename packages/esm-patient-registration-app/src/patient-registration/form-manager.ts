@@ -20,6 +20,7 @@ import {
 import {
   addPatientIdentifier,
   deletePatientIdentifier,
+  deletePatientPhoto,
   deletePersonName,
   deleteRelationship,
   generateIdentifier,
@@ -59,6 +60,7 @@ export type SavePatientForm = (
   currentUser: Session,
   config: RegistrationConfig,
   savePatientTransactionManager: SavePatientTransactionManager,
+  isPhotoDeleted?: boolean,
 ) => Promise<string | void>;
 
 export class FormManager {
@@ -72,6 +74,7 @@ export class FormManager {
     currentUser,
     config,
     savePatientTransactionManager,
+    isPhotoDeleted,
   ) => {
     const patientIdentifiers: Array<PatientIdentifier> = await FormManager.savePatientIdentifiers(
       isNewPatient,
@@ -106,14 +109,18 @@ export class FormManager {
 
       const { patientPhotoConceptUuid } = await getConfig<StyleguideConfigObject>('@openmrs/esm-styleguide');
 
-      if (patientPhotoConceptUuid && capturePhotoProps?.imageData) {
-        await savePatientPhoto(
-          savePatientResponse.data.uuid,
-          capturePhotoProps.imageData,
-          `${restBaseUrl}/obs`,
-          capturePhotoProps.dateTime || new Date().toISOString(),
-          patientPhotoConceptUuid,
-        );
+      if (patientPhotoConceptUuid) {
+        if (capturePhotoProps?.imageData) {
+          await savePatientPhoto(
+            savePatientResponse.data.uuid,
+            capturePhotoProps.imageData,
+            `${restBaseUrl}/obs`,
+            capturePhotoProps.dateTime || new Date().toISOString(),
+            patientPhotoConceptUuid,
+          );
+        } else if (!isNewPatient && isPhotoDeleted) {
+          await deletePatientPhoto(savePatientResponse.data.uuid, patientPhotoConceptUuid);
+        }
       }
     }
 
