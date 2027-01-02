@@ -935,6 +935,7 @@ describe('DailyCalendarView', () => {
         hour={9}
         appointments={busyHourAppointments}
         peakConcurrentCount={5}
+        onSelectService={vi.fn()}
         onOpenInTable={onOpenInTable}
         openInTableRef={React.createRef<HTMLButtonElement>()}
       />,
@@ -1395,10 +1396,11 @@ describe('DailyCalendarView', () => {
     expect(screen.getByTestId('daily-calendar-root')).toHaveFocus();
   });
 
-  it('renders busy-hour summary service chips as accessible toggle buttons and disables chips without a UUID', async () => {
+  it('renders busy-hour summary service chips as accessible toggle buttons with whole-day tooltips and disables chips without a UUID', async () => {
     const user = userEvent.setup();
     const onServiceFilterChange = vi.fn();
     const labService = { ...mockAppointment().service, uuid: 'svc-lab', name: 'Laboratory' };
+    const tbService = { ...mockAppointment().service, uuid: 'svc-tb', name: 'TB Clinic' };
     const missingUuidService = { ...mockAppointment().service, uuid: '', name: 'Walk-in' };
     const busyAppointments = [
       ...[1, 2, 3, 4].map((index) =>
@@ -1410,6 +1412,13 @@ describe('DailyCalendarView', () => {
           endDateTime: new Date('2026-06-09T09:30:00').getTime(),
         }),
       ),
+      mockAppointment({
+        uuid: 'tb-1',
+        patient: { identifier: 'T-1', name: 'TB Patient 1', uuid: 'pat-t-1' },
+        service: tbService,
+        startDateTime: new Date('2026-06-09T09:00:00').getTime(),
+        endDateTime: new Date('2026-06-09T09:30:00').getTime(),
+      }),
       mockAppointment({
         uuid: 'walk-1',
         patient: { identifier: 'W-1', name: 'Walk-in Patient 1', uuid: 'pat-w-1' },
@@ -1432,18 +1441,122 @@ describe('DailyCalendarView', () => {
     const labChip = await screen.findByTestId('summary-service-chip-svc-lab');
     expect(labChip.tagName).toBe('BUTTON');
     expect(labChip).toHaveAttribute('aria-pressed', 'false');
-    expect(labChip).toHaveAttribute('aria-label', 'Filter by Laboratory (4 appointments)');
+    expect(labChip).not.toHaveAttribute('aria-label');
+    expect(labChip).not.toHaveAttribute('aria-describedby');
+    expect(labChip).toHaveAccessibleName('Show all Laboratory appointments on this day (4 appointments in this hour)');
+    expect(
+      screen.getByRole('button', {
+        name: 'Show all Laboratory appointments on this day (4 appointments in this hour)',
+      }),
+    ).toBe(labChip);
+
+    const getTooltipByText = (text: string) =>
+      screen.getAllByRole('tooltip', { hidden: true }).find((el) => el.textContent === text);
+
+    const labTooltip = getTooltipByText('Show all Laboratory appointments on this day (4 appointments in this hour)');
+    expect(labTooltip).toHaveAttribute('aria-hidden', 'true');
+    await user.hover(labChip);
+    await waitFor(() => expect(labTooltip).toHaveAttribute('aria-hidden', 'false'));
+    expect(labTooltip).toHaveTextContent('Show all Laboratory appointments on this day (4 appointments in this hour)');
+    await user.unhover(labChip);
+    await waitFor(() => expect(labTooltip).toHaveAttribute('aria-hidden', 'true'));
+
+    const tbChip = screen.getByTestId('summary-service-chip-svc-tb');
+    expect(tbChip).toHaveAttribute('aria-pressed', 'false');
+    expect(tbChip).not.toHaveAttribute('aria-describedby');
+    expect(tbChip).toHaveAccessibleName('Show all TB Clinic appointments on this day (1 appointment in this hour)');
+    const tbTooltip = getTooltipByText('Show all TB Clinic appointments on this day (1 appointment in this hour)');
+    act(() => tbChip.focus());
+    expect(tbChip).toHaveFocus();
+    await waitFor(() => expect(tbTooltip).toHaveAttribute('aria-hidden', 'false'));
+    expect(tbTooltip).toHaveTextContent('Show all TB Clinic appointments on this day (1 appointment in this hour)');
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(tbTooltip).toHaveAttribute('aria-hidden', 'true'));
 
     const missingUuidChip = screen.getByTestId('summary-service-chip-Walk-in');
     expect(missingUuidChip.tagName).toBe('BUTTON');
     expect(missingUuidChip).toBeDisabled();
     expect(missingUuidChip).not.toHaveAttribute('aria-pressed');
+    expect(missingUuidChip).not.toHaveAttribute('aria-labelledby');
+    expect(missingUuidChip).toHaveAccessibleName('Walk-in 1');
 
     await user.click(labChip);
     expect(onServiceFilterChange).toHaveBeenCalledWith(['svc-lab']);
   });
 
-  it('toggles an active service chip off while keeping any other selected services', async () => {
+  it('filters the whole day when clicking a service chip even when appointments exist in another hour', async () => {
+    const user = userEvent.setup();
+    const onServiceFilterChange = vi.fn();
+    const labService = { ...mockAppointment().service, uuid: 'svc-lab', name: 'Laboratory' };
+    const hivService = { ...mockAppointment().service, uuid: 'svc-hiv', name: 'HIV Clinic' };
+    const labAppointments = [
+      ...[1, 2, 3].map((index) =>
+        mockAppointment({
+          uuid: `lab-9am-${index}`,
+          patient: { identifier: `L9-${index}`, name: `Lab Morning ${index}`, uuid: `pat-l9-${index}` },
+          service: labService,
+          startDateTime: new Date('2026-06-09T09:00:00').getTime(),
+          endDateTime: new Date('2026-06-09T09:30:00').getTime(),
+        }),
+      ),
+      mockAppointment({
+        uuid: 'lab-2pm',
+        patient: { identifier: 'L14-1', name: 'Lab Afternoon', uuid: 'pat-l14-1' },
+        service: labService,
+        startDateTime: new Date('2026-06-09T14:00:00').getTime(),
+        endDateTime: new Date('2026-06-09T14:30:00').getTime(),
+      }),
+    ];
+    const hivAppointments = [1, 2].map((index) =>
+      mockAppointment({
+        uuid: `hiv-9am-${index}`,
+        patient: { identifier: `H9-${index}`, name: `HIV Morning ${index}`, uuid: `pat-h9-${index}` },
+        service: hivService,
+        startDateTime: new Date('2026-06-09T09:00:00').getTime(),
+        endDateTime: new Date('2026-06-09T09:30:00').getTime(),
+      }),
+    );
+    const allAppointments = [...labAppointments, ...hivAppointments];
+
+    mockOpenmrsFetch.mockImplementation((url) => {
+      const requestUrl = String(url);
+      if (requestUrl.includes('serviceUuids=svc-lab')) {
+        return Promise.resolve({ data: labAppointments } as FetchResponse);
+      }
+      return Promise.resolve({ data: allAppointments } as FetchResponse);
+    });
+
+    const { rerender } = renderWithSwr(
+      <DailyCalendarView
+        {...defaultProps}
+        filters={{ providerUuids: [], serviceUuids: [], locationUuids: [] }}
+        onServiceFilterChange={onServiceFilterChange}
+      />,
+    );
+
+    const labChip = await screen.findByTestId('summary-service-chip-svc-lab');
+    expect(labChip).toHaveTextContent('Laboratory 3');
+    expect(labChip).toHaveAccessibleName('Show all Laboratory appointments on this day (3 appointments in this hour)');
+
+    await user.click(labChip);
+    expect(onServiceFilterChange).toHaveBeenCalledWith(['svc-lab']);
+
+    rerender(
+      <DailyCalendarView
+        {...defaultProps}
+        filters={{ providerUuids: [], serviceUuids: ['svc-lab'], locationUuids: [] }}
+        onServiceFilterChange={onServiceFilterChange}
+      />,
+    );
+
+    expect(await screen.findByText('Lab Morning 1')).toBeInTheDocument();
+    expect(screen.getByText('Lab Morning 2')).toBeInTheDocument();
+    expect(screen.getByText('Lab Morning 3')).toBeInTheDocument();
+    expect(screen.getByText('Lab Afternoon')).toBeInTheDocument();
+    expect(screen.queryByTestId('hour-summary-card-9')).not.toBeInTheDocument();
+  });
+
+  it('toggles an active service chip off while keeping any other selected services and updates tooltip copy when selected', async () => {
     const user = userEvent.setup();
     const onServiceFilterChange = vi.fn();
     const labService = { ...mockAppointment().service, uuid: 'svc-lab', name: 'Laboratory' };
@@ -1481,6 +1594,15 @@ describe('DailyCalendarView', () => {
     const hivChip = screen.getByTestId('summary-service-chip-svc-hiv');
     expect(labChip).toHaveAttribute('aria-pressed', 'true');
     expect(hivChip).toHaveAttribute('aria-pressed', 'true');
+    expect(labChip).toHaveAccessibleName('Stop filtering by Laboratory');
+    expect(hivChip).toHaveAccessibleName('Stop filtering by HIV Clinic');
+
+    const labTooltip = screen
+      .getAllByRole('tooltip', { hidden: true })
+      .find((el) => el.textContent === 'Stop filtering by Laboratory');
+    await user.hover(labChip);
+    await waitFor(() => expect(labTooltip).toHaveAttribute('aria-hidden', 'false'));
+    expect(labTooltip).toHaveTextContent('Stop filtering by Laboratory');
 
     await user.click(labChip);
     expect(onServiceFilterChange).toHaveBeenLastCalledWith(['svc-hiv']);
@@ -1493,7 +1615,11 @@ describe('DailyCalendarView', () => {
       />,
     );
 
-    await user.click(await screen.findByTestId('summary-service-chip-svc-hiv'));
+    const updatedLabChip = await screen.findByTestId('summary-service-chip-svc-lab');
+    expect(updatedLabChip).toHaveAccessibleName(
+      'Show all Laboratory appointments on this day (3 appointments in this hour)',
+    );
+    await user.click(screen.getByTestId('summary-service-chip-svc-hiv'));
     expect(onServiceFilterChange).toHaveBeenLastCalledWith([]);
   });
 
