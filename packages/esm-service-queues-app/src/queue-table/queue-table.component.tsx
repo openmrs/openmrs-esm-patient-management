@@ -5,7 +5,6 @@ import {
   DataTable,
   DataTableSkeleton,
   InlineLoading,
-  Pagination,
   Table,
   TableBody,
   TableCell,
@@ -23,6 +22,7 @@ import {
 import { isDesktop, useLayoutType, usePagination } from '@openmrs/esm-framework';
 import { type QueueEntry, type QueueTableColumn } from '../types';
 import { useColumns } from './cells/columns.resource';
+import TranslatedPagination from './translated-pagination.component';
 import styles from './queue-table.scss';
 
 interface QueueTableProps {
@@ -172,9 +172,7 @@ function QueueTable({
             </div>
           )}
           {paginated && (
-            <Pagination
-              forwardText={t('nextPage', 'Next page')}
-              backwardText={t('previousPage', 'Previous page')}
+            <TranslatedPagination
               page={currentPage}
               pageSize={currentPageSize}
               pageSizes={pageSizes}
