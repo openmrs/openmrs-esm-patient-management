@@ -28,7 +28,6 @@ export async function saveBed({ bedPayload }: { bedPayload: BedPostPayload }): P
       bedType: bedPayload.bedType,
       row: bedPayload.row,
       column: bedPayload.column,
-      status: bedPayload.status,
       locationUuid: bedPayload.locationUuid,
     },
   });
@@ -57,7 +56,6 @@ export async function editBed({
       bedType: bedPayload.bedType,
       row: bedPayload.row,
       column: bedPayload.column,
-      status: bedPayload.status,
       locationUuid: bedPayload.locationUuid,
     },
   });

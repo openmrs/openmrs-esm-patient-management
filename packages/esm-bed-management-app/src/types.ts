@@ -76,6 +76,7 @@ export type Location = {
 
 export type BedFetchResponse = {
   results: Array<Bed>;
+  links?: Array<{ rel: string; uri: string }>;
 };
 
 export interface Bed {
@@ -126,7 +127,6 @@ export interface BedPostPayload {
   bedType: string;
   row: number;
   column: number;
-  status?: string;
   locationUuid: string;
   bedTag?: BedTag[];
 }

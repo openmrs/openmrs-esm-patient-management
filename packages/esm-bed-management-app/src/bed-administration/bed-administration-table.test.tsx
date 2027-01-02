@@ -58,23 +58,26 @@ const defaultHookReturn = {
   errorFetchingBedsGroupedByLocation: null,
 };
 
+const wardProps = { locationUuid: 'location-uuid-1', locationName: 'Ward A' };
+
 describe('BedAdministrationTable', () => {
   beforeEach(() => {
     mockUseBedsGroupedByLocation.mockReturnValue(defaultHookReturn);
+    mockMutateBeds.mockClear();
   });
 
   it('renders table headers correctly', () => {
-    renderWithSwr(<BedAdministrationTable />);
+    renderWithSwr(<BedAdministrationTable {...wardProps} />);
 
     expect(screen.getByRole('columnheader', { name: /bed id/i })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: /location/i })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: /occupancy status/i })).toBeInTheDocument();
-    expect(screen.getByRole('columnheader', { name: /allocated/i })).toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: /allocated/i })).not.toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: /actions/i })).toBeInTheDocument();
   });
 
   it('renders bed data in table rows', () => {
-    renderWithSwr(<BedAdministrationTable />);
+    renderWithSwr(<BedAdministrationTable {...wardProps} />);
 
     expect(screen.getByRole('cell', { name: 'BED-001' })).toBeInTheDocument();
     expect(screen.getByRole('cell', { name: 'BED-002' })).toBeInTheDocument();
@@ -90,7 +93,7 @@ describe('BedAdministrationTable', () => {
       isLoadingBedsGroupedByLocation: true,
     });
 
-    renderWithSwr(<BedAdministrationTable />);
+    renderWithSwr(<BedAdministrationTable {...wardProps} />);
 
     expect(screen.getByRole('progressbar')).toBeInTheDocument();
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
@@ -103,7 +106,7 @@ describe('BedAdministrationTable', () => {
       errorFetchingBedsGroupedByLocation: new Error('Failed to fetch beds'),
     });
 
-    renderWithSwr(<BedAdministrationTable />);
+    renderWithSwr(<BedAdministrationTable {...wardProps} />);
 
     expect(screen.getByText(/error state/i)).toBeInTheDocument();
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
@@ -129,7 +132,7 @@ describe('BedAdministrationTable', () => {
       ],
     });
 
-    renderWithSwr(<BedAdministrationTable />);
+    renderWithSwr(<BedAdministrationTable {...wardProps} />);
 
     const dropdown = screen.getByRole('combobox', { name: /filter by occupancy status/i });
     await user.click(dropdown);
@@ -141,7 +144,7 @@ describe('BedAdministrationTable', () => {
   it('filters beds by occupancy status', async () => {
     const user = userEvent.setup();
 
-    renderWithSwr(<BedAdministrationTable />);
+    renderWithSwr(<BedAdministrationTable {...wardProps} />);
 
     const dropdown = screen.getByRole('combobox', { name: /filter by occupancy status/i });
     await user.click(dropdown);
@@ -155,7 +158,7 @@ describe('BedAdministrationTable', () => {
   it('launches add bed workspace when "Add bed" button is clicked', async () => {
     const user = userEvent.setup();
 
-    renderWithSwr(<BedAdministrationTable />);
+    renderWithSwr(<BedAdministrationTable {...wardProps} />);
 
     const addBedButton = screen.getAllByRole('button', { name: /add bed/i })[0];
     await user.click(addBedButton);
@@ -169,7 +172,7 @@ describe('BedAdministrationTable', () => {
   it('launches edit bed workspace with bed data when edit button is clicked', async () => {
     const user = userEvent.setup();
 
-    renderWithSwr(<BedAdministrationTable />);
+    renderWithSwr(<BedAdministrationTable {...wardProps} />);
 
     const editButtons = screen.getAllByRole('button', { name: /edit bed/i });
     await user.click(editButtons[0]);
@@ -189,14 +192,14 @@ describe('BedAdministrationTable', () => {
       isValidatingBedsGroupedByLocation: true,
     });
 
-    renderWithSwr(<BedAdministrationTable />);
+    renderWithSwr(<BedAdministrationTable {...wardProps} />);
 
     expect(screen.getByTitle(/loading/i)).toBeInTheDocument();
   });
 
   it('opens deletion confirmation for the selected available bed', async () => {
     const user = userEvent.setup();
-    renderWithSwr(<BedAdministrationTable />);
+    renderWithSwr(<BedAdministrationTable {...wardProps} />);
 
     await user.click(screen.getAllByRole('button', { name: 'Delete bed' })[0]);
 
@@ -208,21 +211,82 @@ describe('BedAdministrationTable', () => {
   });
 
   it('disables deletion of occupied beds', () => {
-    renderWithSwr(<BedAdministrationTable />);
+    renderWithSwr(<BedAdministrationTable {...wardProps} />);
     expect(screen.getByRole('button', { name: 'Occupied beds cannot be deleted' })).toBeDisabled();
   });
 
-  it('renders the page header with correct title', () => {
-    renderWithSwr(<BedAdministrationTable />);
+  it('titles the table without a page header of its own', () => {
+    renderWithSwr(<BedAdministrationTable {...wardProps} />);
 
-    expect(screen.getByRole('heading', { name: 'Bed allocation', level: 1 })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Beds' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
+  });
+
+  it('orders beds by bed number, treating digits as numbers', () => {
+    const [firstBed] = mockBeds[0];
+    mockUseBedsGroupedByLocation.mockReturnValue({
+      ...defaultHookReturn,
+      bedsGroupedByLocation: [
+        [
+          { ...firstBed, id: 4, uuid: 'bed-uuid-4', bedNumber: 'B10' },
+          { ...firstBed, id: 5, uuid: 'bed-uuid-5', bedNumber: 'B9' },
+        ],
+        [{ ...firstBed, id: 6, uuid: 'bed-uuid-6', bedNumber: 'B2' }],
+      ],
+    });
+
+    renderWithSwr(<BedAdministrationTable {...wardProps} />);
+
+    const bedNumbers = screen
+      .getAllByRole('row')
+      .slice(1)
+      .map((row) => within(row).getAllByRole('cell')[0].textContent);
+    expect(bedNumbers).toEqual(['B2', 'B9', 'B10']);
   });
 
   //though only 3 beds are there in mock data and Carbon's Pagination will be disabled,but it will still be present in the DOM and the test checks toBeInTheDocument() so test passes
   it('renders pagination when beds are present', () => {
-    renderWithSwr(<BedAdministrationTable />);
+    renderWithSwr(<BedAdministrationTable {...wardProps} />);
 
     expect(screen.getByRole('button', { name: /next page/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /previous page/i })).toBeInTheDocument();
+  });
+
+  it('shows only beds for the given ward location', () => {
+    mockUseBedsGroupedByLocation.mockReturnValue({
+      ...defaultHookReturn,
+      bedsGroupedByLocation: [mockBeds[0]],
+    });
+
+    renderWithSwr(<BedAdministrationTable {...wardProps} />);
+
+    expect(mockUseBedsGroupedByLocation).toHaveBeenCalledWith('location-uuid-1', 'Ward A');
+    expect(screen.getByRole('cell', { name: 'BED-001' })).toBeInTheDocument();
+    expect(screen.getByRole('cell', { name: 'BED-002' })).toBeInTheDocument();
+    expect(screen.queryByRole('cell', { name: 'BED-003' })).not.toBeInTheDocument();
+  });
+
+  it('refetches beds when the ward app reports a change to the ward', () => {
+    const { rerender } = renderWithSwr(
+      <BedAdministrationTable {...wardProps} admissionLocation={{ occupiedBeds: 0 }} />,
+    );
+    mockMutateBeds.mockClear();
+
+    rerender(<BedAdministrationTable {...wardProps} admissionLocation={{ occupiedBeds: 1 }} />);
+
+    expect(mockMutateBeds).toHaveBeenCalledTimes(1);
+  });
+
+  it('defaults the add bed location to the given ward location', async () => {
+    const user = userEvent.setup();
+
+    renderWithSwr(<BedAdministrationTable {...wardProps} />);
+
+    await user.click(screen.getAllByRole('button', { name: /add bed/i })[0]);
+
+    expect(mockLaunchWorkspace2).toHaveBeenCalledWith('bed-form-workspace', {
+      mutateBeds: mockMutateBeds,
+      defaultLocation: { uuid: 'location-uuid-1', display: 'Ward A' },
+    });
   });
 });

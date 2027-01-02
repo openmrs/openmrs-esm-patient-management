@@ -11,6 +11,7 @@ import type {
   Workspace2DefinitionProps,
 } from '@openmrs/esm-framework';
 import type React from 'react';
+import type { WardLocation } from '../hooks/useWardLocation';
 import type { useWardPatientGrouping } from '../hooks/useWardPatientGrouping';
 
 interface WardPatientCardProps {
@@ -275,6 +276,7 @@ export type WardPatientGroupDetails = ReturnType<typeof useWardPatientGrouping>;
 export interface WardViewContext {
   wardPatientGroupDetails: WardPatientGroupDetails;
   WardPatientHeader: React.ComponentType<WardPatientCardProps>;
+  wardLocation?: WardLocation;
   [key: string]: unknown;
   [key: number]: unknown;
   [key: symbol]: unknown;

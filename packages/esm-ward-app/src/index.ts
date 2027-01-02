@@ -20,12 +20,20 @@ const options = {
 };
 const swrRefreshIntervalInMs = 60000;
 
-export const root = getAsyncLifecycle(() => import('./root.component'), options);
+const wardHomeOptions = {
+  ...options,
+  swrConfig: {
+    refreshInterval: swrRefreshIntervalInMs,
+  },
+};
+
+export const root = getAsyncLifecycle(() => import('./root.component'), wardHomeOptions);
 
 // t('wards', 'Wards')
 export const wardDashboardLink = getSyncLifecycle(createDashboardLink(dashboardMeta), options);
 
-export const wardView = getAsyncLifecycle(() => import('./ward-view/ward-view.component'), options);
+// The ward home without the router, for distributions that mount the ward app outside of the home app
+export const wardView = getAsyncLifecycle(() => import('./ward-home/ward-home.component'), wardHomeOptions);
 
 export const admissionRequestWorkspace = getAsyncLifecycle(
   () => import('./ward-workspace/admission-request-workspace/admission-requests.workspace'),
