@@ -43,6 +43,7 @@ const NewBedTypeForm: React.FC<BedTypeFormProps> = ({ mutate, closeModal }) => {
             }),
           });
           mutate();
+          closeModal();
         })
         .catch((error) => {
           showSnackbar({
@@ -50,8 +51,7 @@ const NewBedTypeForm: React.FC<BedTypeFormProps> = ({ mutate, closeModal }) => {
             title: t('errorCreatingBedType', 'Error creating bed type'),
             subtitle: error?.responseBody?.error?.message ?? error?.message,
           });
-        })
-        .finally(closeModal);
+        });
     },
     [closeModal, t, mutate],
   );

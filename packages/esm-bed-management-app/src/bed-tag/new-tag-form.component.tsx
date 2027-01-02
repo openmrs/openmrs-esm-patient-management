@@ -39,6 +39,7 @@ const NewTagForm: React.FC<BedTagFormProps> = ({ closeModal, mutate }) => {
             }),
           });
           mutate();
+          closeModal();
         })
         .catch((error) => {
           showSnackbar({
@@ -46,8 +47,7 @@ const NewTagForm: React.FC<BedTagFormProps> = ({ closeModal, mutate }) => {
             title: t('errorCreatingForm', 'Error creating bed'),
             subtitle: error?.message,
           });
-        })
-        .finally(closeModal);
+        });
     },
     [closeModal, t, mutate],
   );

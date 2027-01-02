@@ -39,6 +39,7 @@ const EditBedTypeForm: React.FC<EditBedTypeFormProps> = ({ editData, mutate, clo
           });
 
           mutate();
+          closeModal();
         })
         .catch((error) => {
           showSnackbar({
@@ -46,8 +47,7 @@ const EditBedTypeForm: React.FC<EditBedTypeFormProps> = ({ editData, mutate, clo
             subtitle: error?.responseBody?.error?.message ?? error?.message,
             kind: 'error',
           });
-        })
-        .finally(closeModal);
+        });
     },
     [editData.uuid, t, mutate, closeModal],
   );
