@@ -17,12 +17,13 @@ const ScheduledAppointments: React.FC<{}> = () => {
   const { appointmentServiceTypes } = useAppointmentsStore();
   const selectedDate = useSelectedDate();
 
-  const { appointmentList: appointmentsForSelectedDate, isLoading, error } = useAppointmentList(selectedDate);
-
-  const appointmentForSelectedDateFilteredByServiceTypes =
-    appointmentServiceTypes.length > 0
-      ? appointmentsForSelectedDate.filter(({ service }) => appointmentServiceTypes.includes(service.uuid))
-      : appointmentsForSelectedDate;
+  const {
+    appointmentList: appointmentForSelectedDateFilteredByServiceTypes,
+    isLoading,
+    error,
+  } = useAppointmentList(selectedDate, {
+    serviceUuids: appointmentServiceTypes,
+  });
 
   useDefineAppContext<AppointmentsAppContext>('appointments', {
     appointmentForSelectedDateFilteredByServiceTypes,

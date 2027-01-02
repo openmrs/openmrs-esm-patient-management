@@ -1,16 +1,93 @@
-import React, { useMemo } from 'react';
-import { Tag } from '@carbon/react';
+import React, { useId, useMemo } from 'react';
+import { Button, Tooltip } from '@carbon/react';
+import { ArrowRight } from '@carbon/react/icons';
 import { useTranslation } from 'react-i18next';
 import { type Appointment } from '../../types';
 import ServiceColorSwatch from '../service-color-swatch.component';
-import { summarizeAppointmentsByService } from './daily-calendar-utils';
+import { type ServiceSummaryItem, summarizeAppointmentsByService } from './daily-calendar-utils';
 import styles from './daily-calendar-view.scss';
+
+interface SummaryServiceChipProps {
+  service: ServiceSummaryItem;
+  isSelected: boolean;
+  onSelectService: (serviceUuid: string) => void;
+}
+
+const SummaryServiceChip: React.FC<SummaryServiceChipProps> = ({ service, isSelected, onSelectService }) => {
+  const { t } = useTranslation();
+  const labelId = useId();
+  const isFilterable = Boolean(service.uuid);
+  const chipStyle = service.color ? ({ '--service-color': service.color } as React.CSSProperties) : undefined;
+
+  const chipContent = (
+    <span className={styles.serviceChipContent}>
+      <ServiceColorSwatch color={service.color} testId={`summary-service-swatch-${service.key}`} />
+      <span>
+        <span className={styles.serviceChipName}>{service.name}</span>{' '}
+        <span className={styles.serviceChipCount}>{service.count}</span>
+      </span>
+    </span>
+  );
+
+  if (!isFilterable) {
+    return (
+      <button
+        type="button"
+        disabled
+        className={styles.serviceChip}
+        data-testid={`summary-service-chip-${service.key}`}
+        style={chipStyle}>
+        {chipContent}
+      </button>
+    );
+  }
+
+  const chipLabel = isSelected
+    ? t('stopFilteringByServiceChip', 'Stop filtering by {{serviceName}}', {
+        serviceName: service.name,
+      })
+    : t(
+        'showAllServiceAppointmentsChip',
+        'Show all {{serviceName}} appointments on this day ({{count}} appointments in this hour)',
+        {
+          serviceName: service.name,
+          count: service.count,
+          defaultValue_one: 'Show all {{serviceName}} appointments on this day ({{count}} appointment in this hour)',
+        },
+      );
+
+  // Carbon hides the tooltip text (visibility: hidden) when the chip scrolls off screen, which would
+  // leave the button with no accessible name. This hidden copy keeps the chip labelled, so don't remove it.
+  return (
+    <>
+      <span id={labelId} className="cds--visually-hidden" aria-hidden="true">
+        {chipLabel}
+      </span>
+      <Tooltip label={chipLabel} align="bottom" autoAlign>
+        <button
+          type="button"
+          aria-pressed={isSelected}
+          aria-labelledby={labelId}
+          className={styles.serviceChip}
+          data-testid={`summary-service-chip-${service.key}`}
+          style={chipStyle}
+          onClick={() => onSelectService(service.uuid)}>
+          {chipContent}
+        </button>
+      </Tooltip>
+    </>
+  );
+};
 
 interface DailyHourSummaryCardProps {
   hour: number;
   appointments: Array<Appointment>;
   peakConcurrentCount: number;
   serviceColorMap?: Map<string, string>;
+  selectedServiceUuids?: ReadonlyArray<string>;
+  onSelectService: (serviceUuid: string) => void;
+  onOpenInTable: (hour: number) => void;
+  openInTableRef: React.Ref<HTMLButtonElement>;
 }
 
 const DailyHourSummaryCard: React.FC<DailyHourSummaryCardProps> = ({
@@ -18,6 +95,10 @@ const DailyHourSummaryCard: React.FC<DailyHourSummaryCardProps> = ({
   appointments,
   peakConcurrentCount,
   serviceColorMap,
+  selectedServiceUuids,
+  onSelectService,
+  onOpenInTable,
+  openInTableRef,
 }) => {
   const { t } = useTranslation();
   const fallbackServiceName = t('unknownService', 'Unknown service');
@@ -25,6 +106,11 @@ const DailyHourSummaryCard: React.FC<DailyHourSummaryCardProps> = ({
   const serviceBreakdown = useMemo(
     () => summarizeAppointmentsByService(appointments, fallbackServiceName, serviceColorMap),
     [appointments, fallbackServiceName, serviceColorMap],
+  );
+
+  const selectedServiceSet = useMemo(
+    () => new Set((selectedServiceUuids ?? []).filter(Boolean)),
+    [selectedServiceUuids],
   );
 
   return (
@@ -43,22 +129,23 @@ const DailyHourSummaryCard: React.FC<DailyHourSummaryCardProps> = ({
       </p>
       <div className={styles.serviceChips} data-testid={`hour-summary-services-${hour}`}>
         {serviceBreakdown.map((service) => (
-          <Tag
+          <SummaryServiceChip
             key={service.key}
-            type="gray"
-            size="sm"
-            className={styles.serviceChip}
-            data-testid={`summary-service-chip-${service.key}`}>
-            <span className={styles.serviceChipContent}>
-              <ServiceColorSwatch color={service.color} testId={`summary-service-swatch-${service.key}`} />
-              <span>
-                <span className={styles.serviceChipName}>{service.name}</span>{' '}
-                <span className={styles.serviceChipCount}>{service.count}</span>
-              </span>
-            </span>
-          </Tag>
+            service={service}
+            isSelected={Boolean(service.uuid && selectedServiceSet.has(service.uuid))}
+            onSelectService={onSelectService}
+          />
         ))}
       </div>
+      <Button
+        ref={openInTableRef}
+        kind="ghost"
+        size="sm"
+        renderIcon={ArrowRight}
+        className={styles.openInTableButton}
+        onClick={() => onOpenInTable(hour)}>
+        {t('openInTable', 'Open in table')}
+      </Button>
     </div>
   );
 };
