@@ -71,7 +71,7 @@ export function useActiveVisits() {
     // create base object
     const age = visit?.patient?.person?.age;
     const activeVisits: ActiveVisit = {
-      age: age ? String(age) : null,
+      age: age != null ? String(age) : null,
       id: visit.uuid,
       idNumber: null,
       gender: visit?.patient?.person?.gender,
