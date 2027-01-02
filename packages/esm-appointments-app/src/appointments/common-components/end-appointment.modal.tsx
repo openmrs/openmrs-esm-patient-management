@@ -1,4 +1,4 @@
-import React, { useCallback } from 'react';
+import React, { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, ModalBody, ModalFooter, ModalHeader } from '@carbon/react';
 import { showSnackbar, updateVisit, useVisit } from '@openmrs/esm-framework';
@@ -15,8 +15,10 @@ const EndAppointmentModal: React.FC<EndAppointmentModalProps> = ({ patientUuid, 
   const { t } = useTranslation();
   const { activeVisit, mutate } = useVisit(patientUuid);
   const { mutateAppointments } = useMutateAppointments();
+  const [isEnding, setIsEnding] = useState(false);
 
   const handleEndAppointment = useCallback(() => {
+    setIsEnding(true);
     changeAppointmentStatus('Completed', appointmentUuid)
       .then(() => {
         mutateAppointments();
@@ -90,7 +92,7 @@ const EndAppointmentModal: React.FC<EndAppointmentModalProps> = ({ patientUuid, 
         <Button kind="secondary" onClick={closeModal}>
           {t('cancel', 'Cancel')}
         </Button>
-        <Button kind="danger" onClick={handleEndAppointment}>
+        <Button kind="danger" onClick={handleEndAppointment} disabled={isEnding}>
           {t('checkOut', 'Check out')}
         </Button>
       </ModalFooter>
