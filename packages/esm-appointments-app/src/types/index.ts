@@ -205,6 +205,6 @@ export interface UnscheduledAppointment {
   name: string;
   age: number;
   gender: string;
-  identifier: string;
+  identifier?: string;
   phoneNumber?: string;
 }

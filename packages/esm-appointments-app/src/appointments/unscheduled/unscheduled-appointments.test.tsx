@@ -116,6 +116,88 @@ describe('UnscheduledAppointments', () => {
     expect(phoneNumber).toBeInTheDocument();
   });
 
+  it('renders the translated gender for genders other than male and female', async () => {
+    mockUseUnscheduledAppointments.mockReturnValue({
+      isLoading: false,
+      data: [
+        { ...mockUnscheduledAppointments[0], gender: 'O', name: 'Other Patient', uuid: 'other' },
+        { ...mockUnscheduledAppointments[0], gender: 'U', name: 'Unknown Patient', uuid: 'unknown' },
+      ],
+      error: null,
+    });
+
+    render(<UnscheduledAppointments />);
+
+    expect(await screen.findByText('Other')).toBeInTheDocument();
+    expect(screen.getByText('Unknown')).toBeInTheDocument();
+    expect(screen.queryByText('Male')).not.toBeInTheDocument();
+  });
+
+  it('renders a placeholder when the patient has no identifier', async () => {
+    mockUseUnscheduledAppointments.mockReturnValue({
+      isLoading: false,
+      data: [{ ...mockUnscheduledAppointments[0], identifier: undefined }],
+      error: null,
+    });
+
+    render(<UnscheduledAppointments />);
+
+    expect(await screen.findByText('Test Patient')).toBeInTheDocument();
+    expect(screen.getAllByText('--').length).toBeGreaterThan(0);
+  });
+
+  it('counts only the matching rows once the user searches', async () => {
+    const user = userEvent.setup();
+
+    render(<UnscheduledAppointments />);
+
+    expect(await screen.findByText('Total 2')).toBeInTheDocument();
+
+    await user.type(await screen.findByRole('searchbox'), 'Another');
+
+    expect(await screen.findByText('Total 1')).toBeInTheDocument();
+    expect(screen.getByText(/1–1 of 1 item/)).toBeInTheDocument();
+  });
+
+  it('does not strand the user on a page that the search has emptied', async () => {
+    const user = userEvent.setup();
+
+    // More than one page at the default page size of 25, so there is a page 2 to be stranded on.
+    // usePagination clamps currentPage when the data shrinks; this guards the component against a
+    // regression that reintroduces paginating over the unfiltered list.
+    mockUseUnscheduledAppointments.mockReturnValue({
+      isLoading: false,
+      data: Array.from({ length: 30 }, (_, i) => ({
+        ...mockUnscheduledAppointments[0],
+        name: `Patient ${i}`,
+        identifier: `ID-${i}`,
+        uuid: `uuid-${i}`,
+      })),
+      error: null,
+    });
+
+    render(<UnscheduledAppointments />);
+
+    await user.click(await screen.findByRole('button', { name: /next page/i }));
+    expect(await screen.findByText(/26–30 of 30 items/)).toBeInTheDocument();
+
+    await user.type(await screen.findByRole('searchbox'), 'Patient 29');
+
+    expect(await screen.findByText(/1–1 of 1 item/)).toBeInTheDocument();
+    expect(screen.getByText('Patient 29')).toBeInTheDocument();
+  });
+
+  it('keeps the paginator usable when the search matches nothing', async () => {
+    const user = userEvent.setup();
+
+    render(<UnscheduledAppointments />);
+
+    await user.type(await screen.findByRole('searchbox'), 'nobody-matches-this');
+
+    expect(await screen.findByText('Total 0')).toBeInTheDocument();
+    expect(screen.queryByText('Test Patient')).not.toBeInTheDocument();
+  });
+
   it('allows the user to download a list of unscheduled appointments', async () => {
     const user = userEvent.setup();
 

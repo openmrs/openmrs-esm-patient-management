@@ -20,6 +20,7 @@ import { Download } from '@carbon/react/icons';
 import { ConfigurableLink, EmptyCard, useConfig, usePagination } from '@openmrs/esm-framework';
 import { useUnscheduledAppointments } from '../../hooks/useUnscheduledAppointments';
 import { exportUnscheduledAppointmentsToSpreadsheet } from '../../helpers/excel';
+import { getGender } from '../../helpers';
 import { getPageSizes, useSearchResults } from '../utils';
 import { type ConfigObject } from '../../config-schema';
 
@@ -34,24 +35,25 @@ const UnscheduledAppointments: React.FC = () => {
 
   const headerData = [
     {
-      header: 'Patient Name',
+      header: t('patientName', 'Patient name'),
       key: 'name',
     },
     {
-      header: 'Identifier',
+      header: t('identifier', 'Identifier'),
       key: 'identifier',
     },
     {
-      header: 'Gender',
+      header: t('gender', 'Gender'),
       key: 'gender',
     },
     {
-      header: 'Phone Number',
+      header: t('phoneNumber', 'Phone number'),
       key: 'phoneNumber',
     },
   ];
 
   const { results, currentPage, goTo } = usePagination(searchResults, pageSize);
+
   const rowData = results?.map((visit) => ({
     id: `${visit.uuid}`,
     name: (
@@ -62,9 +64,9 @@ const UnscheduledAppointments: React.FC = () => {
         {visit.name}
       </ConfigurableLink>
     ),
-    gender: visit.gender === 'F' ? 'Female' : 'Male',
+    gender: getGender(visit.gender, t),
     phoneNumber: visit.phoneNumber === '' ? '--' : visit.phoneNumber,
-    identifier: visit?.identifier,
+    identifier: visit?.identifier ?? '--',
   }));
 
   if (isLoading) {
@@ -86,7 +88,7 @@ const UnscheduledAppointments: React.FC = () => {
         {({ rows, headers, getHeaderProps, getTableProps }) => (
           <TableContainer
             title={`${t('unscheduledAppointments', 'Unscheduled appointments')} ${unscheduledAppointments.length}`}
-            description={`${t(`Total ${unscheduledAppointments.length ?? 0}`)}`}>
+            description={t('totalCount', 'Total {{total}}', { total: searchResults.length })}>
             <TableToolbar>
               <TableToolbarContent>
                 <TableToolbarSearch
@@ -126,17 +128,18 @@ const UnscheduledAppointments: React.FC = () => {
       </DataTable>
 
       <Pagination
-        backwardText="Previous page"
-        forwardText="Next page"
+        backwardText={t('previousPage', 'Previous page')}
+        forwardText={t('nextPage', 'Next page')}
         page={currentPage}
-        pageNumberText="Page Number"
+        itemsPerPageText={t('itemsPerPage', 'Items per page') + ':'}
+        pageNumberText={t('pageNumber', 'Page number')}
         pageSize={pageSize}
         onChange={({ page, pageSize }) => {
           goTo(page);
           setPageSize(pageSize);
         }}
-        pageSizes={getPageSizes(unscheduledAppointments, pageSize) ?? []}
-        totalItems={unscheduledAppointments.length ?? 0}
+        pageSizes={getPageSizes(searchResults, pageSize) ?? []}
+        totalItems={searchResults.length ?? 0}
       />
     </div>
   );
