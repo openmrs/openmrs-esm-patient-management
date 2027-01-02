@@ -1,20 +1,23 @@
 import React from 'react';
+import { formatDatetime, parseDate } from '@openmrs/esm-framework';
 import { type QueueTableColumnFunction, type QueueTableCellComponentProps, type QueueEntry } from '../../types';
-import { formatDatetime } from '@openmrs/esm-framework';
 
-export const queueTableVisitStartTimeColumn: QueueTableColumnFunction = (key, header) => {
-  function getVisitStartTime(queueEntry: QueueEntry) {
-    return formatDatetime(new Date(queueEntry.visit?.startDatetime));
-  }
+export function getVisitStartTime(queueEntry: QueueEntry) {
+  // A queue entry can exist without a visit (the REST API does not require one), and
+  // `formatDatetime` throws a RangeError on an invalid date, which takes the whole table down.
+  const startDatetime = queueEntry.visit?.startDatetime;
+  const startDate = startDatetime ? parseDate(startDatetime) : null;
 
-  const QueueTableVisitStartTimeCell = ({ queueEntry }: QueueTableCellComponentProps) => {
-    return <span>{getVisitStartTime(queueEntry)}</span>;
-  };
+  return startDate && !isNaN(startDate.getTime()) ? formatDatetime(startDate) : '--';
+}
 
-  return {
-    key,
-    header,
-    CellComponent: QueueTableVisitStartTimeCell,
-    getFilterableValue: getVisitStartTime,
-  };
+export const QueueTableVisitStartTimeCell = ({ queueEntry }: QueueTableCellComponentProps) => {
+  return <span>{getVisitStartTime(queueEntry)}</span>;
 };
+
+export const queueTableVisitStartTimeColumn: QueueTableColumnFunction = (key, header) => ({
+  key,
+  header,
+  CellComponent: QueueTableVisitStartTimeCell,
+  getFilterableValue: getVisitStartTime,
+});
