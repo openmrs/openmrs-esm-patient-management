@@ -73,9 +73,11 @@ export const AddressComponent: React.FC = () => {
     }
 
     const orderMap = Object.fromEntries((orderedFields ?? []).map((field, indx) => [field, indx]));
+    // Fields that are not in the hierarchy go last, in the order of the address template.
+    const getOrder = (name: string) => orderMap[name] ?? Object.keys(orderMap).length;
 
     return [...addressLayout].sort(
-      (existingField1, existingField2) => orderMap[existingField1.name] - orderMap[existingField2.name],
+      (existingField1, existingField2) => getOrder(existingField1.name) - getOrder(existingField2.name),
     );
   }, [isLoadingFieldOrder, errorFetchingFieldOrder, orderedFields, addressLayout]);
 

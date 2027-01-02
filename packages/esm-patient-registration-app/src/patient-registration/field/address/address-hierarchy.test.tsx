@@ -1,10 +1,11 @@
 import React from 'react';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
+import userEvent from '@testing-library/user-event';
 import { screen } from '@testing-library/react';
 import { getDefaultsFromConfigSchema, useConfig } from '@openmrs/esm-framework';
 import { mockedAddressTemplate, mockedOrderedFields, mockOpenmrsId, mockPatient, mockSession } from '__mocks__';
 import { type RegistrationConfig, esmPatientRegistrationSchema } from '../../../config-schema';
-import { useOrderedAddressHierarchyLevels } from './address-hierarchy.resource';
+import { useAddressHierarchy, useOrderedAddressHierarchyLevels } from './address-hierarchy.resource';
 import { ResourcesContextProvider } from '../../../resources-context';
 import { renderWithRegistrationForm } from '../../../test-utils/render-with-registration-form';
 import { AddressComponent } from './address-field.component';
@@ -13,6 +14,7 @@ import type { Resources } from '../../../registration.resource';
 import type { PatientRegistrationContextProps } from '../../patient-registration-context';
 
 const mockUseConfig = vi.mocked(useConfig<RegistrationConfig>);
+const mockUseAddressHierarchy = vi.mocked(useAddressHierarchy);
 const mockUseOrderedAddressHierarchyLevels = vi.mocked(useOrderedAddressHierarchyLevels);
 
 const mockResourcesContextValue = {
@@ -61,6 +63,7 @@ const initialContextValues: Partial<PatientRegistrationContextProps> = {
 
 vi.mock('./address-hierarchy.resource', async () => ({
   ...((await vi.importActual('./address-hierarchy.resource')) as object),
+  useAddressHierarchy: vi.fn(() => ({ addresses: [], error: undefined, isLoading: false })),
   useOrderedAddressHierarchyLevels: vi.fn(),
 }));
 
@@ -265,6 +268,86 @@ describe('Address hierarchy', () => {
       allFields.forEach((field) => {
         const textFieldInput = screen.getByLabelText(`${field.displayText} (optional)`);
         expect(textFieldInput).toBeInTheDocument();
+      });
+    });
+  });
+
+  describe('Fields that are not in the hierarchy', () => {
+    const addressTemplate = {
+      ...mockedAddressTemplate,
+      lines: [
+        [
+          { isToken: 'IS_ADDR_TOKEN', displayText: 'City', codeName: 'cityVillage', displaySize: '10' },
+          { isToken: 'IS_ADDR_TOKEN', displayText: 'Address 1', codeName: 'address1', displaySize: '40' },
+          { isToken: 'IS_ADDR_TOKEN', displayText: 'Country', codeName: 'country', displaySize: '10' },
+          { isToken: 'IS_ADDR_TOKEN', displayText: 'State', codeName: 'stateProvince', displaySize: '10' },
+        ],
+      ],
+      elementDefaults: {},
+      requiredElements: [],
+    } as AddressTemplate;
+
+    function mockHierarchyConfig(useAddressHierarchyConfig: {
+      useQuickSearch: boolean;
+      searchAddressByLevel: boolean;
+    }) {
+      mockUseConfig.mockReturnValue({
+        ...getDefaultsFromConfigSchema(esmPatientRegistrationSchema),
+        fieldConfigurations: {
+          address: { useAddressHierarchy: { enabled: true, ...useAddressHierarchyConfig } },
+        } as RegistrationConfig['fieldConfigurations'],
+        fieldDefinitions: [],
+      });
+    }
+
+    beforeEach(() => {
+      mockUseOrderedAddressHierarchyLevels.mockReturnValue({
+        orderedFields: ['country', 'stateProvince', 'cityVillage'] as unknown as ReturnType<
+          typeof useOrderedAddressHierarchyLevels
+        >['orderedFields'],
+        isLoadingFieldOrder: false,
+        errorFetchingFieldOrder: undefined,
+      });
+    });
+
+    it.each([true, false])(
+      'are shown after the hierarchy fields when searchAddressByLevel is %s',
+      (searchAddressByLevel) => {
+        mockHierarchyConfig({ useQuickSearch: false, searchAddressByLevel });
+
+        renderAddressHierarchy(initialContextValues, { ...mockResourcesContextValue, addressTemplate });
+
+        const labels = [/country/i, /state/i, /city/i, /address 1/i].map((label) => screen.getByLabelText(label));
+        const inDocumentOrder = [...labels].sort((a, b) =>
+          a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1,
+        );
+        expect(inDocumentOrder.map(({ id }) => id)).toEqual(labels.map(({ id }) => id));
+      },
+    );
+
+    it('do not shift the values that the quick search fills in', async () => {
+      const user = userEvent.setup();
+      mockHierarchyConfig({ useQuickSearch: true, searchAddressByLevel: false });
+      mockUseAddressHierarchy.mockReturnValue({
+        addresses: ['Kenya > Nairobi County > Westlands'],
+        error: undefined,
+        isLoading: false,
+      });
+
+      const { getValues } = renderWithRegistrationForm(
+        <ResourcesContextProvider value={{ ...mockResourcesContextValue, addressTemplate }}>
+          <AddressComponent />
+        </ResourcesContextProvider>,
+        { initialValues: mockInitialFormValues },
+      );
+
+      await user.type(screen.getByRole('searchbox', { name: /search address/i }), 'west');
+      await user.click(screen.getByText('Kenya > Nairobi County > Westlands'));
+
+      expect(getValues().address).toMatchObject({
+        country: 'Kenya',
+        stateProvince: 'Nairobi County',
+        cityVillage: 'Westlands',
       });
     });
   });
