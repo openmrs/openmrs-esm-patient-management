@@ -72,7 +72,7 @@ const ActiveVisitsTable = () => {
     if (activeVisits !== undefined && activeVisits.length > 0) {
       if (searchString && searchString.trim() !== '') {
         const search = searchString.toLowerCase();
-        return activeVisits?.filter((activeVisitRow) =>
+        return activeVisits.map(transformVisitForDisplay).filter((activeVisitRow) =>
           Object.entries(activeVisitRow).some(([header, value]) => {
             if (header === 'patientUuid') {
               return false;

@@ -162,6 +162,46 @@ describe('ActiveVisitsTable', () => {
     expect(screen.queryByText('Some One')).not.toBeInTheDocument();
   });
 
+  describe('when searching with observation columns', () => {
+    const makeObservations = (value: string) => ({
+      '5484AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA': [{ value, uuid: 'obs-uuid' } as unknown as Observation],
+    });
+
+    beforeEach(() => {
+      mockUseActiveVisits.mockReturnValue({
+        activeVisits: [
+          { ...mockActiveVisits[0], observations: makeObservations('Not done') },
+          { ...mockActiveVisits[1], observations: makeObservations('Food parcel') },
+        ],
+        isLoading: false,
+        isValidating: false,
+        error: undefined,
+        totalResults: 2,
+      });
+    });
+
+    it('keeps showing the observation values', async () => {
+      const user = userEvent.setup();
+      render(<ActiveVisitsTable />);
+
+      await user.type(screen.getByPlaceholderText('Filter table'), 'John');
+
+      expect(screen.getByText('John Doe')).toBeInTheDocument();
+      expect(screen.queryByText('Some One')).not.toBeInTheDocument();
+      expect(screen.getByRole('cell', { name: 'Not done' })).toBeInTheDocument();
+    });
+
+    it('finds visits by an observation value', async () => {
+      const user = userEvent.setup();
+      render(<ActiveVisitsTable />);
+
+      await user.type(screen.getByPlaceholderText('Filter table'), 'food parcel');
+
+      expect(screen.getByText('Some One')).toBeInTheDocument();
+      expect(screen.queryByText('John Doe')).not.toBeInTheDocument();
+    });
+  });
+
   it('displays empty state when there are no active visits', () => {
     mockUseActiveVisits.mockReturnValue({
       activeVisits: [],
