@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Button,
@@ -34,6 +34,18 @@ const BedTypeAdministrationTable: React.FC = () => {
 
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
+
+  const hasRefreshError = Boolean(errorLoadingBedTypes) && bedTypes.length > 0;
+
+  useEffect(() => {
+    if (hasRefreshError) {
+      showSnackbar({
+        kind: 'warning',
+        isLowContrast: true,
+        title: t('backgroundFetchFailed', 'Background fetch failed'),
+      });
+    }
+  }, [hasRefreshError, t]);
 
   const openNewBedTypeModal = () => {
     const dispose = showModal('new-bed-type-modal', {
@@ -156,7 +168,7 @@ const BedTypeAdministrationTable: React.FC = () => {
     );
   }
 
-  if (errorLoadingBedTypes) {
+  if (errorLoadingBedTypes && !bedTypes.length) {
     return (
       <>
         <Header title={t('bedTypes', 'Bed types')} />

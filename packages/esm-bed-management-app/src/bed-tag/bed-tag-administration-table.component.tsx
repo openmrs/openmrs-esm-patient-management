@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Button,
@@ -34,6 +34,18 @@ const BedTagAdministrationTable: React.FC = () => {
   const [isBedDataLoading] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
+
+  const hasRefreshError = Boolean(errorLoadingBedTags) && bedTags.length > 0;
+
+  useEffect(() => {
+    if (hasRefreshError) {
+      showSnackbar({
+        kind: 'warning',
+        isLowContrast: true,
+        title: t('backgroundFetchFailed', 'Background fetch failed'),
+      });
+    }
+  }, [hasRefreshError, t]);
 
   const launchNewBedTagModal = () => {
     const dispose = showModal('new-bed-tag-modal', {
@@ -144,7 +156,7 @@ const BedTagAdministrationTable: React.FC = () => {
     );
   }
 
-  if (errorLoadingBedTags) {
+  if (errorLoadingBedTags && !bedTags.length) {
     return (
       <>
         <Header title={t('bedTags', 'Bed tags')} />
