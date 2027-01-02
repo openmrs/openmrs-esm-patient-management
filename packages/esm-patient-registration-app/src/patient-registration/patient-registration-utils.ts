@@ -39,10 +39,12 @@ export function getFormValuesFromFhirPatient(patient: fhir.Patient) {
 
   return {
     ...result,
-    ...patient.identifier.map((identifier) => {
-      const key = camelCase(identifier.system || identifier.type.text);
-      return { [key]: identifier.value };
-    }),
+    ...Object.fromEntries(
+      patient.identifier.map((identifier) => [
+        camelCase(identifier.system || identifier.type.text),
+        identifier.value,
+      ]),
+    ),
   };
 }
 
@@ -89,10 +91,12 @@ export function getPatientUuidMapFromFhirPatient(patient: fhir.Patient): Patient
     preferredNameUuid: patientName?.id,
     additionalNameUuid: additionalPatientName?.id,
     preferredAddressUuid: address?.id,
-    ...patient.identifier.map((identifier) => {
-      const key = camelCase(identifier.system || identifier.type.text);
-      return { [key]: { uuid: identifier.id, value: identifier.value } };
-    }),
+    ...Object.fromEntries(
+      patient.identifier.map((identifier) => [
+        camelCase(identifier.system || identifier.type.text),
+        { uuid: identifier.id, value: identifier.value },
+      ]),
+    ),
   };
 }
 
