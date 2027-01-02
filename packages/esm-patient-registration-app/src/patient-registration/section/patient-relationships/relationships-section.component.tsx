@@ -95,11 +95,11 @@ const RelationshipView: React.FC<RelationshipViewProps> = ({
         <div className={styles.relationshipHeader}>
           <h4 className={styles.productiveHeading}>{t('relationshipPlaceholder', 'Relationship')}</h4>
           <Button
-            kind="ghost"
+            kind="danger--ghost"
             iconDescription={t('deleteRelationshipTooltipText', 'Delete')}
             hasIconOnly
             onClick={deleteRelationship}>
-            <TrashCan size={16} className={styles.trashCan} />
+            <TrashCan size={16} />
           </Button>
         </div>
         <div>
