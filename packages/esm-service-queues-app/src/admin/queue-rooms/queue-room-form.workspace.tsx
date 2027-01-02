@@ -64,7 +64,7 @@ interface QueueRoomWorkspaceProps {
     uuid: string;
     name: string;
     description?: string;
-    queue: { uuid: string; display: string };
+    queue: { uuid: string; display: string; location?: { uuid: string; display: string } };
   };
 }
 
@@ -81,6 +81,7 @@ const QueueRoomForm: React.FC<Workspace2DefinitionProps<QueueRoomWorkspaceProps>
   const {
     control,
     handleSubmit,
+    setValue,
     watch,
     formState: { errors, isSubmitting },
   } = useForm<QueueRoomFormData>({
@@ -88,13 +89,13 @@ const QueueRoomForm: React.FC<Workspace2DefinitionProps<QueueRoomWorkspaceProps>
     defaultValues: {
       queueRoomName: queueRoomToEdit?.name || '',
       queueRoomService: queueRoomToEdit?.queue?.uuid || '',
-      queueLocation: '',
+      queueLocation: queueRoomToEdit?.queue?.location?.uuid || '',
       description: queueRoomToEdit?.description || '',
     },
   });
 
   const watchedQueueLocationId = watch('queueLocation');
-  const { queues } = useQueues(isEditMode ? undefined : watchedQueueLocationId);
+  const { queues } = useQueues(watchedQueueLocationId);
   const { queueLocations } = useQueueLocations();
 
   const handleSaveQueueRoom = async (data: QueueRoomFormData) => {
@@ -163,7 +164,11 @@ const QueueRoomForm: React.FC<Workspace2DefinitionProps<QueueRoomWorkspaceProps>
                     invalid={!!errors.queueLocation}
                     invalidText={errors.queueLocation?.message}
                     labelText={t('queueLocation', 'Queue location')}
-                    onChange={(e) => onChange(e.target.value)}
+                    onChange={(e) => {
+                      onChange(e.target.value);
+                      // The queues offered depend on the location, so a queue picked for the old one no longer applies
+                      setValue('queueRoomService', '');
+                    }}
                     value={value || ''}>
                     <SelectItem text={t('selectQueueRoomLocation', 'Select a queue room location')} value="" />
                     {queueLocations?.map((location) => (

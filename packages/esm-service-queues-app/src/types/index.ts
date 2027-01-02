@@ -134,6 +134,10 @@ export interface QueueRoom {
   queue: {
     uuid: string;
     display: string;
+    location?: {
+      uuid: string;
+      display: string;
+    };
   };
 }
 
