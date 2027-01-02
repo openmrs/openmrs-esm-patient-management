@@ -27,8 +27,9 @@ export function getPageSizes<T>(data: Array<T>, pageSize: number = 10): Array<nu
  */
 export function useSearchResults<T>(data: T[], searchString: string): T[] {
   const searchResults = useMemo(() => {
-    if (searchString && searchString.trim() !== '') {
-      const search = searchString.toLowerCase();
+    const trimmedSearch = searchString.trim();
+    if (trimmedSearch) {
+      const search = trimmedSearch.toLowerCase();
       return data.filter((appointment) =>
         Object.entries(appointment).some(([header, value]) => {
           if (header === 'patientUuid') {
@@ -62,28 +63,27 @@ export function useAppointmentSearchResults(
   searchString: string,
   selectedAppointmentStatuses: Array<AppointmentStatus>,
 ): Appointment[] {
-  return useMemo(
-    () =>
-      data.filter((appointment) => {
-        if (selectedAppointmentStatuses.length > 0 && !selectedAppointmentStatuses.includes(appointment.status)) {
-          return false;
-        }
+  return useMemo(() => {
+    const lowerCaseSearch = searchString.trim().toLowerCase();
 
-        if (searchString && searchString.trim() !== '') {
-          const lowerCaseSearch = searchString.toLowerCase();
-          if (appointment.patient.name?.toLowerCase()?.includes(lowerCaseSearch)) {
-            return true;
-          }
-          if (appointment.patient.identifier?.toLowerCase()?.includes(lowerCaseSearch)) {
-            return true;
-          }
-          return false;
-        } else {
+    return data.filter((appointment) => {
+      if (selectedAppointmentStatuses.length > 0 && !selectedAppointmentStatuses.includes(appointment.status)) {
+        return false;
+      }
+
+      if (lowerCaseSearch) {
+        if (appointment.patient.name?.toLowerCase()?.includes(lowerCaseSearch)) {
           return true;
         }
-      }),
-    [searchString, data, selectedAppointmentStatuses],
-  );
+        if (appointment.patient.identifier?.toLowerCase()?.includes(lowerCaseSearch)) {
+          return true;
+        }
+        return false;
+      } else {
+        return true;
+      }
+    });
+  }, [searchString, data, selectedAppointmentStatuses]);
 }
 
 export function filterByServiceType(appointmentList: Array<Appointment>, appointmentServiceTypes: Array<string>) {
