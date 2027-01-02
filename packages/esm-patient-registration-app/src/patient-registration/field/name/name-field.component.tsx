@@ -23,7 +23,8 @@ function checkNumber(value: string) {
 
 export const NameField = () => {
   const { t } = useTranslation();
-  const { setCapturePhotoProps, currentPhoto, setFieldTouched, initialFormValues } = usePatientRegistrationContext();
+  const { setCapturePhotoProps, setIsPhotoDeleted, currentPhoto, setFieldTouched, initialFormValues } =
+    usePatientRegistrationContext();
 
   const {
     fieldConfigurations: {
@@ -57,11 +58,18 @@ export const NameField = () => {
           imageData: dataUri,
           dateTime: photoDateTime,
         });
+        setIsPhotoDeleted?.(false);
         setFieldTouched('photo', true, false);
       }
     },
-    [setCapturePhotoProps, setFieldTouched],
+    [setCapturePhotoProps, setFieldTouched, setIsPhotoDeleted],
   );
+
+  const onDeletePhoto = useCallback(() => {
+    setCapturePhotoProps?.(null);
+    setIsPhotoDeleted?.(Boolean(currentPhoto));
+    setFieldTouched('photo', true, false);
+  }, [currentPhoto, setCapturePhotoProps, setFieldTouched, setIsPhotoDeleted]);
 
   const toggleNameKnown = (e) => {
     if (e.name === 'known') {
@@ -120,7 +128,7 @@ export const NameField = () => {
           <ExtensionSlot
             className={styles.photoExtension}
             name="capture-patient-photo-slot"
-            state={{ onCapturePhoto, initialState: currentPhoto }}
+            state={{ onCapturePhoto, onDeletePhoto, initialState: currentPhoto }}
           />
         )}
 

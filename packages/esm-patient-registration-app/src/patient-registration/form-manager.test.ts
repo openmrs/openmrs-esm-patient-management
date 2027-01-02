@@ -1,31 +1,37 @@
 import { FormManager, SavePatientTransactionManager } from './form-manager';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
-import { type FetchResponse, openmrsFetch, type Session } from '@openmrs/esm-framework';
+import { type FetchResponse, getConfig, openmrsFetch, type Session } from '@openmrs/esm-framework';
 import { type RegistrationConfig } from '../config-schema';
 import { type FormValues, type PatientUuidMapType } from './patient-registration.types';
 import {
   addPatientIdentifier,
   deletePatientIdentifier,
+  deletePatientPhoto,
   deletePersonName,
   generateIdentifier,
   savePatient,
+  savePatientPhoto,
 } from './patient-registration.resource';
 
 vi.mock('./patient-registration.resource', async () => ({
   ...((await vi.importActual('./patient-registration.resource')) as object),
   addPatientIdentifier: vi.fn(),
   deletePatientIdentifier: vi.fn(),
+  deletePatientPhoto: vi.fn(),
   deletePersonName: vi.fn(),
   generateIdentifier: vi.fn(),
   savePatient: vi.fn(),
+  savePatientPhoto: vi.fn(),
 }));
 
 const mockAddPatientIdentifier = vi.mocked(addPatientIdentifier);
 const mockDeletePatientIdentifier = vi.mocked(deletePatientIdentifier);
+const mockDeletePatientPhoto = vi.mocked(deletePatientPhoto);
 const mockDeletePersonName = vi.mocked(deletePersonName);
 const mockGenerateIdentifier = vi.mocked(generateIdentifier);
 const mockOpenmrsFetch = vi.mocked(openmrsFetch);
 const mockSavePatient = vi.mocked(savePatient);
+const mockSavePatientPhoto = vi.mocked(savePatientPhoto);
 
 function createDeferred<T>() {
   let resolve: (value: T) => void;
@@ -93,9 +99,11 @@ describe('FormManager', () => {
   beforeEach(() => {
     mockAddPatientIdentifier.mockReset().mockResolvedValue(successfulResponse);
     mockDeletePatientIdentifier.mockReset().mockResolvedValue(successfulResponse);
+    mockDeletePatientPhoto.mockReset().mockResolvedValue(undefined);
     mockDeletePersonName.mockReset().mockResolvedValue(successfulResponse);
     mockOpenmrsFetch.mockReset().mockResolvedValue(successfulResponse);
     mockSavePatient.mockReset().mockResolvedValue(savedPatientResponse);
+    mockSavePatientPhoto.mockReset().mockResolvedValue(successfulResponse);
   });
 
   describe('createIdentifiers', () => {
@@ -820,6 +828,75 @@ describe('FormManager', () => {
 
       expect(patient.person.addresses).toEqual([{ cityVillage: 'Kisumu' }]);
       expect('uuid' in patient.person.addresses[0]).toBe(false);
+    });
+  });
+
+  describe('patient photo handling on save', () => {
+    const config = {
+      registrationObs: {
+        encounterTypeUuid: null,
+        encounterProviderRoleUuid: '',
+        registrationFormUuid: null,
+      },
+      freeTextFieldConceptUuid: '',
+    } as RegistrationConfig;
+
+    beforeEach(() => {
+      vi.mocked(getConfig).mockResolvedValue({ patientPhotoConceptUuid: 'photo-concept-uuid' } as never);
+    });
+
+    it('deletes existing photo observations when editing and isPhotoDeleted is true', async () => {
+      await FormManager.savePatientFormOnline(
+        false,
+        { ...formValues, patientUuid: 'patient-uuid', identifiers: {}, relationships: [] },
+        {},
+        null,
+        'location-uuid',
+        {},
+        {} as Session,
+        config,
+        new SavePatientTransactionManager(),
+        true,
+      );
+
+      expect(mockDeletePatientPhoto).toHaveBeenCalledWith('patient-uuid', 'photo-concept-uuid');
+      expect(mockSavePatientPhoto).not.toHaveBeenCalled();
+    });
+
+    it('does not delete photo observations when creating a new patient', async () => {
+      await FormManager.savePatientFormOnline(
+        true,
+        { ...formValues, patientUuid: 'patient-uuid', identifiers: {}, relationships: [] },
+        {},
+        null,
+        'location-uuid',
+        {},
+        {} as Session,
+        config,
+        new SavePatientTransactionManager(),
+        true,
+      );
+
+      expect(mockDeletePatientPhoto).not.toHaveBeenCalled();
+      expect(mockSavePatientPhoto).not.toHaveBeenCalled();
+    });
+
+    it('saves a new photo instead of deleting when imageData is provided', async () => {
+      await FormManager.savePatientFormOnline(
+        false,
+        { ...formValues, patientUuid: 'patient-uuid', identifiers: {}, relationships: [] },
+        {},
+        { imageData: 'data:image/png;base64,abc', dateTime: '2026-01-01T00:00:00Z' },
+        'location-uuid',
+        {},
+        {} as Session,
+        config,
+        new SavePatientTransactionManager(),
+        true,
+      );
+
+      expect(mockSavePatientPhoto).toHaveBeenCalledTimes(1);
+      expect(mockDeletePatientPhoto).not.toHaveBeenCalled();
     });
   });
 });

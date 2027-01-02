@@ -4,6 +4,7 @@ import { Button, InlineLoading, InlineNotification, Link } from '@carbon/react';
 import { XAxis } from '@carbon/react/icons';
 import { useLocation, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { useSWRConfig } from 'swr';
 import {
   FormProvider,
   type FieldPath,
@@ -15,8 +16,11 @@ import {
 import { cloneDeep, has, isEmpty, isEqual, isPlainObject, set, uniq } from 'lodash-es';
 import {
   createErrorHandler,
+  getConfig,
   interpolateUrl,
+  restBaseUrl,
   showSnackbar,
+  type StyleguideConfigObject,
   useConfig,
   usePatient,
   usePatientPhoto,
@@ -147,6 +151,8 @@ const PatientRegistrationFormContent: React.FC<PatientRegistrationFormContentPro
 
   const [target, setTarget] = useState<undefined | string>();
   const [capturePhotoProps, setCapturePhotoProps] = useState<CapturePhotoProps | null>(null);
+  const [isPhotoDeleted, setIsPhotoDeleted] = useState(false);
+  const { mutate: globalMutate } = useSWRConfig();
   const formRef = useRef<HTMLFormElement>(null);
   const [submitAttempted, setSubmitAttempted] = useState(false);
 
@@ -190,7 +196,7 @@ const PatientRegistrationFormContent: React.FC<PatientRegistrationFormContentPro
     };
     const updatedFormValues = { ...values, identifiers: filterOutUndefinedPatientIdentifiers(values.identifiers) };
     try {
-      await savePatientForm(
+      const savedPatientUuid = await savePatientForm(
         !inEditMode,
         updatedFormValues,
         patientUuidMap,
@@ -200,7 +206,20 @@ const PatientRegistrationFormContent: React.FC<PatientRegistrationFormContentPro
         currentSession,
         config,
         savePatientTransactionManager.current,
+        isPhotoDeleted,
       );
+
+      if (capturePhotoProps?.imageData || isPhotoDeleted) {
+        const { patientPhotoConceptUuid } = await getConfig<StyleguideConfigObject>('@openmrs/esm-styleguide');
+        const targetPatientUuid = savedPatientUuid || values.patientUuid;
+        if (patientPhotoConceptUuid && targetPatientUuid) {
+          await globalMutate(
+            (key) =>
+              typeof key === 'string' &&
+              key.startsWith(`${restBaseUrl}/obs?patient=${targetPatientUuid}&concept=${patientPhotoConceptUuid}`),
+          );
+        }
+      }
 
       showSnackbar({
         subtitle: inEditMode
@@ -298,6 +317,7 @@ const PatientRegistrationFormContent: React.FC<PatientRegistrationFormContentPro
     setFieldValue,
     setFieldTouched,
     setCapturePhotoProps,
+    setIsPhotoDeleted,
     currentPhoto: photo?.imageSrc,
     initialFormValues,
     setInitialFormValues,
@@ -308,7 +328,7 @@ const PatientRegistrationFormContent: React.FC<PatientRegistrationFormContentPro
     <form className={styles.form} onSubmit={onSubmit} ref={formRef} noValidate>
       <UnsavedChangesPrompt
         baselineValues={baselineValuesRef}
-        hasNewPhoto={Boolean(capturePhotoProps)}
+        hasNewPhoto={Boolean(capturePhotoProps) || isPhotoDeleted}
         redirect={target}
       />
       <div className={styles.formContainer}>

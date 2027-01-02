@@ -2218,6 +2218,7 @@ describe('Updating an existing patient record', () => {
       expect.anything(),
       expect.anything(),
       { patientSaved: false, generatedIdentifiers: {}, addedIdentifiers: {} },
+      false,
     );
   });
 
