@@ -33,7 +33,8 @@ const MonthlyWorkloadView: React.FC<MonthlyWorkloadViewProps> = ({
   const { t } = useTranslation();
   const layout = useLayoutType();
   const [isPopoverOpen, setIsPopoverOpen] = useState(false);
-  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const countButtonRef = useRef<HTMLButtonElement | null>(null);
+  const returnFocusRef = useRef<HTMLButtonElement | null>(null);
   const cellRef = useRef<HTMLDivElement | null>(null);
 
   const { locale, calendar } = getCalendarFormat();
@@ -92,13 +93,13 @@ const MonthlyWorkloadView: React.FC<MonthlyWorkloadViewProps> = ({
 
   const handleCellClick = () => {
     if (totalCount === 0) return;
-    triggerRef.current = null;
+    returnFocusRef.current = null;
     setIsPopoverOpen((prev) => !prev);
   };
 
   const dismissPopover = () => {
     setIsPopoverOpen(false);
-    triggerRef.current?.focus();
+    (returnFocusRef.current ?? countButtonRef.current)?.focus();
   };
 
   const handleClickOutside = useCallback((e: MouseEvent) => {
@@ -163,10 +164,11 @@ const MonthlyWorkloadView: React.FC<MonthlyWorkloadViewProps> = ({
           )}
           {totalCount > 0 && (
             <button
+              ref={countButtonRef}
               type="button"
               onClick={(event) => {
                 event.stopPropagation();
-                triggerRef.current = event.currentTarget;
+                returnFocusRef.current = event.currentTarget;
                 setIsPopoverOpen((open) => !open);
               }}
               className={styles.totalBadge}
@@ -204,7 +206,7 @@ const MonthlyWorkloadView: React.FC<MonthlyWorkloadViewProps> = ({
                 className={styles.showMoreItems}
                 onClick={(e) => {
                   e.stopPropagation();
-                  triggerRef.current = e.currentTarget;
+                  returnFocusRef.current = e.currentTarget;
                   setIsPopoverOpen(true);
                 }}>
                 +{currentData.services.length - maxVisible} {t('more', 'more')}

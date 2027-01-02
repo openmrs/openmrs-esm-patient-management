@@ -86,6 +86,30 @@ describe('MonthlyWorkloadView', () => {
     expect(onSelectDate).toHaveBeenCalledWith('2026-06-15');
   });
 
+  it.each(['Escape', 'Close'])('returns focus to the count on %s after a cell click', async (dismissal) => {
+    const user = userEvent.setup();
+    render(
+      <MonthlyWorkloadView
+        dateTime={baseDate}
+        calendarSelectedDate={selectedDate}
+        events={[{ appointmentDate: '2026-06-15', services: singleApptService }]}
+      />,
+    );
+
+    const count = screen.getByRole('button', { name: /15.*1 appt/i });
+    await user.click(screen.getByTestId('workload-cell-2026-06-15'));
+    const close = screen.getByRole('button', { name: 'Close' });
+    if (dismissal === 'Escape') {
+      close.focus();
+      await user.keyboard('{Escape}');
+    } else {
+      await user.click(close);
+    }
+
+    expect(count).toHaveAttribute('aria-expanded', 'false');
+    expect(count).toHaveFocus();
+  });
+
   it('shows no count and does not open popover on click when a day has no appointments', async () => {
     const user = userEvent.setup();
     render(<MonthlyWorkloadView dateTime={baseDate} calendarSelectedDate={selectedDate} events={[]} />);
