@@ -1,8 +1,8 @@
-import React from 'react';
+import React, { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StructuredListSkeleton } from '@carbon/react';
 import { attach, ExtensionSlot, parseDate, formatDatetime, usePatient } from '@openmrs/esm-framework';
-import { getEditEncounterHandler } from '../edit-encounter';
+import { serviceQueuesPatientEncounterWorkspace } from '../constants';
 import { usePastVisits } from './past-visit.resource';
 import styles from './past-visit.scss';
 
@@ -18,6 +18,7 @@ const PastVisit: React.FC<PastVisitProps> = ({ patientUuid, currentVisitUuid }) 
   const { t } = useTranslation();
   const { visits, isLoading, mutate } = usePastVisits(patientUuid, currentVisitUuid);
   const { patient } = usePatient(patientUuid);
+  const onEncounterSaved = useCallback(() => mutate(), [mutate]);
 
   if (isLoading) {
     return (
@@ -43,8 +44,8 @@ const PastVisit: React.FC<PastVisitProps> = ({ patientUuid, currentVisitUuid }) 
             visit: visits,
             patientUuid,
             patient,
-            onEditEncounter: getEditEncounterHandler({ patient, patientUuid, visit: visits, mutateVisit: mutate }),
-            mutateVisitContext: mutate,
+            encounterWorkspaceName: serviceQueuesPatientEncounterWorkspace,
+            onEncounterSaved,
           }}
         />
       </div>

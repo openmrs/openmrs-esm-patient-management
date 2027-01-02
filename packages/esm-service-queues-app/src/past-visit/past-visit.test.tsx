@@ -45,8 +45,8 @@ describe('PastVisit', () => {
           visit: pastVisit,
           patientUuid: mockPatient.id,
           patient: mockPatient,
-          onEditEncounter: expect.any(Function),
-          mutateVisitContext: expect.any(Function),
+          encounterWorkspaceName: 'service-queues-patient-encounter-workspace',
+          onEncounterSaved: expect.any(Function),
         }),
       }),
     );
