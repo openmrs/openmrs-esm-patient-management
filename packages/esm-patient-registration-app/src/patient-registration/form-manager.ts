@@ -49,6 +49,24 @@ function getSettledValuesOrThrow<T>(results: Array<PromiseSettledResult<T>>): Ar
   });
 }
 
+/**
+ * Converts a loaded attribute value to the form the REST API accepts when saving it. Saved attributes of formats like
+ * Location load as `{ uuid, display }` references, but only the uuid is accepted. Saved numbers load as JSON numbers,
+ * which the REST API cannot convert to the string it stores, so they are sent as strings. Other values are sent as
+ * loaded, including booleans, which the REST API does convert.
+ */
+function toRestValue(value: unknown): string {
+  if (typeof value === 'object') {
+    return (value as { uuid: string }).uuid;
+  }
+
+  if (typeof value === 'number') {
+    return String(value);
+  }
+
+  return value as string;
+}
+
 export type SavePatientForm = (
   isNewPatient: boolean,
   values: FormValues,
@@ -369,15 +387,9 @@ export class FormManager {
     const attributes: Array<AttributeValue> = [];
     if (values.attributes) {
       Object.entries(values.attributes)
-        .filter(([, value]) => !!value)
+        .filter(([, value]) => value !== '' && value != null)
         .forEach(([key, value]) => {
-          // Saved attributes of formats like Location load as `{ uuid, display }` references, but the
-          // REST API only accepts the uuid when saving them. Other values, such as booleans, are sent as loaded.
-          const loadedValue: unknown = value;
-          attributes.push({
-            attributeType: key,
-            value: typeof loadedValue === 'object' ? (loadedValue as { uuid: string }).uuid : value,
-          });
+          attributes.push({ attributeType: key, value: toRestValue(value) });
         });
     }
 
@@ -392,7 +404,7 @@ export class FormManager {
     getSettledValuesOrThrow(
       await Promise.allSettled(
         Object.entries(values.attributes)
-          .filter(([, value]) => !value)
+          .filter(([, value]) => value === '' || value == null)
           .map(([key]) => patientUuidMap[`attribute.${key}`])
           .filter(Boolean)
           .map((attributeUuid) =>
