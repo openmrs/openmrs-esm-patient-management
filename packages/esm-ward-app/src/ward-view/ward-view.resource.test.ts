@@ -102,6 +102,36 @@ describe('Ward View Resource', () => {
       expect(wardPatientGrouping.wardUnassignedPatientsList.length).toBe(1);
       expect(wardPatientGrouping.wardUnassignedPatientsList.at(0).patient.uuid).toBe('patient-uuid-2');
     });
+    it('should count pending transfers and discharges of admitted patients with and without a bed', () => {
+      const [patient1Admission, patient2Admission] = inpatientAdmissionsAtCurrentLocation;
+      const wardPatientGrouping = createAndGetWardPatientGrouping(
+        [
+          {
+            ...patient1Admission,
+            currentInpatientRequest: {
+              patient: patient1,
+              dispositionType: 'TRANSFER',
+              disposition: undefined,
+              visit: undefined,
+            },
+          },
+          {
+            ...patient2Admission,
+            currentInpatientRequest: {
+              patient: patient2,
+              dispositionType: 'DISCHARGE',
+              disposition: undefined,
+              visit: undefined,
+            },
+          },
+        ],
+        admissionLocationFetchResponse,
+        null,
+        null,
+        currentWardLocation,
+      );
+      expect(wardPatientGrouping.wardPatientPendingCount).toBe(2);
+    });
   });
 
   describe('getWardMetrics', () => {
