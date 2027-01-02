@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo } from 'react';
 import { z } from 'zod';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -6,7 +6,6 @@ import {
   Button,
   Form,
   FormGroup,
-  InlineNotification,
   ModalBody,
   ModalFooter,
   ModalHeader,
@@ -18,11 +17,8 @@ import { useTranslation } from 'react-i18next';
 import { getCoreTranslation, type Location } from '@openmrs/esm-framework';
 import type { BedType, BedTypeData } from '../types';
 
-const BedTypeAdministrationSchema = z.object({
-  name: z.string().max(255),
-  displayName: z.string().max(255),
-  description: z.string().max(255),
-});
+// The backend stores the display name in a varchar(10) column
+const displayNameMaxLength = 10;
 
 interface BedAdministrationFormProps {
   allLocations: Location[];
@@ -33,10 +29,6 @@ interface BedAdministrationFormProps {
   closeModal: () => void;
 }
 
-interface ErrorType {
-  message: string;
-}
-
 const BedTypeAdministrationForm: React.FC<BedAdministrationFormProps> = ({
   handleSubmission,
   headerTitle,
@@ -45,8 +37,24 @@ const BedTypeAdministrationForm: React.FC<BedAdministrationFormProps> = ({
 }) => {
   const { t } = useTranslation();
 
-  const [showErrorNotification, setShowErrorNotification] = useState(false);
-  const [formStateError, setFormStateError] = useState('');
+  const bedTypeSchema = useMemo(
+    () =>
+      z.object({
+        name: z.string().trim().min(1, t('bedTypeNameRequired', 'Name is required')).max(255),
+        displayName: z
+          .string()
+          .trim()
+          .min(1, t('bedTypeDisplayNameRequired', 'Display name is required'))
+          .max(
+            displayNameMaxLength,
+            t('bedTypeDisplayNameMaxLength', 'Display name must not exceed {{maxLength}} characters', {
+              maxLength: displayNameMaxLength,
+            }),
+          ),
+        description: z.string().max(255),
+      }),
+    [t],
+  );
 
   const {
     handleSubmit,
@@ -54,7 +62,7 @@ const BedTypeAdministrationForm: React.FC<BedAdministrationFormProps> = ({
     formState: { isDirty },
   } = useForm<BedTypeData>({
     mode: 'all',
-    resolver: zodResolver(BedTypeAdministrationSchema),
+    resolver: zodResolver(bedTypeSchema),
     defaultValues: {
       name: initialData.name || '',
       displayName: initialData.displayName || '',
@@ -63,16 +71,7 @@ const BedTypeAdministrationForm: React.FC<BedAdministrationFormProps> = ({
   });
 
   const onSubmit = (formData: BedTypeData) => {
-    const result = BedTypeAdministrationSchema.safeParse(formData);
-    if (result.success) {
-      setShowErrorNotification(false);
-      handleSubmission?.(formData);
-    }
-  };
-
-  const onError = (error: { [key: string]: ErrorType }) => {
-    setFormStateError(Object.entries(error)[0][1].message);
-    setShowErrorNotification(true);
+    handleSubmission?.(formData);
   };
 
   return (
@@ -89,6 +88,7 @@ const BedTypeAdministrationForm: React.FC<BedAdministrationFormProps> = ({
                   <>
                     <TextInput
                       id="bedName"
+                      invalid={!!fieldState.error}
                       invalidText={fieldState.error?.message}
                       labelText={t('bedName', 'Bed name')}
                       placeholder={t('bedNamePlaceholder', 'Name of this bed')}
@@ -105,6 +105,7 @@ const BedTypeAdministrationForm: React.FC<BedAdministrationFormProps> = ({
                 render={({ field, fieldState }) => (
                   <TextInput
                     id="displayName"
+                    invalid={!!fieldState.error}
                     invalidText={fieldState.error?.message}
                     labelText={t('displayName', 'Display name')}
                     placeholder={t('displayNamePlaceholder', 'Display name for this bed')}
@@ -121,7 +122,8 @@ const BedTypeAdministrationForm: React.FC<BedAdministrationFormProps> = ({
                   <TextArea
                     rows={2}
                     id="description"
-                    invalidText={fieldState?.error?.message}
+                    invalid={!!fieldState.error}
+                    invalidText={fieldState.error?.message}
                     labelText={t('description', 'Description')}
                     {...field}
                     placeholder={t('enterBedDescription', 'Enter the bed description')}
@@ -129,18 +131,6 @@ const BedTypeAdministrationForm: React.FC<BedAdministrationFormProps> = ({
                 )}
               />
             </FormGroup>
-
-            {showErrorNotification && (
-              <InlineNotification
-                kind="error"
-                lowContrast
-                onClose={() => setShowErrorNotification(false)}
-                role="alert"
-                style={{ minWidth: '100%', margin: '0', padding: '0' }}
-                subtitle={t('pleaseFillField', formStateError) + '.'}
-                title={t('error', 'Error')}
-              />
-            )}
           </Stack>
         </Form>
       </ModalBody>
@@ -148,7 +138,7 @@ const BedTypeAdministrationForm: React.FC<BedAdministrationFormProps> = ({
         <Button onClick={closeModal} kind="secondary">
           {getCoreTranslation('cancel', 'Cancel')}
         </Button>
-        <Button disabled={!isDirty} onClick={handleSubmit(onSubmit, onError)}>
+        <Button disabled={!isDirty} onClick={handleSubmit(onSubmit)}>
           <span>{t('save', 'Save')}</span>
         </Button>
       </ModalFooter>

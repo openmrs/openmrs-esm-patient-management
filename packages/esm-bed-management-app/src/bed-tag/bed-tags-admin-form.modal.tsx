@@ -1,25 +1,11 @@
-import React, { useState } from 'react';
+import React, { useMemo } from 'react';
 import { z } from 'zod';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import {
-  Button,
-  Form,
-  FormGroup,
-  InlineNotification,
-  ModalBody,
-  ModalFooter,
-  ModalHeader,
-  Stack,
-  TextInput,
-} from '@carbon/react';
+import { Button, Form, FormGroup, ModalBody, ModalFooter, ModalHeader, Stack, TextInput } from '@carbon/react';
 import { useTranslation } from 'react-i18next';
 import { getCoreTranslation, type Location } from '@openmrs/esm-framework';
 import type { BedTagData } from '../types';
-
-const BedTagAdministrationSchema = z.object({
-  name: z.string().max(255),
-});
 
 interface BedTagAdministrationFormProps {
   allLocations: Location[];
@@ -30,10 +16,6 @@ interface BedTagAdministrationFormProps {
   closeModal: () => void;
 }
 
-interface ErrorType {
-  message: string;
-}
-
 const BedTagsAdministrationForm: React.FC<BedTagAdministrationFormProps> = ({
   handleCreateBedTag,
   headerTitle,
@@ -42,8 +24,13 @@ const BedTagsAdministrationForm: React.FC<BedTagAdministrationFormProps> = ({
 }) => {
   const { t } = useTranslation();
 
-  const [showErrorNotification, setShowErrorNotification] = useState(false);
-  const [formStateError, setFormStateError] = useState('');
+  const bedTagSchema = useMemo(
+    () =>
+      z.object({
+        name: z.string().trim().min(1, t('bedTagNameRequired', 'Name is required')).max(255),
+      }),
+    [t],
+  );
 
   const {
     handleSubmit,
@@ -51,23 +38,14 @@ const BedTagsAdministrationForm: React.FC<BedTagAdministrationFormProps> = ({
     formState: { isDirty },
   } = useForm<BedTagData>({
     mode: 'all',
-    resolver: zodResolver(BedTagAdministrationSchema),
+    resolver: zodResolver(bedTagSchema),
     defaultValues: {
       name: initialData.name || '',
     },
   });
 
   const onSubmit = (formData: BedTagData) => {
-    const result = BedTagAdministrationSchema.safeParse(formData);
-    if (result.success) {
-      setShowErrorNotification(false);
-      handleCreateBedTag(formData);
-    }
-  };
-
-  const onError = (error: { [key: string]: ErrorType }) => {
-    setFormStateError(Object.entries(error)[0][1].message);
-    setShowErrorNotification(true);
+    handleCreateBedTag(formData);
   };
 
   return (
@@ -86,6 +64,7 @@ const BedTagsAdministrationForm: React.FC<BedTagAdministrationFormProps> = ({
                       id="bedTag"
                       labelText={t('bedTagName', 'Name of the bed tag')}
                       placeholder={t('bedTagPlaceholder', '')}
+                      invalid={!!fieldState.error}
                       invalidText={fieldState.error?.message}
                       {...field}
                     />
@@ -93,18 +72,6 @@ const BedTagsAdministrationForm: React.FC<BedTagAdministrationFormProps> = ({
                 )}
               />
             </FormGroup>
-
-            {showErrorNotification && (
-              <InlineNotification
-                lowContrast
-                title={t('error', 'Error')}
-                style={{ minWidth: '100%', margin: '0', padding: '0' }}
-                role="alert"
-                kind="error"
-                subtitle={t('pleaseFillField', formStateError) + '.'}
-                onClose={() => setShowErrorNotification(false)}
-              />
-            )}
           </Stack>
         </Form>
       </ModalBody>
@@ -112,7 +79,7 @@ const BedTagsAdministrationForm: React.FC<BedTagAdministrationFormProps> = ({
         <Button onClick={closeModal} kind="secondary">
           {getCoreTranslation('cancel', 'Cancel')}
         </Button>
-        <Button disabled={!isDirty} onClick={handleSubmit(onSubmit, onError)}>
+        <Button disabled={!isDirty} onClick={handleSubmit(onSubmit)}>
           <span>{t('save', 'Save')}</span>
         </Button>
       </ModalFooter>
