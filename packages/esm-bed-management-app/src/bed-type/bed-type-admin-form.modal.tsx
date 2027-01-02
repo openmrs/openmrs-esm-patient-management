@@ -90,8 +90,8 @@ const BedTypeAdministrationForm: React.FC<BedAdministrationFormProps> = ({
                     <TextInput
                       id="bedName"
                       invalidText={fieldState.error?.message}
-                      labelText={t('bedName', 'Bed name')}
-                      placeholder={t('bedNamePlaceholder', 'Name of this bed')}
+                      labelText={t('name', 'Name')}
+                      placeholder={t('bedTypeNamePlaceholder', 'Name of this bed type')}
                       {...field}
                     />
                   </>
@@ -107,7 +107,7 @@ const BedTypeAdministrationForm: React.FC<BedAdministrationFormProps> = ({
                     id="displayName"
                     invalidText={fieldState.error?.message}
                     labelText={t('displayName', 'Display name')}
-                    placeholder={t('displayNamePlaceholder', 'Display name for this bed')}
+                    placeholder={t('bedTypeDisplayNamePlaceholder', 'Display name for this bed type')}
                     {...field}
                   />
                 )}
@@ -124,7 +124,7 @@ const BedTypeAdministrationForm: React.FC<BedAdministrationFormProps> = ({
                     invalidText={fieldState?.error?.message}
                     labelText={t('description', 'Description')}
                     {...field}
-                    placeholder={t('enterBedDescription', 'Enter the bed description')}
+                    placeholder={t('bedTypeDescriptionPlaceholder', 'Enter a description of this bed type')}
                   />
                 )}
               />
