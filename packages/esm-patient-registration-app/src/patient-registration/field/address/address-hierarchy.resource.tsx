@@ -118,11 +118,18 @@ export function useAddressEntryFetchConfig(addressField: string) {
   );
 
   const addressFieldSearchConfig = useMemo(() => {
+    if (index === -1) {
+      return {
+        fetchEntriesForField: false,
+        searchString: '',
+      };
+    }
+
     let fetchEntriesForField = true;
     const previousSelectedFields = orderedFields?.slice(0, index) ?? [];
     let previousSelectedValues = [];
     for (const fieldName of previousSelectedFields) {
-      if (!addressValues[fieldName]) {
+      if (!addressValues?.[fieldName]) {
         fetchEntriesForField = false;
         break;
       }
@@ -135,7 +142,7 @@ export function useAddressEntryFetchConfig(addressField: string) {
   }, [orderedFields, index, addressValues]);
 
   const updateChildElements = useCallback(() => {
-    if (isLoadingFieldOrder) {
+    if (isLoadingFieldOrder || index === -1) {
       return;
     }
     orderedFields?.slice(index + 1).forEach((fieldName) => {
