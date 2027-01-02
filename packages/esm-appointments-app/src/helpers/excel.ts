@@ -1,8 +1,11 @@
 import { writeFile, utils, type WorkSheet } from 'xlsx';
-import { fetchCurrentPatient, formatDate, getConfig } from '@openmrs/esm-framework';
+import { fetchCurrentPatient, formatDate, getConfig, translateFrom } from '@openmrs/esm-framework';
 import { type UnscheduledAppointment, type Appointment } from '../types';
 import { type ConfigObject } from '../config-schema';
 import { moduleName } from '../constants';
+import { getGender } from './functions';
+
+const translate = (key: string, defaultValue: string) => translateFrom(moduleName, key, defaultValue);
 
 type RowData = {
   id: string; // Corresponds to the UUID of an appointment
@@ -36,7 +39,7 @@ export async function exportAppointmentsToSpreadsheet(
 
       return {
         'Patient name': appointment.patient.name,
-        Gender: appointment.patient.gender === 'F' ? 'Female' : 'Male',
+        Gender: getGender(appointment.patient.gender, translate),
         Age: appointment.patient.age,
         Identifier: identifier,
         'Appointment type': appointment.service?.name,
@@ -62,7 +65,7 @@ export function exportUnscheduledAppointmentsToSpreadsheet(
 ) {
   const appointmentsJSON = unscheduledAppointments?.map((appointment) => ({
     'Patient name': appointment.name,
-    Gender: appointment.gender === 'F' ? 'Female' : 'Male',
+    Gender: getGender(appointment.gender, translate),
     Age: appointment.age,
     'Phone Number': appointment.phoneNumber ?? '--',
     Identifier: appointment.identifier ?? '--',
