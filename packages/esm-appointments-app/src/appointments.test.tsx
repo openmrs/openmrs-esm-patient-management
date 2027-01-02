@@ -23,7 +23,7 @@ describe('Appointments', () => {
     );
 
     expect(screen.getByRole('button', { name: /appointments calendar/i })).toBeInTheDocument();
-    expect(screen.getByText(/filter appointments by service type/i)).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: /filter appointments by service type/i })).toBeInTheDocument();
     expect(screen.getByText(/appointments calendar/i)).toBeInTheDocument();
   });
 });

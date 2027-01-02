@@ -210,6 +210,7 @@ const AppointmentsTable: React.FC<AppointmentsTableProps> = ({ appointments, isL
                   />
                   <MultiSelect
                     id="statusMultiSelect"
+                    hideLabel
                     size={responsiveSize}
                     items={Object.values(AppointmentStatus).map((status) => ({ id: status, label: t(status) }))}
                     itemToString={(item) => (item ? item.label : '')}
@@ -217,6 +218,7 @@ const AppointmentsTable: React.FC<AppointmentsTableProps> = ({ appointments, isL
                     onChange={({ selectedItems }) =>
                       setSelectedAppointmentStatuses([...new Set(selectedItems.map((item) => item.id))])
                     }
+                    titleText={t('filterAppointmentsByStatus', 'Filter appointments by status')}
                     type="inline"
                     selectedItems={selectedAppointmentStatuses.map((status) => ({ id: status, label: t(status) }))}
                   />

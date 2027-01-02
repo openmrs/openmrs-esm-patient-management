@@ -720,6 +720,7 @@ const AppointmentsForm: React.FC<Workspace2DefinitionProps<AppointmentsFormProps
                         render={({ field: { onChange } }) => (
                           <MultiSelect
                             className={styles.weekSelect}
+                            hideLabel
                             id="daysOfWeek"
                             initialSelectedItems={weekDays.filter((i) =>
                               getValues('recurringPatternDaysOfWeek').includes(i.id),
@@ -735,6 +736,7 @@ const AppointmentsForm: React.FC<Workspace2DefinitionProps<AppointmentsFormProps
                             sortItems={(items) => {
                               return [...items].sort((a, b) => a.order - b.order);
                             }}
+                            titleText={t('daysOfWeek', 'Days of the week')}
                           />
                         )}
                       />
