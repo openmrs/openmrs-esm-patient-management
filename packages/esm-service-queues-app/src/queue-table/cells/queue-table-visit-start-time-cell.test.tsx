@@ -16,21 +16,21 @@ describe('QueueTableVisitStartTimeCell', () => {
   it('shows the visit start time when the queue entry has a visit', () => {
     const { container } = renderVisitStartTimeCell(mockQueueEntryAlice.visit);
 
-    expect(container.textContent).not.toBe('--');
-    expect(container.textContent).toMatch(/2022/);
+    expect(container).not.toHaveTextContent(/^--$/);
+    expect(container).toHaveTextContent(/2022/);
   });
 
   it('shows "--" instead of throwing when the queue entry has no visit', () => {
     const { container } = renderVisitStartTimeCell(undefined);
 
-    expect(container.textContent).toBe('--');
+    expect(container).toHaveTextContent('--');
   });
 
   it('shows "--" when the visit has no start datetime', () => {
     const visitWithoutStart = { ...mockQueueEntryAlice.visit, startDatetime: null } as Visit;
     const { container } = renderVisitStartTimeCell(visitWithoutStart);
 
-    expect(container.textContent).toBe('--');
+    expect(container).toHaveTextContent('--');
   });
 
   it('returns "--" as the filterable value for a queue entry without a visit', () => {
