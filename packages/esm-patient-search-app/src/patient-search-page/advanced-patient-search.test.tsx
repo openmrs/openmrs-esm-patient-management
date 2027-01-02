@@ -5,10 +5,10 @@
  * (likely a DOM-event-dispatch divergence). Run this file under jsdom.
  */
 import React from 'react';
-import { vi, describe, it, expect, test, beforeEach } from 'vitest';
+import { vi, describe, it, expect, test, beforeEach, afterEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { getDefaultsFromConfigSchema, useConfig } from '@openmrs/esm-framework';
+import { getDefaultsFromConfigSchema, PatientBannerPatientInfo, useConfig } from '@openmrs/esm-framework';
 import { configSchema, type PatientSearchConfig } from '../config-schema';
 import { type PatientSearchResponse } from '../types';
 import { mockAdvancedSearchResults } from '__mocks__';
@@ -345,6 +345,107 @@ describe('AdvancedPatientSearchComponent', () => {
       // // expects all search results 2 patients
       // const patientBanners = screen.getAllByRole('banner');
       // expect(patientBanners).toHaveLength(2);
+    });
+  });
+
+  describe('Age filtering', () => {
+    const names = ['Infant Male', 'Infant Female', 'Adult Male', 'Null Age', 'Undefined Age'];
+
+    const expectPatients = (...expectedNames: Array<string>) => {
+      for (const name of names) {
+        if (expectedNames.includes(name)) {
+          expect(screen.getByText(name)).toBeInTheDocument();
+        } else {
+          expect(screen.queryByText(name)).not.toBeInTheDocument();
+        }
+      }
+    };
+
+    beforeEach(() => {
+      const [patient] = mockAdvancedSearchResults;
+      const syntheticPatient = (uuid: string, name: string, age: number | null | undefined, gender: string) => ({
+        ...patient,
+        uuid,
+        person: { ...patient.person, age, gender, personName: { ...patient.person.personName, display: name } },
+      });
+      vi.mocked(PatientBannerPatientInfo).mockImplementation(({ patient }) => <span>{patient.name?.[0]?.text}</span>);
+      mockUseInfinitePatientSearch.mockReturnValue({
+        ...mockSearchResults,
+        data: [
+          syntheticPatient('infant-male', names[0], 0, 'M'),
+          syntheticPatient('infant-female', names[1], 0, 'F'),
+          syntheticPatient('adult', names[2], 30, 'M'),
+          syntheticPatient('null-age', names[3], null, 'M'),
+          syntheticPatient('undefined-age', names[4], undefined, 'M'),
+        ] as unknown as PatientSearchResponse['data'],
+      });
+    });
+
+    afterEach(() => {
+      vi.mocked(PatientBannerPatientInfo).mockReset();
+    });
+
+    it('keeps an empty age inactive and filters age zero, then resets it', async () => {
+      renderComponent();
+      const age = screen.getByRole('spinbutton', { name: /age/i });
+      expect(age).toHaveValue(null);
+      await user.click(screen.getByRole('button', { name: /^apply/i }));
+      expect(screen.getByRole('heading', { name: '5 search result' })).toBeInTheDocument();
+      expectPatients(...names);
+
+      await user.type(age, '0');
+      expect(age).toHaveValue(0);
+      await user.click(screen.getByRole('button', { name: /^apply/i }));
+      expect(screen.getByRole('heading', { name: '2 search result' })).toBeInTheDocument();
+      expectPatients('Infant Male', 'Infant Female');
+      expect(screen.getByRole('button', { name: /apply/i })).toHaveTextContent('1 filters applied');
+
+      await user.clear(age);
+      await user.click(screen.getByRole('button', { name: /apply/i }));
+      expect(screen.getByRole('heading', { name: '5 search result' })).toBeInTheDocument();
+      expectPatients(...names);
+      expect(screen.getByRole('button', { name: /^apply$/i })).toBeInTheDocument();
+
+      await user.type(age, '0');
+      await user.click(screen.getByRole('button', { name: /^apply/i }));
+      await user.click(screen.getByRole('button', { name: /reset fields/i }));
+      expect(age).toHaveValue(null);
+      expect(screen.getByRole('heading', { name: '5 search result' })).toBeInTheDocument();
+      expectPatients(...names);
+      expect(screen.getByRole('button', { name: /^apply$/i })).toBeInTheDocument();
+    });
+
+    it('combines age zero with another filter and preserves nonzero filtering', async () => {
+      renderComponent();
+      const age = screen.getByRole('spinbutton', { name: /age/i });
+      await user.type(age, '0');
+      await user.click(screen.getByRole('tab', { name: /^male$/i }));
+      await user.click(screen.getByRole('button', { name: /^apply/i }));
+      expect(screen.getByRole('heading', { name: '1 search result' })).toBeInTheDocument();
+      expectPatients('Infant Male');
+      expect(screen.getByRole('button', { name: /apply/i })).toHaveTextContent('2 filters applied');
+
+      await user.clear(age);
+      await user.type(age, '30');
+      await user.click(screen.getByRole('button', { name: /apply/i }));
+      expect(screen.getByRole('heading', { name: '1 search result' })).toBeInTheDocument();
+      expectPatients('Adult Male');
+    });
+
+    it('applies and clears age zero in the tablet form', async () => {
+      renderComponent({ inTabletOrOverlay: true });
+      await user.click(screen.getByRole('button', { name: /refine search/i }));
+      const age = screen.getByRole('spinbutton', { name: /age/i });
+      await user.type(age, '0');
+      expect(age).toHaveValue(0);
+      await user.click(screen.getByRole('button', { name: /^apply/i }));
+      expect(screen.getByRole('heading', { name: '2 search result' })).toBeInTheDocument();
+      expectPatients('Infant Male', 'Infant Female');
+      expect(screen.getByText(/search queries added/i)).toHaveTextContent('1');
+
+      await user.click(screen.getByRole('button', { name: /^clear$/i }));
+      expect(screen.getByRole('heading', { name: '5 search result' })).toBeInTheDocument();
+      expectPatients(...names);
     });
   });
 

@@ -90,7 +90,7 @@ export interface AdvancedPatientSearchState {
   monthOfBirth: number;
   yearOfBirth: number;
   postcode: string;
-  age: number;
+  age: number | null;
   attributes: {
     [key: string]: string;
   };
