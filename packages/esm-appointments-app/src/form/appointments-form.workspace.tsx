@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import dayjs from 'dayjs';
 import {
   Controller,
@@ -10,6 +10,7 @@ import {
   type Path,
 } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
+import { type TFunction } from 'i18next';
 import {
   Button,
   ButtonSet,
@@ -35,7 +36,6 @@ import {
   OpenmrsDateRangePicker,
   ResponsiveWrapper,
   showSnackbar,
-  translateFrom,
   useConfig,
   useLayoutType,
   useLocations,
@@ -50,7 +50,7 @@ import { type ConfigObject } from '../config-schema';
 import type { Appointment, AppointmentPayload, RecurringPattern } from '../types';
 import { checkAppointmentConflict, saveAppointment, saveRecurringAppointments } from './appointments-form.resource';
 import { useAppointmentServices } from '../hooks/useAppointmentService';
-import { appointmentLocationTagName, dateFormat, moduleName, weekDays } from '../constants';
+import { appointmentLocationTagName, dateFormat, weekDays } from '../constants';
 import { useProviders } from '../hooks/useProviders';
 import { useMutateAppointments } from '../hooks/useMutateAppointments';
 import Workload from '../workload/workload.component';
@@ -68,111 +68,107 @@ const time12HourFormatRegex = /^(1[0-2]|0?[1-9]):[0-5][0-9]$/;
 
 const isValidTime = (timeStr: string) => time12HourFormatRegex.test(timeStr);
 
-export const appointmentsFormSchema = z
-  .object({
-    duration: z.union([z.number(), z.null()]).optional(),
-    isAllDayAppointment: z.boolean(),
-    location: z.string().refine((value) => value !== '', {
-      message: translateFrom(moduleName, 'locationRequired', 'Location is required'),
-    }),
-    provider: z.string().refine((value) => value !== '', {
-      message: translateFrom(moduleName, 'providerRequired', 'Provider is required'),
-    }),
-    appointmentStatus: z.string().optional(),
-    appointmentNote: z.string(),
-    appointmentType: z.string().refine((value) => value !== '', {
-      message: translateFrom(moduleName, 'appointmentTypeRequired', 'Appointment type is required'),
-    }),
-    selectedService: z.string().refine((value) => value !== '', {
-      message: translateFrom(moduleName, 'serviceRequired', 'Service is required'),
-    }),
-    recurringPatternType: z.enum(['DAY', 'WEEK']),
-    recurringPatternPeriod: z.number().nullable(),
-    recurringPatternDaysOfWeek: z.array(z.string()),
-    selectedDaysOfWeekText: z.string().optional(),
-    startTime: z.string().refine((value) => isValidTime(value), {
-      message: translateFrom(moduleName, 'invalidTime', 'Invalid time'),
-    }),
-    timeFormat: z.enum(['AM', 'PM']),
-    appointmentDateTime: z.object({
-      startDate: z.date(),
-      startDateText: z.string(),
-      recurringPatternEndDate: z.date().nullable(),
-      recurringPatternEndDateText: z.string().nullable(),
-    }),
-    formIsRecurringAppointment: z.boolean(),
-    dateAppointmentScheduled: z.date().optional(),
-  })
-  .refine(
-    (formValues) => {
-      if (formValues.formIsRecurringAppointment === true) {
-        return z.date().safeParse(formValues.appointmentDateTime.recurringPatternEndDate).success;
+export const createAppointmentsFormSchema = (t: TFunction) =>
+  z
+    .object({
+      duration: z.union([z.number(), z.null()]).optional(),
+      isAllDayAppointment: z.boolean(),
+      location: z.string().refine((value) => value !== '', {
+        message: t('locationRequired', 'Location is required'),
+      }),
+      provider: z.string().refine((value) => value !== '', {
+        message: t('providerRequired', 'Provider is required'),
+      }),
+      appointmentStatus: z.string().optional(),
+      appointmentNote: z.string(),
+      appointmentType: z.string().refine((value) => value !== '', {
+        message: t('appointmentTypeRequired', 'Appointment type is required'),
+      }),
+      selectedService: z.string().refine((value) => value !== '', {
+        message: t('serviceRequired', 'Service is required'),
+      }),
+      recurringPatternType: z.enum(['DAY', 'WEEK']),
+      recurringPatternPeriod: z.number().nullable(),
+      recurringPatternDaysOfWeek: z.array(z.string()),
+      selectedDaysOfWeekText: z.string().optional(),
+      startTime: z.string().refine((value) => isValidTime(value), {
+        message: t('invalidTime', 'Invalid time'),
+      }),
+      timeFormat: z.enum(['AM', 'PM']),
+      appointmentDateTime: z.object({
+        startDate: z.date(),
+        startDateText: z.string(),
+        recurringPatternEndDate: z.date().nullable(),
+        recurringPatternEndDateText: z.string().nullable(),
+      }),
+      formIsRecurringAppointment: z.boolean(),
+      dateAppointmentScheduled: z.date().optional(),
+    })
+    .refine(
+      (formValues) => {
+        if (formValues.formIsRecurringAppointment === true) {
+          return z.date().safeParse(formValues.appointmentDateTime.recurringPatternEndDate).success;
+        }
+        return true;
+      },
+      {
+        path: ['appointmentDateTime.recurringPatternEndDate'],
+        message: t('recurringAppointmentShouldHaveEndDate', 'A recurring appointment should have an end date'),
+      },
+    )
+    .refine(
+      (formValues) => {
+        const { appointmentDateTime, dateAppointmentScheduled } = formValues;
+
+        const startDate = appointmentDateTime?.startDate;
+
+        if (!startDate || !dateAppointmentScheduled) return true;
+
+        const normalizeDate = (date: Date) => {
+          const normalizedDate = new Date(date);
+          normalizedDate.setHours(0, 0, 0, 0);
+          return normalizedDate;
+        };
+
+        const startDateObj = normalizeDate(startDate);
+        const scheduledDateObj = normalizeDate(dateAppointmentScheduled);
+
+        return scheduledDateObj <= startDateObj;
+      },
+      {
+        path: ['dateAppointmentScheduled'],
+        message: t(
+          'dateAppointmentIssuedCannotBeAfterAppointmentDate',
+          'Date appointment issued cannot be after the appointment date',
+        ),
+      },
+    )
+    .superRefine((data, ctx) => {
+      // If not all-day, duration must be > 0 and <= 1440 minutes (24 hours)
+      if (!data.isAllDayAppointment && (!data.duration || data.duration <= 0)) {
+        ctx.addIssue({
+          path: ['duration'],
+          code: z.ZodIssueCode.custom,
+          message: t('durationErrorMessage', 'Duration should be greater than zero'),
+        });
       }
-      return true;
-    },
-    {
-      path: ['appointmentDateTime.recurringPatternEndDate'],
-      message: translateFrom(
-        moduleName,
-        'recurringAppointmentShouldHaveEndDate',
-        'A recurring appointment should have an end date',
-      ),
-    },
-  )
-  .refine(
-    (formValues) => {
-      const { appointmentDateTime, dateAppointmentScheduled } = formValues;
+      if (!data.isAllDayAppointment && data.duration && data.duration > 1440) {
+        ctx.addIssue({
+          path: ['duration'],
+          code: z.ZodIssueCode.custom,
+          message: t('durationMaxErrorMessage', 'Duration cannot exceed 1440 minutes (24 hours)'),
+        });
+      }
+      if (data.formIsRecurringAppointment && (!data.recurringPatternPeriod || data.recurringPatternPeriod < 1)) {
+        ctx.addIssue({
+          path: ['recurringPatternPeriod'],
+          code: z.ZodIssueCode.custom,
+          message: t('recurringPatternPeriodErrorMessage', 'Must be at least 1'),
+        });
+      }
+    });
 
-      const startDate = appointmentDateTime?.startDate;
-
-      if (!startDate || !dateAppointmentScheduled) return true;
-
-      const normalizeDate = (date: Date) => {
-        const normalizedDate = new Date(date);
-        normalizedDate.setHours(0, 0, 0, 0);
-        return normalizedDate;
-      };
-
-      const startDateObj = normalizeDate(startDate);
-      const scheduledDateObj = normalizeDate(dateAppointmentScheduled);
-
-      return scheduledDateObj <= startDateObj;
-    },
-    {
-      path: ['dateAppointmentScheduled'],
-      message: translateFrom(
-        moduleName,
-        'dateAppointmentIssuedCannotBeAfterAppointmentDate',
-        'Date appointment issued cannot be after the appointment date',
-      ),
-    },
-  )
-  .superRefine((data, ctx) => {
-    // If not all-day, duration must be > 0 and <= 1440 minutes (24 hours)
-    if (!data.isAllDayAppointment && (!data.duration || data.duration <= 0)) {
-      ctx.addIssue({
-        path: ['duration'],
-        code: z.ZodIssueCode.custom,
-        message: translateFrom(moduleName, 'durationErrorMessage', 'Duration should be greater than zero'),
-      });
-    }
-    if (!data.isAllDayAppointment && data.duration && data.duration > 1440) {
-      ctx.addIssue({
-        path: ['duration'],
-        code: z.ZodIssueCode.custom,
-        message: translateFrom(moduleName, 'durationMaxErrorMessage', 'Duration cannot exceed 1440 minutes (24 hours)'),
-      });
-    }
-    if (data.formIsRecurringAppointment && (!data.recurringPatternPeriod || data.recurringPatternPeriod < 1)) {
-      ctx.addIssue({
-        path: ['recurringPatternPeriod'],
-        code: z.ZodIssueCode.custom,
-        message: translateFrom(moduleName, 'recurringPatternPeriodErrorMessage', 'Must be at least 1'),
-      });
-    }
-  });
-
-export type AppointmentFormData = z.infer<typeof appointmentsFormSchema>;
+export type AppointmentFormData = z.infer<ReturnType<typeof createAppointmentsFormSchema>>;
 
 /**
  * Workspace used to create or edit an appointment within the appointments app
@@ -190,6 +186,7 @@ const AppointmentsForm: React.FC<Workspace2DefinitionProps<AppointmentsFormProps
       ? 'PM'
       : 'AM';
   const { t } = useTranslation();
+  const appointmentsFormSchema = useMemo(() => createAppointmentsFormSchema(t), [t]);
   const isTablet = useLayoutType() === 'tablet';
   const locations = useLocations(appointmentLocationTagName);
   const providers = useProviders();
