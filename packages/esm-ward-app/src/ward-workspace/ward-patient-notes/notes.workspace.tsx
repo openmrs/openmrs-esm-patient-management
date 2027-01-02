@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -9,12 +9,10 @@ import {
   getCoreTranslation,
   ResponsiveWrapper,
   showSnackbar,
-  translateFrom,
   useConfig,
   useSession,
   Workspace2,
 } from '@openmrs/esm-framework';
-import { moduleName } from '../../constant';
 import { createPatientNote, usePatientNotes } from './notes.resource';
 import useEmrConfiguration from '../../hooks/useEmrConfiguration';
 import styles from './notes.scss';
@@ -22,15 +20,6 @@ import { type WardPatientWorkspaceDefinition, type EncounterPayload } from '../.
 import { type WardConfigObject } from '../../config-schema';
 import WardPatientWorkspaceBanner from '../patient-banner/patient-banner.component';
 import PatientNotesHistory from './history/notes-container.component';
-
-type NotesFormData = z.infer<typeof noteFormSchema>;
-
-const noteFormSchema = z.object({
-  wardClinicalNote: z.string().refine((val) => val.trim().length > 0, {
-    //t('clinicalNoteErrorMessage','Clinical note is required')
-    message: translateFrom(moduleName, 'clinicalNoteErrorMessage', 'Clinical note is required'),
-  }),
-});
 
 const WardPatientNotesWorkspace: React.FC<WardPatientWorkspaceDefinition> = ({
   groupProps: { wardPatient },
@@ -51,6 +40,18 @@ const WardPatientNotesWorkspace: React.FC<WardPatientWorkspaceDefinition> = ({
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [hasEditChanges, setHasEditChanges] = useState(false);
+
+  const noteFormSchema = useMemo(
+    () =>
+      z.object({
+        wardClinicalNote: z.string().refine((val) => val.trim().length > 0, {
+          message: t('clinicalNoteErrorMessage', 'Clinical note is required'),
+        }),
+      }),
+    [t],
+  );
+
+  type NotesFormData = z.infer<typeof noteFormSchema>;
 
   const {
     control,
