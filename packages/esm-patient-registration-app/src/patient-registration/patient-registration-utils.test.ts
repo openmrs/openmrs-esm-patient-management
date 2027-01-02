@@ -51,7 +51,7 @@ describe('FHIR patient identifier mapping', () => {
 
   it('keys form values by identifier name rather than numeric index', () => {
     const formValues = getFormValuesFromFhirPatient(mockPatient);
-    expect(formValues['openmrsId']).toBe('100GEJ');
+    expect(formValues['openMrsId']).toBe('100GEJ');
     expect(formValues['legacyId']).toBe('LEG-1');
     expect(formValues['0']).toBeUndefined();
     expect(formValues['1']).toBeUndefined();
@@ -59,7 +59,7 @@ describe('FHIR patient identifier mapping', () => {
 
   it('keys patient uuid map by identifier name rather than numeric index', () => {
     const uuidMap = getPatientUuidMapFromFhirPatient(mockPatient);
-    expect(uuidMap['openmrsId']).toEqual({ uuid: 'id-1', value: '100GEJ' });
+    expect(uuidMap['openMrsId']).toEqual({ uuid: 'id-1', value: '100GEJ' });
     expect(uuidMap['legacyId']).toEqual({ uuid: 'id-2', value: 'LEG-1' });
     expect(uuidMap['0']).toBeUndefined();
     expect(uuidMap['1']).toBeUndefined();
